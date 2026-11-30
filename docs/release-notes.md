@@ -4,6 +4,12 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.13.0
+
+Save a private interest under **Sources** and select it whenever you want to check for new feeds. Owners can see and test the search provider's status in **Admin**. Set `TIDINGS_SEARXNG_URL` to enable discovery.
+
+Back up the data directory before upgrading. Tidings adds database schema 9 for saved interests.
+
 ## 0.12.0
 
 - Open **Sources → Find feeds by interest** and enter your own search or choose
