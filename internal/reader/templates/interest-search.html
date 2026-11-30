@@ -6,6 +6,7 @@
     <input id="interest" name="interest" type="search" required maxlength="200" value="{{.InterestQuery}}" aria-describedby="interest-help">
   </div>
   <button>Find feeds</button>
+  {{if not .GroupScope}}<button class="button secondary" formaction="/sources/search/save">Save interest</button>{{end}}
 </form>
 <p class="field-help" id="interest-help">Include a place or language to narrow your search. Your search terms go to this instance’s search provider.</p>
 {{if .InterestTags}}
@@ -21,11 +22,37 @@
   <button class="button secondary">Find more feeds</button>
 </form>
 {{end}}
+{{if .SavedInterests}}
+<h3>Saved interests</h3>
+<ul>
+  {{range .SavedInterests}}<li>
+    <form method="post" action="/sources/search" class="catalog-filters">
+      {{template "interest-form-context" $}}
+      <input type="hidden" name="interest" value="{{.}}">
+      <button class="button secondary">Find feeds for {{.}}</button>
+      <button class="text-button" formaction="/sources/search/remove" aria-label="Remove {{.}}">Remove</button>
+    </form>
+  </li>{{end}}
+</ul>
+{{end}}
 {{end}}
 
 {{define "interest-form-context"}}
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 {{if .GroupScope}}<input type="hidden" name="scope" value="household">{{end}}
+{{end}}
+
+{{define "interest-provider"}}
+<section class="paper" id="interest-provider">
+  <h2>Interest search provider</h2>
+  <p>{{.InterestProviderStatus}}</p>
+  {{if .InterestSearchEnabled}}
+  <form method="post" action="/admin/interest-provider/check">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button class="button secondary">Check provider</button>
+  </form>
+  {{end}}
+</section>
 {{end}}
 
 {{define "interest-results"}}

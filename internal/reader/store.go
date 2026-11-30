@@ -38,7 +38,10 @@ var migrationV5 string
 //go:embed migration_v6.sql
 var migrationV6 string
 
-const currentSchema = 8
+//go:embed migration_v9.sql
+var migrationV9 string
+
+const currentSchema = 9
 
 type Store struct {
 	DB        *sql.DB
@@ -173,11 +176,14 @@ BEGIN
 END;`)
 		}
 	}
+	if err == nil && version < 9 {
+		_, err = tx.Exec(migrationV9)
+	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
 	}
 	if err == nil {
-		_, err = tx.Exec("PRAGMA user_version=8")
+		_, err = tx.Exec("PRAGMA user_version=9")
 	}
 	if err == nil {
 		err = tx.Commit()

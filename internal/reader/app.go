@@ -120,6 +120,8 @@ type page struct {
 	InterestSearchEnabled                              bool
 	InterestQuery                                      string
 	InterestTags                                       []string
+	SavedInterests                                     []string
+	InterestProviderStatus                             string
 	InterestResults                                    []interestResult
 	InterestCanFollow                                  bool
 	Demo                                               bool
@@ -354,6 +356,9 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /sources", a.subscribe)
 	a.mux.HandleFunc("POST /sources/discover", a.discover)
 	a.mux.HandleFunc("POST /sources/search", a.searchInterest)
+	a.mux.HandleFunc("POST /sources/search/save", a.changeSavedInterest(false))
+	a.mux.HandleFunc("POST /sources/search/remove", a.changeSavedInterest(true))
+	a.mux.HandleFunc("POST /admin/interest-provider/check", a.checkInterestProvider)
 	a.mux.HandleFunc("POST /sources/search/follow", a.followInterest)
 	a.mux.HandleFunc("POST /sources/preview", a.previewSource)
 	a.mux.HandleFunc("POST /groups/{id}/rename", a.renameGroup)
@@ -786,6 +791,13 @@ func (a *App) sources(w http.ResponseWriter, r *http.Request) {
 		p.ShowCatalog = !p.InterestSearchEnabled || p.CatalogFilter.Active() || values.Get("catalog") == "1"
 		if p.InterestSearchEnabled {
 			p.InterestTags = interestTags(p.Feeds)
+			if !p.GroupScope {
+				p.SavedInterests, err = a.Store.savedInterests(r.Context(), u.ID)
+				if err != nil {
+					a.fail(w, r, err)
+					return
+				}
+			}
 		}
 		if !p.ShowCatalog {
 			a.render(w, r, p, http.StatusOK)
@@ -960,6 +972,8 @@ func (a *App) admin(w http.ResponseWriter, r *http.Request) {
 func (a *App) accountPage(w http.ResponseWriter, r *http.Request, kind, title string) {
 	p := page{Title: title, Kind: kind, Notice: notice(r)}
 	if current(r).User.Owner {
+		p.InterestSearchEnabled = a.interestSearch != nil
+		p.InterestProviderStatus = a.interestSearch.providerStatus()
 		var err error
 		p.Members, err = a.Store.Members(r.Context())
 		if err != nil {

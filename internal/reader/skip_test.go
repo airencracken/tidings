@@ -210,7 +210,7 @@ func TestSkipMigrationAddsColumnAndKeepsState(t *testing.T) {
 		t.Fatal("skipped accepts a non-boolean value")
 	}
 	// A newer database refuses to open in this version.
-	if _, err = upgraded.DB.Exec("PRAGMA user_version=9"); err != nil {
+	if _, err = upgraded.DB.Exec(fmt.Sprintf("PRAGMA user_version=%d", currentSchema+1)); err != nil {
 		t.Fatal(err)
 	}
 	upgraded.Close()

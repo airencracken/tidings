@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -30,6 +31,7 @@ type interestSearch struct {
 	endpoint string
 	client   *http.Client
 	slots    chan struct{}
+	health   atomic.Uint32
 }
 
 type interestResult struct {
@@ -203,6 +205,7 @@ func (a *App) searchInterest(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), interestSearchLimit)
 	defer cancel()
 	addresses, err := a.interestSearch.candidates(ctx, query)
+	a.interestSearch.recordHealth(err)
 	if err != nil {
 		p.Error = "The search service is unavailable. Try again or add a feed by website address."
 		a.render(w, r, p, http.StatusBadGateway)

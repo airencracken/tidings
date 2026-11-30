@@ -55,7 +55,8 @@ website address, browse suggested sources by category, or import an OPML file.
 When your host enables interest search, **Find feeds by interest** lets you
 enter any topic or start from one of your source tags. Include a place or
 language in your search to narrow it. You can preview a feed’s recent headlines
-before following it.
+before following it. Save a search in your personal Sources view to run it
+again later. Saved searches are private and run when you choose them.
 Search the catalog by publisher, subject, or feed address, filter by language
 or hide sources you already follow. Preview a publisher's recent headlines
 from its feed before following. The personal Sources page uses your follows,
@@ -150,6 +151,8 @@ Owners have an **Admin** link in the main navigation:
   The same feeds are available as full and category [OPML bundles](feeds/).
 - **Feed images:** off by default. When on, Tidings fetches and caches pictures
   from feeds, so readers' browsers never contact publishers.
+- **Interest search provider:** see the result of the most recent provider
+  request and check connectivity with a fixed test search.
 - **Feed fetching:** **Fetch all feeds now** checks every source in the
   household immediately, including ones not yet due.
 - **Site colours:** the palette everyone sees unless they pick their own.

@@ -1,5 +1,13 @@
 [
   {
+    "name": "saved interests belong to the signed-in reader",
+    "file": "internal/reader/saved_interests.go",
+    "before": "WHERE user_id=? ORDER BY phrase",
+    "after": "WHERE user_id<=? ORDER BY phrase",
+    "package": "./internal/reader",
+    "run": "^TestSavedInterestsArePrivateAndSearchOnlyOnSubmit$"
+  },
+  {
     "name": "interest search collects distinct publishers",
     "file": "internal/reader/interest_search.go",
     "before": "if seen[domain] {",
