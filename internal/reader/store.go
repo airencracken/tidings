@@ -344,8 +344,10 @@ const visible = `((e.import_owner IS NULL OR e.import_owner=st.user_id) AND (EXI
 func entryWhere(uid int64, f Filter) (string, []any) {
 	where := visible
 	args := []any{uid, uid}
-	// Skipped stories leave every shelf except Saved for later and Skipped.
+	// Search includes any story that the reader can open.
 	switch f.View {
+	case storySearchView:
+		where = "(" + where + " OR coalesce(st.saved,0)=1)"
 	case "saved":
 		where = "(coalesce(st.saved,0)=1)"
 		args = nil
@@ -359,7 +361,9 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 	if f.View == "group" {
 		where += " AND EXISTS(SELECT 1 FROM group_feeds g WHERE g.feed_id=e.feed_id)"
 	}
-	if f.Query != "" {
+	if f.View == storySearchView {
+		where, args = storyQueryWhere(where, args, f.Query)
+	} else if f.Query != "" {
 		where += " AND instr(lower(e.title || ' ' || e.body),lower(?))>0"
 		args = append(args, f.Query)
 	}
@@ -391,6 +395,9 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 }
 
 func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool, error) {
+	if f.View == storySearchView && f.Query == "" {
+		return nil, false, nil
+	}
 	if f.View == interestView {
 		entries, err := s.recommendations(ctx, uid, f, time.Now())
 		return entries, false, err

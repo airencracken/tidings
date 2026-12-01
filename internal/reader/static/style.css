@@ -362,3 +362,7 @@ dialog::backdrop { background: #0007; }
   .story-actions .button { width: 100%; }
   .story-actions form { max-width: 100%; }
 }
+
+.story-search-form { margin-bottom: 20px; }
+.story-search-form > a { display: inline-block; margin-top: 8px; font-size: 14px; }
+.story-search-form input { flex: 1; min-width: 0; }

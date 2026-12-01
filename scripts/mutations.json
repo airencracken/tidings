@@ -1,5 +1,13 @@
 [
   {
+    "name": "story search cannot read another member's cached article",
+    "file": "internal/reader/story_search.go",
+    "before": "AND c.user_id=st.user_id AND instr",
+    "after": "AND instr",
+    "package": "./internal/reader",
+    "run": "^TestStorySearchReadsAcrossShelvesAndKeepsPrivateCopiesPrivate$"
+  },
+  {
     "name": "interest matches do not use substrings inside words",
     "file": "internal/reader/recommendations.go",
     "before": "strings.Contains(text, \" \"+i.Words+\" \")",

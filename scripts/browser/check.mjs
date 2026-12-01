@@ -180,6 +180,14 @@ db.commit()
   await act(page.getByRole('button',{name:'Mark read and return',exact:true}), 'click');
   assert.equal(new URL(page.url()).searchParams.get('view'),'saved');
   assert.equal(await page.locator('article#reading-position.is-read').count(),1);
+  await act(page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Search',exact:true}), 'click');
+  await act(page.getByRole('searchbox',{name:'Search stories'}), 'fill', 'local story 00');
+  await act(page.getByRole('button',{name:'Search',exact:true}), 'click');
+  assert.equal(await page.locator('.story-row.is-read').count(),1);
+  await act(page.locator('.story-row h2 a').first(), 'click');
+  await act(page.getByRole('link',{name:/back to/i}).first(), 'click');
+  assert.equal(new URL(page.url()).searchParams.get('view'),'search');
+  assert.equal(new URL(page.url()).searchParams.get('q'),'local story 00');
   await act(page.getByRole('link',{name:'Feed groups',exact:true}), 'click');
   await act(page.getByLabel('Name',{exact:true}), 'fill', 'AI research');
   await act(page.getByLabel('How it gathers feeds'), 'selectOption', 'tag');

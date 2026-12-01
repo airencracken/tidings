@@ -72,7 +72,9 @@ publishes. **Refresh feeds** checks your sources now, skipping any checked in th
 last five minutes.
 
 The reading table shows a finite page of stories, newest first. There are no
-unread counts. **Filter** holds search and the Tag and Source filters.
+unread counts. Open **Search** in the main navigation to find stories by title,
+article text, or source, including stories you read, saved, or skipped.
+**Filter** narrows the current shelf by text, tag, or source.
 **Interest matches** uses the phrases you save to find up to 12 recent unread
 stories. Title matches rank above summary matches, with a mix of publishers.
 Skip hides the story and known copies from Interest matches. Repeated skips on

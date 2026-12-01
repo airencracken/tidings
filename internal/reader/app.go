@@ -514,7 +514,7 @@ func parseFilter(r *http.Request) (Filter, error) {
 		f.View = interestView
 	}
 	switch f.View {
-	case "unread", "all", "saved", "group", "skipped", interestView:
+	case "unread", "all", "saved", "group", "skipped", interestView, storySearchView:
 	default:
 		return f, errors.New("unknown reading shelf")
 	}
@@ -523,6 +523,11 @@ func parseFilter(r *http.Request) (Filter, error) {
 	}
 	if len(f.Query) > 300 || len(f.Tag) > 160 {
 		return f, errors.New("search or tag is too long")
+	}
+	if f.View == storySearchView {
+		if err := validateStoryQuery(f.Query); err != nil {
+			return f, err
+		}
 	}
 	if q.Get("page") != "" {
 		n, e := strconv.Atoi(q.Get("page"))
@@ -638,6 +643,9 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	}
 	if f.View == "all" {
 		p.Title = "All stories"
+	}
+	if f.View == storySearchView {
+		p.Title = "Search stories"
 	}
 	if f.View == "group" {
 		p.Title = "The household table"

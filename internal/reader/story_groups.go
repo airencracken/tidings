@@ -164,7 +164,7 @@ func storyVersionCTE(uid int64, f Filter) (string, []any) {
 ), story_versions AS (
   SELECT e.id,e.title,g.anchor_id,
     row_number() OVER (PARTITION BY g.anchor_id ORDER BY e.published DESC,e.id DESC) AS position
-  FROM grouped_entries g JOIN entries e ON e.id=g.entry_id
+  FROM grouped_entries g JOIN entries e ON e.id=g.entry_id JOIN feeds f ON f.id=e.feed_id
   LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
   WHERE ` + where + `
 )`, append([]any{uid}, args...)
