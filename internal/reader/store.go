@@ -41,7 +41,10 @@ var migrationV6 string
 //go:embed migration_v9.sql
 var migrationV9 string
 
-const currentSchema = 9
+//go:embed migration_v10.sql
+var migrationV10 string
+
+const currentSchema = 10
 
 type Store struct {
 	DB        *sql.DB
@@ -179,11 +182,17 @@ END;`)
 	if err == nil && version < 9 {
 		_, err = tx.Exec(migrationV9)
 	}
+	if err == nil && version < 10 {
+		_, err = tx.Exec(migrationV10)
+		if err == nil {
+			err = matchStoryVersions(context.Background(), tx, storySample+` ORDER BY published DESC,id DESC LIMIT ?`, backfillStories)
+		}
+	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
 	}
 	if err == nil {
-		_, err = tx.Exec("PRAGMA user_version=9")
+		_, err = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", currentSchema))
 	}
 	if err == nil {
 		err = tx.Commit()
@@ -396,9 +405,16 @@ func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool
 			order = "ASC"
 		}
 	}
-	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),f.title,coalesce((SELECT t.tag FROM subscription_tags t WHERE t.user_id=? AND t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),(SELECT t.tag FROM household_tags t WHERE t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),'') FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE ` + where + ` ORDER BY e.published ` + order + `,e.id ` + order + ` LIMIT 31 OFFSET ?`
-	params := []any{uid, uid}
-	params = append(params, args...)
+	cte, versions, versionJoin := "", "'[]'", ""
+	var params []any
+	if f.View != "saved" && f.View != "skipped" {
+		cte, params = storyVersionCTE(uid, f)
+		versions, versionJoin = otherStoryVersions, " LEFT JOIN story_versions sv ON sv.id=e.id"
+		where += " AND coalesce(sv.position,1)=1"
+	}
+	q := cte + ` SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),f.title,coalesce((SELECT t.tag FROM subscription_tags t WHERE t.user_id=? AND t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),(SELECT t.tag FROM household_tags t WHERE t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),''),
+	  ` + versions + ` FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?` + versionJoin + ` WHERE ` + where + ` ORDER BY e.published ` + order + `,e.id ` + order + ` LIMIT 31 OFFSET ?`
+	params = append(append(params, uid, uid), args...)
 	params = append(params, offset)
 	rows, err := s.DB.QueryContext(ctx, q, params...)
 	if err != nil {
@@ -408,7 +424,11 @@ func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool
 	out := []Entry{}
 	for rows.Next() {
 		var e Entry
-		if err = rows.Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &e.Category); err != nil {
+		var versions string
+		if err = rows.Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &e.Category, &versions); err != nil {
+			return nil, false, err
+		}
+		if err = decodeStoryVersions(&e, versions); err != nil {
 			return nil, false, err
 		}
 		out = append(out, e)
@@ -477,6 +497,10 @@ func (s *Store) SetState(ctx context.Context, uid, id int64, field string, value
 }
 
 func (s *Store) MarkPage(ctx context.Context, uid int64, ids []int64) error {
+	return s.markPage(ctx, uid, ids, false)
+}
+
+func (s *Store) markPage(ctx context.Context, uid int64, ids []int64, includeVersions bool) error {
 	if len(ids) > 30 {
 		return errors.New("mark at most one page at a time")
 	}
@@ -496,6 +520,11 @@ func (s *Store) MarkPage(ctx context.Context, uid int64, ids []int64) error {
 		}
 		if n == 0 {
 			return sql.ErrNoRows
+		}
+	}
+	if includeVersions && len(ids) > 0 {
+		if err := markStoryVersionsRead(ctx, tx, uid, ids); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()
@@ -542,6 +571,11 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 				return err
 			}
 			if _, err = tx.ExecContext(ctx, `DELETE FROM entries WHERE import_owner IS NOT NULL AND feed_id=? AND original_key=? AND url=? AND EXISTS(SELECT 1 FROM entries real WHERE real.feed_id=entries.feed_id AND real.key=entries.original_key AND real.url=entries.url AND real.import_owner IS NULL)`, f.ID, e.Key, e.URL); err != nil {
+				return err
+			}
+		}
+		if len(r.Feed.Entries) > 0 {
+			if err = recentStoryGroups(ctx, tx, f.ID); err != nil {
 				return err
 			}
 		}

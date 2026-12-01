@@ -83,6 +83,12 @@ return** when you are done. **Save for later** keeps a story on its own shelf.
 **Skip** a story that is not for you: it leaves your shelves without being
 marked read, and **Skipped stories** lets you bring it back.
 
+Tidings groups likely repeats from the same feed when they are published within
+three days. It checks article links and similarities in headlines and excerpts.
+Expand **Other versions** to open the individual entries or mark them all read.
+**Mark this page read** also covers grouped versions on a reading shelf. Each
+version keeps its own saved and skipped state and its original article link.
+
 Stories keep their headings, links, lists, quotations, tables and code. Tidings
 cleans the publisher's markup before showing it and removes known tracking
 fields such as `utm_source` from links. When a feed has only an excerpt, **Get

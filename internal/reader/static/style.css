@@ -165,6 +165,10 @@ dialog::backdrop { background: #0007; }
 .story-actions .text-button { font-size: 14px; color: var(--green); }
 .story-actions > a { text-decoration: none; }
 .story-actions > a:hover { text-decoration: underline; }
+.story-versions { margin: 12px 0; font-size: 14px; }
+.story-versions summary { cursor: pointer; color: var(--green); }
+.story-versions ul { margin: 8px 0; padding-inline-start: 22px; }
+.story-versions li { overflow-wrap: anywhere; }
 .keyboard-selected { outline: 3px solid var(--green); outline-offset: 4px; }
 .reading-end { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px; margin-top: 24px; }
 .reading-end button, .pagination .button { font-size: 13px; padding: 9px 14px; }

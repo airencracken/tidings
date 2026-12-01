@@ -734,6 +734,11 @@ func (a *App) state(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, back(r), 303)
 }
 func (a *App) readPage(w http.ResponseWriter, r *http.Request) {
+	withVersions := r.PostForm["versions"]
+	if len(withVersions) != 0 && (len(withVersions) != 1 || withVersions[0] != "true") {
+		a.bad(w, r, "Invalid story versions")
+		return
+	}
 	var ids []int64
 	for _, s := range r.PostForm["id"] {
 		id, err := strconv.ParseInt(s, 10, 64)
@@ -743,7 +748,7 @@ func (a *App) readPage(w http.ResponseWriter, r *http.Request) {
 		}
 		ids = append(ids, id)
 	}
-	if err := a.Store.MarkPage(r.Context(), current(r).User.ID, ids); err != nil {
+	if err := a.Store.markPage(r.Context(), current(r).User.ID, ids, len(withVersions) != 0); err != nil {
 		if err == sql.ErrNoRows {
 			a.problem(w, r, http.StatusNotFound, "", nil)
 		} else {

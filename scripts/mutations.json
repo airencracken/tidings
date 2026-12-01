@@ -1,5 +1,21 @@
 [
   {
+    "name": "story groups preserve distinct numbers and negation",
+    "file": "internal/reader/story_groups.go",
+    "before": "if !maps.Equal(a.qualifiers, b.qualifiers) {",
+    "after": "if false && !maps.Equal(a.qualifiers, b.qualifiers) {",
+    "package": "./internal/reader",
+    "run": "^TestStoryRepeatEvidence$"
+  },
+  {
+    "name": "story groups choose representatives before cursor pagination",
+    "file": "internal/reader/story_groups.go",
+    "before": "f.CursorID = 0\n\twhere, args := entryWhere(uid, f)",
+    "after": "where, args := entryWhere(uid, f)",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupsRankBeforeCursorAndAfterFilters$"
+  },
+  {
     "name": "saved interests belong to the signed-in reader",
     "file": "internal/reader/saved_interests.go",
     "before": "WHERE user_id=? ORDER BY phrase",

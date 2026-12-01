@@ -49,6 +49,8 @@ db.execute("INSERT INTO household_tags(feed_id,tag) VALUES(2,'security')")
 for i in range(35):
  db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(1,?,?,?,?,?)",(str(i),'Test story %02d: understanding our tools'%i,'https://example.org/story/'+str(i),'A closer look at the tools we use, the ideas behind them, and the small discoveries that make everyday work more interesting.',now-i))
 db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(2,'shared','A shared test story','https://example.org/shared-story','A household browser-test fixture.',?)",(now,))
+db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(1,'variant','Understanding our tools: test story 00','https://example.org/story/alternate','A second headline about the same story.',?)",(now-60,))
+db.execute("PRAGMA user_version=9")
 db.execute("UPDATE entries SET body_html=? WHERE id=1",('<h2>Useful details</h2><p>An article with a <a href="https://example.org/reference?utm_source=feed&amp;id=4">reference</a>.</p><ul><li>A list item</li></ul><blockquote>A useful quotation.</blockquote><pre><code>  indented code</code></pre><img src="https://example.org/preview.png" alt="A cached illustration"><script>throw new Error("Publisher script ran")</script>',))
 db.execute("UPDATE entries SET image_url='https://example.org/preview.png' WHERE id=1")
 db.commit()
@@ -77,6 +79,14 @@ db.commit()
   await writeFile(path.join(cacheDirectory,createHash('sha256').update('https://example.org/preview.png').digest('hex')+'.jpg'),Buffer.from(preview,'base64'),{mode:0o600});
   await signIn(page,origin);
   await checkSuiteControls(page, { apps: true });
+  const versions=page.locator('.story-versions');
+  assert.equal(await versions.count(),1);
+  await versions.locator('summary').click();
+  const alternate=versions.getByRole('link',{name:'Understanding our tools: test story 00',exact:true});
+  assert.ok(await alternate.isVisible());
+  await act(alternate,'click');
+  assert.ok(await page.getByRole('heading',{name:'Understanding our tools: test story 00',exact:true}).isVisible());
+  await page.goto(origin+'/');
   const spacing = page.locator('[data-density-controls]');
   assert.equal(await spacing.isVisible(), false);
   await act(spacing.locator('[data-density-choice="compact"]'), 'click');
@@ -457,7 +467,7 @@ db.commit()
   await plainContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, both themes, and seven routes at four widths.');
+  console.log('Browser checks passed: story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, both themes, and seven routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);

@@ -36,11 +36,19 @@ WITH feedback AS (
   JOIN source_tags candidate ON candidate.tag=liked.tag AND candidate.feed_id<>liked.feed_id
   WHERE feedback.affinity>0
   GROUP BY candidate.feed_id
-), candidates AS (
-  SELECT e.id, e.feed_id, e.published, e.url,
-         row_number() OVER (PARTITION BY e.feed_id ORDER BY e.published DESC, e.id DESC) AS source_rank
+), available AS (
+  SELECT e.id, e.feed_id, e.published, e.url, e.title, coalesce(v.anchor_id,e.id) AS anchor_id
   FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
+  LEFT JOIN story_variants v ON v.entry_id=e.id
   WHERE e.published BETWEEN ? AND ? AND coalesce(st.saved,0)=0 AND ` + where + `
+), story_versions AS (
+  SELECT available.*,
+         row_number() OVER (PARTITION BY anchor_id ORDER BY published DESC,id DESC) AS position
+  FROM available
+), candidates AS (
+  SELECT v.*,
+         row_number() OVER (PARTITION BY feed_id ORDER BY published DESC,id DESC) AS source_rank
+  FROM story_versions v WHERE v.position=1
 ), scored AS (
   SELECT c.id, c.url, c.published,
          coalesce(f.affinity,0) + coalesce(r.affinity,0)/2
@@ -66,8 +74,9 @@ SELECT e.id, e.feed_id, e.title, e.url,
        coalesce((SELECT t.tag FROM subscription_tags t WHERE t.user_id=? AND t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),
                 (SELECT t.tag FROM household_tags t WHERE t.feed_id=e.feed_id
                    AND EXISTS(SELECT 1 FROM users WHERE id=? AND group_optin=1) ORDER BY t.position,t.tag LIMIT 1),''),
-       ranked.reason
+       ranked.reason,` + otherStoryVersions + `
 FROM ranked JOIN entries e ON e.id=ranked.id JOIN feeds f ON f.id=e.feed_id
+JOIN story_versions sv ON sv.id=e.id
 ORDER BY ranked.score DESC, e.published DESC, e.id DESC`
 
 	args := []any{uid, now.AddDate(0, 0, -feedbackDays).Unix(), uid, uid, uid, uid,
@@ -82,7 +91,11 @@ ORDER BY ranked.score DESC, e.published DESC, e.id DESC`
 	var entries []Entry
 	for rows.Next() {
 		var e Entry
-		if err := rows.Scan(&e.ID, &e.FeedID, &e.Title, &e.URL, &e.Body, &e.ImageURL, &e.Published, &e.Source, &e.Category, &e.RecommendationReason); err != nil {
+		var versions string
+		if err := rows.Scan(&e.ID, &e.FeedID, &e.Title, &e.URL, &e.Body, &e.ImageURL, &e.Published, &e.Source, &e.Category, &e.RecommendationReason, &versions); err != nil {
+			return nil, err
+		}
+		if err := decodeStoryVersions(&e, versions); err != nil {
 			return nil, err
 		}
 		entries = append(entries, e)

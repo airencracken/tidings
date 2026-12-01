@@ -39,6 +39,8 @@ type Entry struct {
 	Source               string `json:"source"`
 	Category             string `json:"category"`
 	RecommendationReason string `json:"-"`
+
+	OtherVersions []StoryVersion `json:"-"`
 }
 
 type ParsedFeed struct {
