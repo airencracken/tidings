@@ -178,7 +178,8 @@ db.commit()
   assert.equal(await page.locator('.story-row').count(),1);
   await act(page.locator('.story-row h2 a').first(), 'click');
   await act(page.getByRole('button',{name:'Mark read and return',exact:true}), 'click');
-  assert.equal(await page.locator('.story-row').count(),30);
+  assert.equal(new URL(page.url()).searchParams.get('view'),'saved');
+  assert.equal(await page.locator('article#reading-position.is-read').count(),1);
   await act(page.getByRole('link',{name:'Feed groups',exact:true}), 'click');
   await act(page.getByLabel('Name',{exact:true}), 'fill', 'AI research');
   await act(page.getByLabel('How it gathers feeds'), 'selectOption', 'tag');
@@ -287,6 +288,68 @@ db.commit()
   await act(member.getByRole('button',{name:'Merge reading data',exact:true}), 'click');
   await member.goto(origin+'/?view=saved');
   assert.equal(await member.locator('.story-row').count(),1);
+
+  for (const javaScriptEnabled of [true, false]) {
+    const readingContext = await browser.newContext({
+      storageState: await context.storageState(), javaScriptEnabled, viewport: {width: 390, height: 600},
+    });
+    try {
+      const reader = await readingContext.newPage();
+      await reader.goto(origin + '/?view=unread&feed=1');
+      await reader.getByRole('link', {name: 'Next page', exact: true}).click();
+      const list = new URL(reader.url());
+      assert.equal(list.searchParams.get('page'), '1');
+      const cards = reader.locator('.story-row');
+      const headline = cards.nth(2).locator('h2 a');
+      const title = await headline.innerText();
+      const nextTitle = await cards.nth(3).locator('h2 a').innerText();
+      const storyPath = new URL(await headline.getAttribute('href'), origin).pathname;
+      await headline.evaluate(link => link.scrollIntoView({block: 'center'}));
+      const scroll = await reader.evaluate(() => scrollY);
+      assert.ok(scroll > 400);
+      await headline.click();
+      await reader.getByRole('heading', {name: title, exact: true}).waitFor();
+      await reader.goBack();
+      await reader.waitForFunction(y => Math.abs(scrollY - y) < 8, scroll);
+      assert.equal(reader.url(), list.href);
+
+      async function checkResume(expectedHeadline) {
+        const returned = new URL(reader.url());
+        returned.searchParams.delete('resume');
+        returned.hash = '';
+        assert.equal(returned.href, list.href, 'reading action lost the page cursor or filter');
+        assert.equal(new URL(reader.url()).hash, '#reading-position');
+        const positioned = reader.locator('article#reading-position h2 a');
+        assert.equal(await positioned.innerText(), expectedHeadline);
+        assert.ok(await positioned.evaluate(link => {
+          const {top, bottom} = link.getBoundingClientRect();
+          return scrollY > 300 && bottom > 0 && top < innerHeight;
+        }), 'reading action returned to the top instead of the story');
+      }
+
+      await headline.click();
+      await reader.getByRole('link', {name: 'Back to your reading table'}).click();
+      await checkResume(title);
+      const current = reader.locator('article#reading-position');
+      await current.getByRole('button', {name: 'Skip', exact: true}).click();
+      await checkResume(nextTitle);
+      assert.equal(await reader.getByRole('link', {name: title, exact: true}).count(), 0);
+
+      await reader.goto(origin + '/?view=skipped');
+      const skippedStory = reader.locator('.story-row').filter({has: reader.getByRole('link', {name: title, exact: true})});
+      await skippedStory.getByRole('button', {name: 'Undo skip', exact: true}).click();
+      await reader.goto(list.href);
+      await reader.getByRole('link', {name: title, exact: true}).click();
+      await reader.getByRole('button', {name: 'Mark read and return', exact: true}).click();
+      await checkResume(nextTitle);
+      await reader.goto(origin + '/?view=all&feed=1&q=' + encodeURIComponent(title));
+      const readStory = reader.locator('.story-row').filter({has: reader.locator('a[href^="' + storyPath + '?"]')});
+      await readStory.getByRole('button', {name: 'Mark unread', exact: true}).click();
+    } finally {
+      await readingContext.close();
+    }
+  }
+
   await member.goto(origin+'/account');
   assert.equal(await member.getByRole('heading',{name:'Instance backups',exact:true}).count(),0);
   assert.equal(await member.getByRole('link', { name: 'Admin', exact: true }).count(), 0);
@@ -328,6 +391,7 @@ db.commit()
   assert.deepEqual(modifiers,[false,false,false,false]);
   await page.keyboard.press('j');
   const selectedStory=await page.locator('.keyboard-selected [data-story-open]').getAttribute('href');
+  const selectedPath=new URL(selectedStory,origin).pathname;
   await Promise.all([page.waitForURL(origin+selectedStory),page.keyboard.press('Enter')]);
   await Promise.all([page.waitForNavigation(),page.keyboard.press('s')]);
   assert.equal(await page.getByRole('button',{name:'Remove from saved',exact:true}).count(),1);
@@ -336,14 +400,14 @@ db.commit()
   assert.equal(await page.getByRole('button',{name:'Undo skip',exact:true}).count(),1);
   // Skip leaves the reading table without marking the story read.
   await page.goto(origin+'/');
-  assert.equal(await page.locator(`.story-row a[href="${selectedStory}"]`).count(),0);
+  assert.equal(await page.locator(`.story-row a[href^="${selectedPath}?"]`).count(),0);
   await act(page.getByRole('link',{name:'Skipped stories',exact:true}), 'click');
-  const skipped=page.locator('.story-row').filter({has:page.locator(`a[href="${selectedStory}"]`)});
+  const skipped=page.locator('.story-row').filter({has:page.locator(`a[href^="${selectedPath}?"]`)});
   assert.equal(await skipped.getByRole('button',{name:'Mark read',exact:true}).count(),1);
   await act(skipped.getByRole('button',{name:'Undo skip',exact:true}), 'click');
-  assert.equal(await page.locator(`.story-row a[href="${selectedStory}"]`).count(),0);
+  assert.equal(await page.locator(`.story-row a[href^="${selectedPath}?"]`).count(),0);
   await page.goto(origin+selectedStory);
-  await Promise.all([page.waitForURL(origin+'/'),page.keyboard.press('m')]);
+  await Promise.all([page.waitForURL(url => url.pathname==='/' && url.hash==='#reading-position'),page.keyboard.press('m')]);
   await page.goto(origin+'/account');await page.getByLabel('Enable keyboard shortcuts',{exact:true}).uncheck();
   await act(page.getByRole('button',{name:'Save reading preferences',exact:true}), 'click');await page.goto(origin+'/');
   assert.equal(await page.locator('script[src="/static/keyboard.js"]').count(),0);
@@ -467,7 +531,7 @@ db.commit()
   await plainContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, both themes, and seven routes at four widths.');
+  console.log('Browser checks passed: reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, both themes, and seven routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);

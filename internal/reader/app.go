@@ -89,6 +89,9 @@ type page struct {
 	Feeds, GroupFeeds                                  []Feed
 	Entries                                            []Entry
 	Story                                              Entry
+	ReadingBack                                        string
+	ReadingReturns                                     map[int64]string
+	ResumeStory                                        int64
 	Filter                                             Filter
 	More                                               bool
 	Previous, Next                                     string
@@ -144,6 +147,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 			return map[string]string{"opml": ui.Size(MaxOPMLBytes), "restore": ui.Size(MaxRestoreBytes)}[name]
 		},
 		"article":         renderArticle,
+		"storyLocation":   storyLocation,
 		"cleanLink":       CleanArticleURL,
 		"catalogLocation": catalogLocation,
 		"catalogCategory": func(f catalogFilter, category string, group bool) string {
@@ -430,6 +434,10 @@ func (a *App) withPageData(r *http.Request, p page) page {
 	p.TimezoneControl = timezoneControl(r, p.TimezoneInput, p.TimezoneError, p.TimezoneNotice)
 	p.CSRF = rc.CSRF
 	p.Date = displaytime.New(preferredTimezone(r)).Format(time.Now(), "Monday, January 2")
+	if p.Kind == "story" {
+		p.ReadingBack = storyReturn(r.URL.Query())
+		p.ReturnTo = storyLocation(p.Story.ID, "", p.ReadingBack)
+	}
 	if p.ReturnTo == "" {
 		p.ReturnTo = r.URL.RequestURI()
 	}
@@ -485,6 +493,9 @@ func back(r *http.Request) string {
 	u, err := url.Parse(s)
 	if err != nil || u.IsAbs() || u.Host != "" || !strings.HasPrefix(s, "/") || strings.HasPrefix(s, "//") || strings.ContainsAny(s, "\\\r\n") {
 		return "/"
+	}
+	if shelf := readingList(s); shelf != nil && shelf.Fragment == readingPosition {
+		return shelf.String()
 	}
 	return u.RequestURI()
 }
@@ -665,11 +676,16 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sort.Strings(p.Tags)
+	query := r.URL.Query()
+	p.ResumeStory = resumeStory(p.Entries, resumeCandidates(query))
+	query.Del("resume")
+	shelf := &url.URL{Path: "/", RawQuery: query.Encode()}
+	p.ReturnTo = shelf.String()
+	p.ReadingReturns = readingReturns(shelf, p.Entries)
 	if f.View == "for-you" {
 		a.render(w, r, p, 200)
 		return
 	}
-	query := r.URL.Query()
 	if len(p.Entries) > 0 {
 		last := p.Entries[len(p.Entries)-1]
 		query.Set("cursor", fmt.Sprintf("%d:%d", last.Published, last.ID))
@@ -758,7 +774,9 @@ func (a *App) readPage(w http.ResponseWriter, r *http.Request) {
 	}
 	u, _ := url.Parse(back(r))
 	q := u.Query()
-	q.Del("page")
+	if u.Fragment != readingPosition {
+		q.Del("page")
+	}
 	q.Set("notice", "read")
 	u.RawQuery = q.Encode()
 	http.Redirect(w, r, u.String(), 303)

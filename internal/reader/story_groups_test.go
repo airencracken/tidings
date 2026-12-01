@@ -88,9 +88,9 @@ func TestStoryGroupsOnShelvesAndReadingActions(t *testing.T) {
 	oldID, newID, otherID := repeatID(t, s, f, first.Key), repeatID(t, s, f, update.Key), repeatID(t, s, another, first.Key)
 	for _, path := range []string{"/", "/?view=all", "/?view=for-you"} {
 		response := h.request(2, "GET", path, nil)
-		html := response.Body.String()
-		if response.Code != http.StatusOK || strings.Count(html, `class="story-row `) != 2 ||
-			!strings.Contains(html, "Other versions (1)") || !strings.Contains(html, fmt.Sprintf(`href="/story/%d">%s`, oldID, ferryHeadline)) {
+		body := response.Body.String()
+		if response.Code != http.StatusOK || strings.Count(body, `class="story-row `) != 2 ||
+			!strings.Contains(body, "Other versions (1)") || !strings.Contains(body, fmt.Sprintf(`href="/story/%d?return_to=`, oldID)) || !strings.Contains(body, ferryHeadline+"</a>") {
 			t.Fatalf("%s did not present two source-scoped cards with the older version attached (status %d)", path, response.Code)
 		}
 	}

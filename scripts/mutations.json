@@ -1,5 +1,29 @@
 [
   {
+    "name": "reading actions preserve the shelf anchor through redirects",
+    "file": "internal/reader/app.go",
+    "before": "return shelf.String()",
+    "after": "return shelf.RequestURI()",
+    "package": "./internal/reader",
+    "run": "^TestReadingPositionAfterStoryActions$"
+  },
+  {
+    "name": "reading position advances when the story leaves its shelf",
+    "file": "internal/reader/reading_position.go",
+    "before": "if i+1 < len(entries) {",
+    "after": "if false && i+1 < len(entries) {",
+    "package": "./internal/reader",
+    "run": "^TestReadingPositionAfterStoryActions$"
+  },
+  {
+    "name": "story returns reject unrecognized fragments and malformed candidates",
+    "file": "internal/reader/reading_position.go",
+    "before": "if u.Fragment != \"\" &&",
+    "after": "if false && u.Fragment != \"\" &&",
+    "package": "./internal/reader",
+    "run": "^TestReadingPositionRejectsUnsafeReturn$"
+  },
+  {
     "name": "story groups preserve distinct numbers and negation",
     "file": "internal/reader/story_groups.go",
     "before": "if !maps.Equal(a.qualifiers, b.qualifiers) {",

@@ -158,7 +158,7 @@ func TestSkippedViewRouteAndLabels(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	page := h.request(2, "GET", "/?view=skipped", nil).Body.String()
-	if !strings.Contains(page, ">Undo skip</button>") || !strings.Contains(page, fmt.Sprintf(`href="/story/%d"`, id)) {
+	if !strings.Contains(page, ">Undo skip</button>") || !strings.Contains(page, fmt.Sprintf(`href="/story/%d?return_to=`, id)) {
 		t.Fatal("skipped view cannot undo")
 	}
 	article := h.request(2, "GET", fmt.Sprintf("/story/%d", id), nil).Body.String()

@@ -132,7 +132,7 @@ func (a *App) fetchArticle(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, fmt.Sprintf("/story/%d", id), http.StatusSeeOther)
+	http.Redirect(w, r, storyLocation(id, "", storyReturn(r.URL.Query())), http.StatusSeeOther)
 }
 
 func (a *App) saveKeyboard(w http.ResponseWriter, r *http.Request) {
