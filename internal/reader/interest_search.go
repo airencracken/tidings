@@ -20,11 +20,12 @@ import (
 )
 
 const (
-	maxInterestLength   = 200
-	maxSearchResponse   = 1 << 20
-	maxInterestSites    = 8
-	maxFeedsPerSite     = 2
-	interestSearchLimit = 10 * time.Second
+	maxInterestLength        = 200
+	maxSearchResponse        = 1 << 20
+	maxInterestSites         = 8
+	maxFeedsPerSite          = 2
+	interestPreviewHeadlines = 3
+	interestSearchLimit      = 10 * time.Second
 )
 
 type interestSearch struct {
@@ -36,6 +37,8 @@ type interestSearch struct {
 
 type interestResult struct {
 	Title, URL, Publisher string
+	Reason                string
+	matchScore            int
 	Headlines             []Entry
 	FollowedID            int64
 }
@@ -159,8 +162,8 @@ func (f *Fetcher) interestFeed(ctx context.Context, address string) interestResu
 			continue
 		}
 		u, _ := url.Parse(result.Address)
-		headlines := make([]Entry, 0, 3)
-		for _, item := range recentHeadlines(result.Feed.Entries, 3) {
+		headlines := make([]Entry, 0, interestPreviewHeadlines)
+		for _, item := range recentHeadlines(result.Feed.Entries, interestPreviewHeadlines) {
 			headlines = append(headlines, Entry{Title: item.Title, URL: item.URL, Published: item.Published})
 		}
 		return interestResult{
@@ -217,6 +220,7 @@ func (a *App) searchInterest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.InterestResults = a.resolveInterestFeeds(ctx, addresses, feeds)
+	rankInterestFeeds(p.InterestResults, query)
 	p.InterestCanFollow = slices.ContainsFunc(p.InterestResults, func(result interestResult) bool { return result.FollowedID == 0 })
 	a.render(w, r, p, http.StatusOK)
 }
@@ -275,6 +279,32 @@ func (a *App) resolveInterestFeeds(ctx context.Context, addresses []string, foll
 		found = append(found, result)
 	}
 	return found
+}
+
+// Prefer feeds with direct evidence of the requested interest. Keep the
+// search provider's ordering for feeds with the same amount of evidence.
+func rankInterestFeeds(results []interestResult, phrase string) {
+	interests := readingInterests([]string{phrase})
+	if len(interests) == 0 {
+		return
+	}
+	for i := range results {
+		result := &results[i]
+		if _, score := bestInterest(interests, result.Title, ""); score > 0 {
+			result.matchScore = interestPreviewHeadlines + 1
+			result.Reason = "Matches the feed title"
+			continue
+		}
+		for _, story := range result.Headlines {
+			if _, score := bestInterest(interests, story.Title, ""); score > 0 {
+				result.matchScore++
+			}
+		}
+		if result.matchScore > 0 {
+			result.Reason = "Matches recent headlines"
+		}
+	}
+	sort.SliceStable(results, func(i, j int) bool { return results[i].matchScore > results[j].matchScore })
 }
 
 func interestTags(feeds []Feed) []string {

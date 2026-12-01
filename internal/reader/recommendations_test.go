@@ -2,6 +2,7 @@ package reader
 
 import (
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"slices"
@@ -44,7 +45,7 @@ func recommendationStory(t *testing.T, s *Store, feedID, owner int64, title stri
 
 func recommendationIDs(t *testing.T, s *Store, uid int64, f Filter, now time.Time) []int64 {
 	t.Helper()
-	f.View = "for-you"
+	f.View = interestView
 	entries, err := s.recommendations(t.Context(), uid, f, now)
 	if err != nil {
 		t.Fatal(err)
@@ -56,177 +57,214 @@ func recommendationIDs(t *testing.T, s *Store, uid int64, f Filter, now time.Tim
 	return ids
 }
 
-func TestRecommendationsRespectPrivateFeedbackAndVisibility(t *testing.T) {
+func saveTestInterests(t *testing.T, s *Store, uid int64, phrases ...string) {
+	t.Helper()
+	for _, phrase := range phrases {
+		if err := s.saveInterest(t.Context(), uid, phrase); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRecommendationsMatchPhrasesAndRespectVisibility(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Truncate(time.Second)
-	liked := recommendationSource(t, s, 2, "saved-source", false)
-	related := recommendationSource(t, s, 2, "related-source", false)
-	neutral := recommendationSource(t, s, 2, "neutral-source", false)
-	skipped := recommendationSource(t, s, 2, "skipped-source", false)
-	shared := recommendationSource(t, s, 1, "shared-source", true)
-	private := recommendationSource(t, s, 3, "private-source", false)
-	for _, f := range []Feed{liked, related, neutral, skipped} {
-		f.Tags = []string{"weekend"}
-		if f.ID == liked.ID || f.ID == related.ID {
-			f.Tags = append(f.Tags, "research")
-		} else {
-			f.Tags = []string{"general"}
-		}
-		if err := s.Subscribe(t.Context(), 3, []Feed{f}, false); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.SetTags(t.Context(), User{ID: 2}, f.ID, strings.Join(f.Tags, ", "), false); err != nil {
-			t.Fatal(err)
-		}
-	}
-	fresh := now.Add(-time.Hour)
-	likedID := recommendationStory(t, s, liked.ID, 0, "Liked pick", fresh)
-	relatedID := recommendationStory(t, s, related.ID, 0, "Related pick", fresh)
-	neutralID := recommendationStory(t, s, neutral.ID, 0, "Neutral pick", fresh)
-	skippedID := recommendationStory(t, s, skipped.ID, 0, "Lower ranked pick", fresh)
-	sharedID := recommendationStory(t, s, shared.ID, 0, "Household pick", fresh)
-	privateID := recommendationStory(t, s, private.ID, 0, "Other reader's pick", fresh)
-	savedFeedback := recommendationStory(t, s, liked.ID, 0, "Saved feedback", fresh)
-	skippedFeedback := recommendationStory(t, s, skipped.ID, 0, "Skipped feedback", fresh)
-	read := recommendationStory(t, s, neutral.ID, 0, "Read story", fresh)
-	old := recommendationStory(t, s, neutral.ID, 0, "Old story", now.AddDate(0, 0, -31))
-	future := recommendationStory(t, s, neutral.ID, 0, "Future story", now.Add(time.Hour))
-	imported := recommendationStory(t, s, liked.ID, 3, "Private restore", fresh)
-	if _, err := s.DB.Exec("INSERT INTO states(user_id,entry_id,saved) VALUES(3,?,1)", imported); err != nil {
+	feed := recommendationSource(t, s, 2, "technology", false)
+	memberFeed := recommendationSource(t, s, 3, "private", false)
+	sharedFeed := recommendationSource(t, s, 1, "household", true)
+	saveTestInterests(t, s, 2, "ham radio", "半導体", "café")
+	saveTestInterests(t, s, 3, "photography")
+
+	title := recommendationStory(t, s, feed.ID, 0, "Putting a HAM-RADIO antenna outside", now)
+	summary := recommendationStory(t, s, feed.ID, 0, "Weekend projects", now)
+	if _, err := s.DB.Exec("UPDATE entries SET body='Build an antenna for ham radio.' WHERE id=?", summary); err != nil {
 		t.Fatal(err)
 	}
-	for _, change := range []struct {
-		uid, id int64
-		field   string
-	}{
-		{2, savedFeedback, "saved"},
-		{2, skippedFeedback, "skipped"},
-		{2, read, "read"},
-	} {
-		if err := s.SetState(t.Context(), change.uid, change.id, change.field, true); err != nil {
+	cjk := recommendationStory(t, s, feed.ID, 0, "日本の半導体産業", now.Add(-time.Hour))
+	accent := recommendationStory(t, s, feed.ID, 0, "A CAFE\u0301 in Osaka", now.Add(-2*time.Hour))
+	shared := recommendationStory(t, s, sharedFeed.ID, 0, "Another ham radio weekend", now)
+	recommendationStory(t, s, feed.ID, 0, "Birmingham radio schedule", now)
+	recommendationStory(t, s, feed.ID, 0, "Quarterly earnings", now)
+	recommendationStory(t, s, memberFeed.ID, 0, "Ham radio private to another subscription", now)
+	recommendationStory(t, s, feed.ID, 3, "A privately imported ham radio story", now)
+	recommendationStory(t, s, feed.ID, 0, "Ham radio from last year", now.AddDate(0, 0, -31))
+	recommendationStory(t, s, feed.ID, 0, "Ham radio from tomorrow", now.Add(time.Hour))
+	for _, state := range []string{"read", "saved"} {
+		id := recommendationStory(t, s, feed.ID, 0, "Ham radio "+state, now)
+		if err := s.SetState(t.Context(), 2, id, state, true); err != nil {
 			t.Fatal(err)
 		}
 	}
-	want := []int64{likedID, relatedID, neutralID, skippedID}
-	got := recommendationIDs(t, s, 2, Filter{}, now)
-	if !slices.Equal(got, want) {
-		t.Fatalf("personalized order %v, want %v", got, want)
+	if got := recommendationIDs(t, s, 2, Filter{}, now); !slices.Equal(got, []int64{title, cjk, accent, summary}) {
+		t.Fatalf("incorrect ranked matches: %v", got)
 	}
-	if got := recommendationIDs(t, s, 2, Filter{Tag: "research"}, now); !slices.Equal(got, want[:2]) {
-		t.Fatalf("tag filter returned %v", got)
-	}
-	if got := recommendationIDs(t, s, 2, Filter{Query: "Neutral", FeedID: neutral.ID}, now); !slices.Equal(got, []int64{neutralID}) {
-		t.Fatalf("search and source filter returned %v", got)
-	}
-	other := recommendationIDs(t, s, 3, Filter{}, now)
-	if !slices.Contains(other, skippedFeedback) || !slices.Contains(other, privateID) || slices.Contains(other, sharedID) || slices.Contains(other, old) || slices.Contains(other, future) {
-		t.Fatalf("wrong eligibility for other reader: %v", other)
+	if got := recommendationIDs(t, s, 3, Filter{}, now); len(got) != 0 {
+		t.Fatalf("another reader's saved interests leaked: %v", got)
 	}
 	if _, err := s.DB.Exec("UPDATE users SET group_optin=1 WHERE id=2"); err != nil {
 		t.Fatal(err)
 	}
-	if got := recommendationIDs(t, s, 2, Filter{FeedID: shared.ID}, now); !slices.Equal(got, []int64{sharedID}) {
-		t.Fatalf("household opt-in returned %v", got)
-	}
-	if err := s.SetTags(t.Context(), User{ID: 1, Owner: true}, shared.ID, "household interest", true); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Subscribe(t.Context(), 2, []Feed{shared}, false); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.DB.Exec("UPDATE users SET group_optin=0 WHERE id=2"); err != nil {
-		t.Fatal(err)
-	}
-	rows, err := s.recommendations(t.Context(), 2, Filter{View: "for-you", FeedID: shared.ID}, now)
-	if err != nil || len(rows) != 1 || rows[0].Category != "" {
-		t.Fatalf("personal subscription exposed a household-only tag: %+v, %v", rows, err)
+	if got := recommendationIDs(t, s, 2, Filter{FeedID: sharedFeed.ID}, now); !slices.Equal(got, []int64{shared}) {
+		t.Fatalf("household opt-in or source filtering failed: %v", got)
 	}
 }
 
 func TestRecommendationsLimitAndSourceVariety(t *testing.T) {
 	s := testStore(t)
 	now := time.Now()
-	byStory := map[int64]int64{}
-	newest := map[int64]int64{}
-	for n := range recommendationLimit + 3 {
-		f := recommendationSource(t, s, 2, fmt.Sprintf("publisher-%d", n), false)
-		for m := range 5 {
-			id := recommendationStory(t, s, f.ID, 0, fmt.Sprintf("Pick %d-%d", n, m), now.Add(-time.Duration(n*5+m)*time.Minute))
-			byStory[id] = f.ID
-			if m == 0 {
-				newest[f.ID] = id
-			}
+	saveTestInterests(t, s, 2, "radio")
+	first := map[int64]bool{}
+	for i := range 15 {
+		feed := recommendationSource(t, s, 2, fmt.Sprintf("publisher-%d", i), false)
+		for j := range 5 {
+			id := recommendationStory(t, s, feed.ID, 0, fmt.Sprintf("Radio %d %d", i, j), now.Add(-time.Duration(10*i+j)*time.Minute))
+			first[id] = j == 0
 		}
 	}
-	ids := recommendationIDs(t, s, 2, Filter{}, now)
-	if len(ids) != recommendationLimit || !slices.Equal(ids, recommendationIDs(t, s, 2, Filter{}, now)) {
-		t.Fatalf("expected %d stable picks, got %v", recommendationLimit, ids)
+	got := recommendationIDs(t, s, 2, Filter{}, now)
+	if len(got) != recommendationLimit || !slices.Equal(got, recommendationIDs(t, s, 2, Filter{}, now)) {
+		t.Fatalf("unstable or incomplete picks: %v", got)
 	}
-	seen := map[int64]bool{}
-	for _, id := range ids {
-		feed := byStory[id]
-		if seen[feed] || id != newest[feed] {
-			t.Fatalf("newest stories from different sources should lead the list: %v", ids)
+	for _, id := range got {
+		if !first[id] {
+			t.Fatalf("repeat source ranked above a first pick: %v", got)
 		}
-		seen[feed] = true
 	}
 }
 
 func TestRecommendationsHTTPContract(t *testing.T) {
 	h := webHarness(t)
-	const shelf = "/?view=for-you"
-	f := recommendationSource(t, h.store, 2, "mine", false)
-	id := recommendationStory(t, h.store, f.ID, 0, "A fresh recommendation", time.Now().Add(-time.Minute))
-	page := h.request(2, "GET", shelf, nil)
-	if page.Code != http.StatusOK || page.Header().Get("Cache-Control") != "no-store" ||
-		!strings.Contains(page.Body.String(), "<h1>For You</h1>") ||
-		!strings.Contains(page.Body.String(), "A fresh recommendation") ||
-		!strings.Contains(page.Body.String(), `href="/?view=for-you" aria-current="page"`) ||
-		strings.Contains(page.Body.String(), "Next page") {
-		t.Fatalf("For You route returned %d without the expected story shelf", page.Code)
+	const shelf = "/?view=interests"
+	now := time.Now()
+	feed := recommendationSource(t, h.store, 2, "mine", false)
+	recommendationStory(t, h.store, feed.ID, 0, "A <script>radio project</script>", now.Add(-time.Second))
+	page := h.request(2, http.MethodGet, shelf, nil)
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Add an interest to see matching stories") ||
+		strings.Contains(page.Body.String(), "radio project") {
+		t.Fatal("the empty shelf invented matches")
 	}
-	if guest := h.request(0, "GET", shelf, nil); guest.Code != http.StatusSeeOther {
-		t.Fatalf("anonymous shelf status: %d", guest.Code)
-	}
-	for _, invalid := range []string{"&page=0", "&cursor=123:4", "&direction=older", "&feed=0", "&q=" + strings.Repeat("x", 301)} {
-		if w := h.request(2, "GET", shelf+invalid, nil); w.Code != http.StatusBadRequest {
-			t.Fatalf("invalid shelf filter %q returned %d", invalid, w.Code)
+	for _, malformed := range [][]string{{"---"}, {"radio", "music"}, {"\x00radio"}} {
+		if w := h.request(2, http.MethodPost, "/sources/search/save", url.Values{"interest": malformed}); w.Code != http.StatusBadRequest {
+			t.Fatalf("saved an invalid interest %q: %d", malformed, w.Code)
 		}
 	}
-	values := url.Values{"field": {"skipped"}, "value": {"true"}, "return_to": {shelf}}
-	statePath := fmt.Sprintf("/story/%d/state", id)
-	if w := h.request(2, "POST", statePath, values); w.Code != http.StatusSeeOther || w.Header().Get("Location") != shelf {
-		t.Fatalf("skip returned %d, Location %q", w.Code, w.Header().Get("Location"))
+	w := h.request(2, http.MethodPost, "/sources/search/save", url.Values{"interest": {"radio"}, "from": {"interests"}})
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != shelf+"#saved-interests" {
+		t.Fatal("could not save an interest with no search provider")
 	}
-	if w := h.request(2, "GET", shelf, nil); strings.Contains(w.Body.String(), "A fresh recommendation") {
-		t.Fatal("skipped story remained in For You")
+	for _, path := range []string{shelf, "/?view=for-you"} {
+		page := h.request(2, http.MethodGet, path, nil)
+		body := page.Body.String()
+		if page.Code != http.StatusOK || !strings.Contains(body, "<h1>Interest matches</h1>") ||
+			!strings.Contains(body, `href="/?view=interests" aria-current="page"`) ||
+			!strings.Contains(body, html.EscapeString("A <script>radio project</script>")) ||
+			strings.Contains(body, "<script>radio project") || !strings.Contains(body, "Matches “radio” in the headline") {
+			t.Fatalf("%s did not show a safe, explained match", path)
+		}
+	}
+	if w := h.request(2, http.MethodGet, shelf+"&page=2", nil); w.Code != http.StatusBadRequest {
+		t.Fatal("unsupported pagination was accepted")
+	}
+	if w := h.request(2, http.MethodPost, "/sources/search/remove", url.Values{"interest": {"radio"}, "from": {"interests"}}); w.Code != http.StatusSeeOther {
+		t.Fatal("could not remove a saved interest")
+	}
+	if body := h.request(2, http.MethodGet, shelf, nil).Body.String(); strings.Contains(body, "radio project") {
+		t.Fatal("removed interest kept influencing output")
 	}
 }
 
-func TestRecommendationsCollapseDuplicateLinks(t *testing.T) {
+func TestRecommendationsCollapseDuplicateLinksAndUseSkips(t *testing.T) {
 	s := testStore(t)
-	const uid = 2
-	favorite := recommendationSource(t, s, uid, "favorite", false)
-	related := recommendationSource(t, s, uid, "related", false)
-	other := recommendationSource(t, s, uid, "other", false)
 	now := time.Now().Truncate(time.Second)
-	for _, source := range []Feed{favorite, related} {
-		if err := s.SetTags(t.Context(), User{ID: uid}, source.ID, "books", false); err != nil {
+	first := recommendationSource(t, s, 2, "first-feed", false)
+	second := recommendationSource(t, s, 2, "second-feed", false)
+	saveTestInterests(t, s, 2, "radio", "photography")
+	radio := recommendationStory(t, s, first.ID, 0, "An antenna for radio", now)
+	photo := recommendationStory(t, s, first.ID, 0, "Photography in winter", now.Add(-time.Hour))
+	skipped := recommendationStory(t, s, first.ID, 0, "An old radio story", now.Add(-2*time.Hour))
+	copyID := recommendationStory(t, s, second.ID, 0, "A copied radio story", now.Add(-3*time.Hour))
+	skippedAgain := recommendationStory(t, s, second.ID, 0, "Another skipped radio story", now.Add(-4*time.Hour))
+	if _, err := s.DB.Exec("UPDATE entries SET url=(SELECT url FROM entries WHERE id=?) WHERE id=?", skipped, copyID); err != nil {
+		t.Fatal(err)
+	}
+	want := []int64{radio, skippedAgain, photo, skipped}
+	// First stories from each publisher precede a second match in the same grade.
+	if got := recommendationIDs(t, s, 2, Filter{}, now); !slices.Equal(got, want) {
+		t.Fatalf("exact duplicate survived or ranked incorrectly: %v, want %v", got, want)
+	}
+	for _, id := range []int64{skipped, copyID} {
+		if err := s.SetState(t.Context(), 2, id, "skipped", true); err != nil {
 			t.Fatal(err)
 		}
 	}
-	saved := recommendationStory(t, s, favorite.ID, 0, "Saved story", now.Add(-time.Hour))
-	if err := s.SetState(t.Context(), uid, saved, "saved", true); err != nil {
+	if got := recommendationIDs(t, s, 2, Filter{}, now); !slices.Equal(got, []int64{radio, skippedAgain, photo}) {
+		t.Fatalf("one distinct skip should hide its copies without demoting the interest: %v", got)
+	}
+	if err := s.SetState(t.Context(), 2, skippedAgain, "skipped", true); err != nil {
 		t.Fatal(err)
 	}
-	first := recommendationStory(t, s, favorite.ID, 0, "Duplicate link", now.Add(-time.Minute))
-	recommendationStory(t, s, other.ID, 0, "Duplicate link", now)
-	second := recommendationStory(t, s, related.ID, 0, "Another story", now)
+	if got := recommendationIDs(t, s, 2, Filter{}, now); !slices.Equal(got, []int64{photo, radio}) {
+		t.Fatalf("repeated skips should move matching topics down without hiding them: %v", got)
+	}
+	if err := s.SetState(t.Context(), 2, skippedAgain, "skipped", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := recommendationIDs(t, s, 2, Filter{}, now); !slices.Equal(got, []int64{radio, skippedAgain, photo}) {
+		t.Fatalf("undo skip did not restore the original topic ranking: %v", got)
+	}
+}
 
-	got, err := s.recommendations(t.Context(), uid, Filter{View: "for-you"}, now)
-	if err != nil || len(got) != 2 || got[0].ID != first || got[1].ID != second ||
-		got[0].RecommendationReason != "From a source you save" ||
-		got[1].RecommendationReason != "Shares a tag with a source you save" {
-		t.Fatalf("expected one copy with its relevance explanation, got %+v: %v", got, err)
+func FuzzInterestMatchesWholeWords(f *testing.F) {
+	f.Add("radio")
+	f.Add("café")
+	f.Fuzz(func(t *testing.T, word string) {
+		if word == "" || len(word) > 200 || strings.Contains(interestWords(word), " ") {
+			return
+		}
+		interests := readingInterests([]string{word})
+		if len(interests) == 0 || interests[0].Unspaced {
+			return
+		}
+		if _, score := bestInterest(interests, word, ""); score != 8 {
+			t.Fatal("interest did not match itself")
+		}
+		if _, score := bestInterest(interests, "before"+interests[0].Words+"after", ""); score != 0 {
+			t.Fatal("matched inside a word")
+		}
+	})
+}
+
+func TestRecommendationsSkipAllKnownVersions(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Truncate(time.Second)
+	feed := recommendationSource(t, s, 2, "harbor", false)
+	saveTestInterests(t, s, 2, "electric ferry")
+	first := repeatStory("one", ferryHeadline, now.Add(-time.Hour).Unix())
+	update := repeatStory("two", ferryUpdate, now.Unix())
+	applyRepeatStories(t, s, feed, first)
+	applyRepeatStories(t, s, feed, update)
+	id := repeatID(t, s, feed, first.Key)
+	if got := recommendationIDs(t, s, 2, Filter{}, now); len(got) != 1 {
+		t.Fatalf("repeat fixture was not grouped: %v", got)
+	}
+	if err := s.SetState(t.Context(), 2, id, "skipped", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := recommendationIDs(t, s, 2, Filter{}, now); len(got) != 0 {
+		t.Fatalf("a skipped story resurfaced through another headline: %v", got)
+	}
+}
+
+func TestInterestMatcherKeepsLanguageNames(t *testing.T) {
+	interests := readingInterests([]string{"C++", "C#", "electronics"})
+	for _, tc := range []struct{ headline, want string }{
+		{"C++ for makers", "C++"},
+		{"Learning c# in a weekend", "C#"},
+		{"DIY #electronics", "electronics"},
+		{"A primer on C", ""},
+	} {
+		if got, _ := bestInterest(interests, tc.headline, ""); got.Phrase != tc.want {
+			t.Errorf("%q matched %q, want %q", tc.headline, got.Phrase, tc.want)
+		}
 	}
 }

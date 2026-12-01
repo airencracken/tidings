@@ -86,7 +86,10 @@ func TestStoryGroupsOnShelvesAndReadingActions(t *testing.T) {
 	applyRepeatStories(t, s, f, update)
 	applyRepeatStories(t, s, another, first)
 	oldID, newID, otherID := repeatID(t, s, f, first.Key), repeatID(t, s, f, update.Key), repeatID(t, s, another, first.Key)
-	for _, path := range []string{"/", "/?view=all", "/?view=for-you"} {
+	if err := s.saveInterest(t.Context(), 2, "electric ferry"); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/", "/?view=all", "/?view=interests"} {
 		response := h.request(2, "GET", path, nil)
 		body := response.Body.String()
 		if response.Code != http.StatusOK || strings.Count(body, `class="story-row `) != 2 ||

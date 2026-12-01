@@ -113,7 +113,7 @@ func TestLocalNewsStaysOutOfGeneralRecommendations(t *testing.T) {
 	}
 	follows := []Feed{{URL: feeds[0].URL}, {Tags: []string{"Making"}}}
 	enabled := map[string]bool{localNewsCategory: true, "Making": true}
-	picks := recommendCatalog(feeds, enabled, follows, nil)
+	picks := recommendCatalog(feeds, enabled, follows)
 	if len(picks) != 1 || picks[0].URL != feeds[3].URL {
 		t.Fatalf("recommendations included news from an unchosen place: %+v", picks)
 	}

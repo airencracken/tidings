@@ -1,5 +1,5 @@
 import { findBrowser, temporaryDirectory, reservePort, spawnServer, stopProcess } from '../browser-runtime.mjs';
-import { act, checkSuiteControls } from '../browser-controls.mjs';
+import { act, assertReadingPosition, checkSuiteControls } from '../browser-controls.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
@@ -211,9 +211,15 @@ db.commit()
   await page.goto(origin+'/sources');
   assert.ok(await page.locator('.catalog-topics').isVisible());
   await act(page.getByRole('link',{name:/^Newsletters .* sources$/}), 'click');
-  await act(page.getByLabel('Search suggested sources',{exact:true}), 'fill', 'Vietnam Weekly');
-  await act(page.getByRole('button',{name:'Find sources',exact:true}), 'click');
-  assert.ok(await page.getByRole('heading',{name:'Vietnam Weekly',exact:true}).isVisible());
+  const catalogSearch = page.getByLabel('Search suggested sources',{exact:true});
+  await catalogSearch.fill('nam wee');
+  await page.getByRole('heading',{name:'Vietnam Weekly',exact:true}).waitFor();
+  assert.equal(await page.locator('.catalog-card').count(),1);
+  assert.equal(new URL(page.url()).searchParams.get('catalog_q'),'nam wee');
+  assert.equal(await catalogSearch.evaluate(input => input === document.activeElement),true);
+  await catalogSearch.clear();
+  await page.waitForURL(url => !url.searchParams.has('catalog_q'));
+  assert.ok(await page.locator('.catalog-card').count() > 1);
   await page.goto(origin+'/sources');
   await act(page.getByRole('link',{name:/^Local News .* sources$/}), 'click');
   const country = page.getByLabel('Country or territory',{exact:true});
@@ -239,8 +245,13 @@ db.commit()
   assert.ok(await page.locator('.catalog-card').count()>0);
   assert.equal(await page.getByRole('heading',{name:'Simon Willison',exact:true}).count(),0);
   await page.goto(origin+'/');
-  await act(page.getByRole('link',{name:'For You',exact:true}), 'click');
-  assert.equal(await page.getByRole('heading',{name:'For You',exact:true}).count(),1);
+  await act(page.getByRole('link',{name:'Interest matches',exact:true}), 'click');
+  assert.ok(await page.getByRole('heading',{name:'Add an interest to see matching stories'}).isVisible());
+  await page.getByLabel('Interest',{exact:true}).fill('understanding our tools');
+  await act(page.getByRole('button',{name:'Add interest',exact:true}), 'click');
+  assert.equal(await page.getByRole('heading',{name:'Interest matches',exact:true}).count(),1);
+  assert.ok((await page.locator('.recommendation-reason').first().innerText()).includes('Matches'));
+  assert.equal(await page.locator('.end-note,.shelf-note').count(),0);
   assert.equal(await page.locator('.story-row').count(),12);
   assert.equal(await page.getByRole('link',{name:'Next page',exact:true}).count(),0);
   await page.goto(origin+'/account/invitations');
@@ -321,10 +332,7 @@ db.commit()
         assert.equal(new URL(reader.url()).hash, '#reading-position');
         const positioned = reader.locator('article#reading-position h2 a');
         assert.equal(await positioned.innerText(), expectedHeadline);
-        assert.ok(await positioned.evaluate(link => {
-          const {top, bottom} = link.getBoundingClientRect();
-          return scrollY > 300 && bottom > 0 && top < innerHeight;
-        }), 'reading action returned to the top instead of the story');
+        await assertReadingPosition(reader, 'article#reading-position h2 a');
       }
 
       await headline.click();

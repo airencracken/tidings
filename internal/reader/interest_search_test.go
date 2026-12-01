@@ -298,3 +298,18 @@ func FuzzInterestRoundTrip(f *testing.F) {
 func interestResponse(r *http.Request, status int, payload string) *http.Response {
 	return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(payload)), Request: r}
 }
+
+func TestRankInterestFeedsUsesPreviewEvidence(t *testing.T) {
+	results := []interestResult{
+		{Title: "Birmingham Radio archive"},
+		{Title: "Workbench", Headlines: []Entry{{Title: "Fixing a ham-radio receiver"}, {Title: "An antenna for ham radio"}}},
+		{Title: "Ham Radio News"},
+		{Title: "Miscellaneous projects"},
+	}
+	rankInterestFeeds(results, "ham radio")
+	if results[0].Title != "Ham Radio News" || results[0].Reason != "Matches the feed title" ||
+		results[1].Title != "Workbench" || results[1].Reason != "Matches recent headlines" ||
+		results[2].Title != "Birmingham Radio archive" || results[2].Reason != "" {
+		t.Fatalf("wrong ranking for discovered feeds: %+v", results)
+	}
+}

@@ -195,7 +195,7 @@ func TestReadingHTTPFlowAndExportContract(t *testing.T) {
 func TestLoginSignupLogoutFlow(t *testing.T) {
 	h := webHarness(t)
 	w := h.request(0, "GET", "/login", nil)
-	if !strings.Contains(w.Body.String(), "Good tidings.") {
+	if !strings.Contains(w.Body.String(), "Read your RSS and Atom feeds") {
 		t.Fatal("login not rendered")
 	}
 	w = h.request(0, "POST", "/login", url.Values{"username": {"alice"}, "password": {testPassword}})

@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
-	_ "modernc.org/sqlite"
 )
 
 //go:embed schema.sql
@@ -352,7 +351,7 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 		args = nil
 	case "skipped":
 		where += " AND coalesce(st.skipped,0)=1"
-	case "unread", "", "for-you":
+	case "unread", "", interestView:
 		where += " AND coalesce(st.read,0)=0 AND coalesce(st.skipped,0)=0"
 	default:
 		where += " AND coalesce(st.skipped,0)=0"
@@ -392,7 +391,7 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 }
 
 func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool, error) {
-	if f.View == "for-you" {
+	if f.View == interestView {
 		entries, err := s.recommendations(ctx, uid, f, time.Now())
 		return entries, false, err
 	}

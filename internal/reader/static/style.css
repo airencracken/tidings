@@ -123,10 +123,6 @@ dialog::backdrop { background: #0007; }
 .skipped-link a { color: var(--muted); }
 .skipped-link a[aria-current] { color: var(--green); font-weight: 650; }
 .group-shelf-heading { margin: 26px 13px 12px; }
-.shelf-note { border-top: 1px solid var(--line); margin-top: 28px; padding: 24px 13px 18px; }
-.shelf-note h2 { font-size: 24px; line-height: 1.25; }
-.shelf-note p { font-size: 13px; color: var(--muted); }
-.shelf-note a { font-size: 13px; }
 
 /* Search and filters */
 .reading-tools { position: relative; margin-bottom: 14px; }
@@ -173,7 +169,6 @@ dialog::backdrop { background: #0007; }
 .reading-end { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px; margin-top: 24px; }
 .reading-end button, .pagination .button { font-size: 13px; padding: 9px 14px; }
 .pagination { display: flex; gap: 10px; }
-.end-note { text-align: center; font: italic 16px/1.6 Georgia, serif; color: var(--muted); border-top: 1px solid var(--line); margin: 30px 0 0; padding: 26px 12px 0; }
 .empty-state { padding: 55px 25px; text-align: center; }
 .empty-state h2 { font-size: 30px; }
 .empty-state p { color: var(--muted); max-width: 460px; margin: 0 auto 22px; }
@@ -206,6 +201,7 @@ dialog::backdrop { background: #0007; }
 .section-heading h2 { font-size: 32px; }
 .catalog-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .catalog-filters label { margin: 0; }
+.saved-interest-name { min-width: 0; overflow-wrap: anywhere; }
 .catalog-field { min-width: 0; max-width: 100%; }
 .catalog-keywords { flex: 1 1 240px; }
 .catalog-filters input, .catalog-filters select { margin-bottom: 0; }
@@ -282,9 +278,6 @@ dialog::backdrop { background: #0007; }
 .welcome-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 90px; max-width: 1000px; margin: 35px auto 30px; align-items: center; }
 .welcome-copy h1 { font-size: clamp(40px, 4.6vw, 62px); line-height: 1.12; margin-bottom: 25px; }
 .welcome-copy > .lede { font-size: 17px; max-width: 410px; }
-.welcome-note { background: var(--soft); border: 1px solid var(--comfy-border); border-radius: 3px 3px 28px 3px; padding: 28px 30px; margin-top: 32px; max-width: 390px; }
-.welcome-note p { font: 24px/1.55 Georgia, serif; margin-bottom: 18px; }
-.welcome-note span { display: block; border-top: 1px solid var(--comfy-border); padding-top: 16px; font: italic 15px/1.6 Georgia, serif; color: var(--rust); }
 .login-paper { padding: 35px; }
 .login-paper h2 { font-size: 32px; }
 .login-paper > .muted { font-size: 14px; }
@@ -326,7 +319,7 @@ dialog::backdrop { background: #0007; }
   .demo-notice { font-size: 12px; }
   .reading-grid { grid-template-columns: 1fr; gap: 12px; }
   .shelves { padding: 0; }
-  .shelves > .eyebrow, .shelf-note, .shelves > .field-help { display: none; }
+  .shelves > .eyebrow, .shelves > .field-help { display: none; }
   .shelves nav { flex-direction: row; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
   .shelves nav a { font-size: 13px; padding: 8px 10px; }
   .skipped-link { padding: 0 10px; }
@@ -349,7 +342,6 @@ dialog::backdrop { background: #0007; }
   .welcome-copy h1 { font-size: 46px; }
   .welcome-copy > .lede { max-width: none; }
   .welcome-mascot { width: 90px; float: right; margin: 0 0 10px 15px; }
-  .welcome-note { display: none; }
   .account-grid { grid-template-columns: 1fr; }
   .site-footer { margin: 0 20px; flex-direction: column; gap: 5px; }
 }

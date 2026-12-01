@@ -63,13 +63,13 @@ func (a *App) changeSavedInterest(remove bool) http.HandlerFunc {
 			a.problem(w, r, http.StatusForbidden, "", nil)
 			return
 		}
-		if a.interestSearch == nil {
-			a.problem(w, r, http.StatusNotFound, "", nil)
-			return
-		}
 		phrase, err := readInterest(r.PostForm["interest"])
 		if err != nil {
 			a.bad(w, r, err.Error())
+			return
+		}
+		if !remove && interestWords(phrase) == "" {
+			a.bad(w, r, "Enter an interest with letters or numbers")
 			return
 		}
 		uid := current(r).User.ID
@@ -86,7 +86,11 @@ func (a *App) changeSavedInterest(remove bool) http.HandlerFunc {
 			a.fail(w, r, err)
 			return
 		}
-		http.Redirect(w, r, "/sources#find-sources", http.StatusSeeOther)
+		target := "/sources#find-sources"
+		if r.PostForm.Get("from") == interestView {
+			target = "/?view=interests#saved-interests"
+		}
+		http.Redirect(w, r, target, http.StatusSeeOther)
 	}
 }
 

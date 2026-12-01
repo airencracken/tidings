@@ -510,13 +510,16 @@ func parseFilter(r *http.Request) (Filter, error) {
 	if f.View == "" {
 		f.View = "unread"
 	}
+	if f.View == "for-you" {
+		f.View = interestView
+	}
 	switch f.View {
-	case "unread", "all", "saved", "group", "skipped", "for-you":
+	case "unread", "all", "saved", "group", "skipped", interestView:
 	default:
 		return f, errors.New("unknown reading shelf")
 	}
-	if f.View == "for-you" && (q.Has("page") || q.Has("cursor") || q.Has("direction")) {
-		return f, errors.New("For You shows a single selection")
+	if f.View == interestView && (q.Has("page") || q.Has("cursor") || q.Has("direction")) {
+		return f, errors.New("Interest matches has one page of results")
 	}
 	if len(f.Query) > 300 || len(f.Tag) > 160 {
 		return f, errors.New("search or tag is too long")
@@ -639,8 +642,14 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	if f.View == "group" {
 		p.Title = "The household table"
 	}
-	if f.View == "for-you" {
-		p.Title = "For You"
+	if f.View == interestView {
+		p.Title = "Interest matches"
+		p.SavedInterests, err = a.Store.savedInterests(r.Context(), u.ID)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		p.InterestSearchEnabled = a.interestSearch != nil
 	}
 	p.Groups, err = a.Store.Groups(r.Context(), u)
 	if err != nil {
@@ -679,10 +688,13 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	p.ResumeStory = resumeStory(p.Entries, resumeCandidates(query))
 	query.Del("resume")
+	if f.View == interestView {
+		query.Set("view", interestView)
+	}
 	shelf := &url.URL{Path: "/", RawQuery: query.Encode()}
 	p.ReturnTo = shelf.String()
 	p.ReadingReturns = readingReturns(shelf, p.Entries)
-	if f.View == "for-you" {
+	if f.View == interestView {
 		a.render(w, r, p, 200)
 		return
 	}
@@ -814,12 +826,12 @@ func (a *App) sources(w http.ResponseWriter, r *http.Request) {
 		p.ShowCatalog = !p.InterestSearchEnabled || p.CatalogFilter.Active() || values.Get("catalog") == "1"
 		if p.InterestSearchEnabled {
 			p.InterestTags = interestTags(p.Feeds)
-			if !p.GroupScope {
-				p.SavedInterests, err = a.Store.savedInterests(r.Context(), u.ID)
-				if err != nil {
-					a.fail(w, r, err)
-					return
-				}
+		}
+		if !p.GroupScope {
+			p.SavedInterests, err = a.Store.savedInterests(r.Context(), u.ID)
+			if err != nil {
+				a.fail(w, r, err)
+				return
 			}
 		}
 		if !p.ShowCatalog {
@@ -835,13 +847,17 @@ func (a *App) sources(w http.ResponseWriter, r *http.Request) {
 		for _, section := range p.CatalogSections {
 			p.CatalogTotal += section.Count
 		}
-		if !p.GroupScope && !p.CatalogFilter.Active() && len(p.Feeds) > 0 {
-			feedback, err := a.Store.catalogFeedback(r.Context(), u.ID, time.Now())
-			if err != nil {
-				a.fail(w, r, err)
-				return
+		if !p.GroupScope && !p.CatalogFilter.Active() {
+			interests := readingInterests(p.SavedInterests)
+			if len(interests) > 0 {
+				if err := a.Store.skipFeedback(r.Context(), u.ID, interests, time.Now()); err != nil {
+					a.fail(w, r, err)
+					return
+				}
+				p.CatalogRecommendations = matchingSources(a.Catalog, enabled, p.Feeds, interests)
+			} else if len(p.Feeds) > 0 {
+				p.CatalogRecommendations = recommendCatalog(a.Catalog, enabled, p.Feeds)
 			}
-			p.CatalogRecommendations = recommendCatalog(a.Catalog, enabled, p.Feeds, feedback)
 		}
 	}
 	a.render(w, r, p, 200)

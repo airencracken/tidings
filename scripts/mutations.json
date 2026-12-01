@@ -1,5 +1,45 @@
 [
   {
+    "name": "interest matches do not use substrings inside words",
+    "file": "internal/reader/recommendations.go",
+    "before": "strings.Contains(text, \" \"+i.Words+\" \")",
+    "after": "strings.Contains(text, i.Words)",
+    "package": "./internal/reader",
+    "run": "^TestRecommendationsMatchPhrasesAndRespectVisibility$"
+  },
+  {
+    "name": "interest matches prioritize first stories from each source",
+    "file": "internal/reader/recommendations.go",
+    "before": "ranked.source_rank, ranked.priority DESC",
+    "after": "ranked.priority DESC",
+    "package": "./internal/reader",
+    "run": "^TestRecommendationsLimitAndSourceVariety$"
+  },
+  {
+    "name": "repeated skips lower related interest matches",
+    "file": "internal/reader/recommendations.go",
+    "before": "min(2, max(0, len(seen[interests[i].Words])-1))",
+    "after": "0",
+    "package": "./internal/reader",
+    "run": "^TestRecommendationsCollapseDuplicateLinksAndUseSkips$"
+  },
+  {
+    "name": "interest matches collapse duplicate links",
+    "file": "internal/reader/recommendations.go",
+    "before": "FROM matches WHERE link_rank=1",
+    "after": "FROM matches WHERE link_rank>=1",
+    "package": "./internal/reader",
+    "run": "^TestRecommendationsCollapseDuplicateLinksAndUseSkips$"
+  },
+  {
+    "name": "source matches share the skip feedback",
+    "file": "internal/reader/app.go",
+    "before": "a.Store.skipFeedback(r.Context(), u.ID, interests, time.Now())",
+    "after": "error(nil)",
+    "package": "./internal/reader",
+    "run": "^TestCatalogMatchesExplicitInterestsAndUsesSkips$"
+  },
+  {
     "name": "reading actions preserve the shelf anchor through redirects",
     "file": "internal/reader/app.go",
     "before": "return shelf.String()",
@@ -824,30 +864,6 @@
     "run": "^TestMigratedTopicsExportRoundTrip$"
   },
   {
-    "name": "recommendations honor saves and skips",
-    "file": "internal/reader/recommendations.go",
-    "before": "CASE WHEN st.skipped THEN -3 ELSE 4 END",
-    "after": "0",
-    "package": "./internal/reader",
-    "run": "^TestRecommendationsRespectPrivateFeedbackAndVisibility$"
-  },
-  {
-    "name": "recommendations use related tags",
-    "file": "internal/reader/recommendations.go",
-    "before": "coalesce(r.affinity,0)/2",
-    "after": "0",
-    "package": "./internal/reader",
-    "run": "^TestRecommendationsRespectPrivateFeedbackAndVisibility$"
-  },
-  {
-    "name": "recommendations diversify sources",
-    "file": "internal/reader/recommendations.go",
-    "before": "- 9*(c.source_rank-1)",
-    "after": "",
-    "package": "./internal/reader",
-    "run": "^TestRecommendationsLimitAndSourceVariety$"
-  },
-  {
     "name": "catalog language narrows the directory",
     "file": "internal/reader/catalog.go",
     "before": "(f.Language != \"\" && f.Language != item.Language)",
@@ -878,21 +894,5 @@
     "after": "&& (enabled[item.Category] || true)",
     "package": "./internal/reader",
     "run": "^TestCatalogPreviewContractAndIsolation$"
-  },
-  {
-    "name": "source recommendations honor reading feedback",
-    "file": "internal/reader/catalog_recommendations.go",
-    "before": "CASE WHEN st.skipped THEN -1 ELSE 2 END",
-    "after": "0",
-    "package": "./internal/reader",
-    "run": "^TestCatalogPicksUseOnlyReaderFeedback$"
-  },
-  {
-    "name": "For You collapses duplicate article links",
-    "file": "internal/reader/recommendations.go",
-    "before": "WHERE copy_rank=1",
-    "after": "WHERE copy_rank>=1",
-    "package": "./internal/reader",
-    "run": "^TestRecommendationsCollapseDuplicateLinks$"
   }
 ]

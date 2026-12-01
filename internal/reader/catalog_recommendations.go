@@ -1,38 +1,11 @@
 package reader
 
 import (
-	"context"
 	"sort"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 )
-
-func (s *Store) catalogFeedback(ctx context.Context, uid int64, now time.Time) (map[int64]int, error) {
-	rows, err := s.DB.QueryContext(ctx, `
-SELECT e.feed_id, max(-3, min(6, sum(CASE WHEN st.skipped THEN -1 ELSE 2 END)))
-FROM states st
-JOIN entries e ON e.id=st.entry_id
-JOIN subscriptions sub ON sub.feed_id=e.feed_id AND sub.user_id=st.user_id
-WHERE st.user_id=? AND (e.import_owner IS NULL OR e.import_owner=st.user_id)
-  AND (st.saved=1 OR st.skipped=1) AND e.published BETWEEN ? AND ?
-GROUP BY e.feed_id`, uid, now.AddDate(0, 0, -feedbackDays).Unix(), now.Unix())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := map[int64]int{}
-	for rows.Next() {
-		var id int64
-		var weight int
-		if err := rows.Scan(&id, &weight); err != nil {
-			return nil, err
-		}
-		result[id] = weight
-	}
-	return result, rows.Err()
-}
 
 type catalogInterest struct {
 	Weight int
@@ -44,7 +17,7 @@ type catalogPick struct {
 	Score  int
 }
 
-func recommendCatalog(catalog []Suggestion, enabled map[string]bool, followed []Feed, feedback map[int64]int) []catalogSource {
+func recommendCatalog(catalog []Suggestion, enabled map[string]bool, followed []Feed) []catalogSource {
 	publishers := map[string]Suggestion{}
 	for _, item := range catalog {
 		publishers[item.URL] = item
@@ -65,12 +38,12 @@ func recommendCatalog(catalog []Suggestion, enabled map[string]bool, followed []
 		item, inCatalog := publishers[feed.URL]
 		if inCatalog {
 			languages[item.Language] = true
-			addInterest(catalogWords(item.Category), "Because you follow "+item.Title, 3+feedback[feed.ID])
+			addInterest(catalogWords(item.Category), "Because you follow "+item.Title, 3)
 		}
 		for _, tag := range feed.Tags {
 			topic := catalogWords(tag)
 			if topic != "" && (!inCatalog || topic != catalogWords(item.Category)) {
-				addInterest(topic, "Matches your tag "+tag, 2+feedback[feed.ID])
+				addInterest(topic, "Matches your tag "+tag, 2)
 			}
 		}
 	}
@@ -112,4 +85,29 @@ func catalogWords(text string) string {
 	return strings.Join(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
 	}), " ")
+}
+
+func matchingSources(catalog []Suggestion, enabled map[string]bool, followed []Feed, interests []readingInterest) []catalogSource {
+	alreadyFollowed := make(map[string]bool, len(followed))
+	for _, feed := range followed {
+		alreadyFollowed[feed.URL] = true
+	}
+	var picks []catalogPick
+	for _, item := range catalog {
+		if alreadyFollowed[item.URL] || !enabled[item.Category] || item.Category == localNewsCategory {
+			continue
+		}
+		match, score := bestInterest(interests, item.Title, item.Category+" "+item.Description)
+		if score > 0 {
+			picks = append(picks, catalogPick{Source: catalogSource{
+				Suggestion: item, Reason: "Matches “" + match.Phrase + "”",
+			}, Score: score})
+		}
+	}
+	sort.SliceStable(picks, func(i, j int) bool { return picks[i].Score > picks[j].Score })
+	result := make([]catalogSource, 0, min(6, len(picks)))
+	for _, pick := range picks[:min(6, len(picks))] {
+		result = append(result, pick.Source)
+	}
+	return result
 }

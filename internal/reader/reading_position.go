@@ -5,21 +5,19 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/airencracken/comfylib/navigation"
 )
 
 const readingPosition = "reading-position"
 
 // readingList accepts an on-site shelf URL and its optional row candidates.
 func readingList(raw string) *url.URL {
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || u.Opaque != "" ||
-		u.EscapedPath() != "/" || strings.HasPrefix(raw, "//") || strings.ContainsAny(raw, "\\\r\n") {
+	u := navigation.Local(raw)
+	if u == nil || u.Path != "/" {
 		return nil
 	}
-	q, err := url.ParseQuery(u.RawQuery)
-	if err != nil {
-		return nil
-	}
+	q := u.Query()
 	if u.Fragment != "" && (u.Fragment != readingPosition || len(resumeCandidates(q)) == 0) {
 		return nil
 	}
@@ -79,11 +77,11 @@ func readingReturns(shelf *url.URL, entries []Entry) map[int64]string {
 }
 
 func storyLocation(id int64, action, returnTo string) string {
-	u := url.URL{Path: fmt.Sprintf("/story/%d%s", id, action)}
-	if returnTo != "" && returnTo != "/" {
-		u.RawQuery = url.Values{"return_to": {returnTo}}.Encode()
+	path := fmt.Sprintf("/story/%d%s", id, action)
+	if returnTo == "/" {
+		return path
 	}
-	return u.String()
+	return navigation.Link(path, returnTo)
 }
 
 func storyReturn(q url.Values) string {

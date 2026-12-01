@@ -29,7 +29,8 @@
     <form method="post" action="/sources/search" class="catalog-filters">
       {{template "interest-form-context" $}}
       <input type="hidden" name="interest" value="{{.}}">
-      <button class="button secondary">Find feeds for {{.}}</button>
+      <span class="saved-interest-name">{{.}}</span>
+      <button class="button secondary" aria-label="Find feeds for {{.}}">Find feeds</button>
       <button class="text-button" formaction="/sources/search/remove" aria-label="Remove {{.}}">Remove</button>
     </form>
   </li>{{end}}
@@ -73,6 +74,7 @@
     {{range .InterestResults}}
     <article class="paper catalog-card">
       <h2>{{.Title}}</h2>
+      {{if .Reason}}<p class="field-help">{{.Reason}}</p>{{end}}
       <p class="feed-url"><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Publisher}} <span class="sr-only">feed</span></a></p>
       <details>
         <summary>Preview recent headlines</summary>
@@ -95,4 +97,28 @@
   {{else}}<p>No working feeds found. Try a different search or <a href="/sources{{if .GroupScope}}?scope=household{{end}}#add-source">add a source by website</a>.</p>{{end}}
 </section>
 {{end}}
+{{end}}
+
+{{define "reading-interests"}}
+<section class="paper" id="saved-interests">
+  <h2>Saved interests</h2>
+  <p>Match recent unread stories by headline or summary. Your interests also match <a href="/sources?catalog=1#suggested-sources">suggested sources</a>.</p>
+  <form method="post" action="/sources/search/save" class="catalog-filters">
+    {{template "interest-form-context" .}}
+    <input type="hidden" name="from" value="interests">
+    <label for="reading-interest">Interest</label>
+    <input id="reading-interest" name="interest" maxlength="200" required placeholder="e.g. ham radio">
+    <button>Add interest</button>
+  </form>
+  {{if .SavedInterests}}<ul>
+    {{range .SavedInterests}}<li><form method="post" action="/sources/search/remove" class="catalog-filters">
+      {{template "interest-form-context" $}}
+      <input type="hidden" name="from" value="interests">
+      <input type="hidden" name="interest" value="{{.}}">
+      <span class="saved-interest-name">{{.}}</span>
+      {{if $.InterestSearchEnabled}}<button class="text-button" formaction="/sources/search" aria-label="Find feeds for {{.}}">Find feeds</button>{{end}}
+      <button class="text-button" aria-label="Remove {{.}}">Remove</button>
+    </form></li>{{end}}
+  </ul>{{end}}
+</section>
 {{end}}

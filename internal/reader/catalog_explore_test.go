@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -129,70 +128,37 @@ func TestCatalogPreviewContractAndIsolation(t *testing.T) {
 	}
 }
 
-func TestCatalogPicksUseOnlyReaderFeedback(t *testing.T) {
+func TestCatalogMatchesExplicitInterestsAndUsesSkips(t *testing.T) {
 	h := webHarness(t)
-	for _, item := range []struct {
-		url, title, category string
-	}{
-		{"https://example.org/electronics", "Circuit notes", "Electronics"},
-		{"https://example.org/photos", "Photo notes", "Photography"},
-		{"https://example.org/new-electronics", "More circuits", "Electronics"},
-		{"https://example.org/new-photos", "More photos", "Photography"},
-		{"https://example.org/disabled", "Hidden source", "Hidden"},
-		{"https://example.org/french", "Photo française", "Photography"},
-	} {
-		language := "English"
-		if item.title == "Photo française" {
-			language = "French"
-		}
-		h.app.Catalog = append(h.app.Catalog, Suggestion{Title: item.title, URL: item.url, Category: item.category, Language: language})
+	feed := recommendationSource(t, h.store, 2, "mine", false)
+	saveTestInterests(t, h.store, 2, "radio", "film")
+	h.app.Catalog = []Suggestion{
+		{Title: "Radio libre", URL: "https://example.org/radio", Category: "Electronics", Language: "French"},
+		{Title: "Film archive", URL: "https://example.org/film", Category: "Film & TV", Language: "English"},
+		{Title: "Hidden radio", URL: "https://example.org/hidden", Category: "Disabled", Language: "English"},
+		{Title: "Local radio", URL: "https://example.org/local-radio", Category: localNewsCategory, Language: "English"},
+		{Title: "Followed radio", URL: feed.URL, Category: "Electronics", Language: "English"},
 	}
-	circuit := recommendationSource(t, h.store, 2, "electronics", false)
-	photo := recommendationSource(t, h.store, 2, "photos", false)
-	if err := h.store.Subscribe(t.Context(), 3, []Feed{circuit, photo}, false); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().Add(-time.Minute)
-	for _, input := range []struct {
-		uid, id int64
-		action  string
-	}{
-		{2, recommendationStory(t, h.store, circuit.ID, 0, "Photojournalism and circuits", now), "saved"},
-		{2, recommendationStory(t, h.store, photo.ID, 0, "Snapshot", now), "skipped"},
-		{3, recommendationStory(t, h.store, photo.ID, 0, "Equine photography", now), "saved"},
-		{3, recommendationStory(t, h.store, circuit.ID, 0, "Transistor news", now), "skipped"},
-	} {
-		if err := h.store.SetState(t.Context(), input.uid, input.id, input.action, true); err != nil {
+	now := time.Now().Add(-time.Second)
+	for _, title := range []string{"Radio story one", "Radio story two"} {
+		id := recommendationStory(t, h.store, feed.ID, 0, title, now)
+		if err := h.store.SetState(t.Context(), 2, id, "skipped", true); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, reader := range []struct {
-		uid int64
-		top string
-	}{
-		{2, "More circuits"},
-		{3, "More photos"},
-	} {
-		feeds, err := h.store.Feeds(t.Context(), reader.uid, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		feedback, err := h.store.catalogFeedback(t.Context(), reader.uid, time.Now())
-		if err != nil {
-			t.Fatal(err)
-		}
-		picks := recommendCatalog(h.app.Catalog[len(h.app.Catalog)-6:], map[string]bool{"Electronics": true, "Photography": true}, feeds, feedback)
-		var names []string
-		for _, pick := range picks {
-			names = append(names, pick.Title)
-		}
-		if len(names) != 2 || names[0] != reader.top || slices.Contains(names, "Photo française") {
-			t.Fatalf("reader %d received %v", reader.uid, names)
-		}
+	w := h.request(2, http.MethodGet, "/sources", nil)
+	body := w.Body.String()
+	section := strings.SplitN(body, `id="catalog-recommendations"`, 2)
+	if w.Code != http.StatusOK || len(section) != 2 {
+		t.Fatal("sources did not include the saved interests section")
 	}
-	page := h.request(2, "GET", "/sources", nil)
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Sources you might like") ||
-		!strings.Contains(page.Body.String(), "Because you follow Circuit notes") {
-		t.Fatal("the directory omitted its personalized section", page.Code)
+	matches := strings.SplitN(section[1], "</section>", 2)[0]
+	film, radio := strings.Index(matches, "Film archive"), strings.Index(matches, "Radio libre")
+	if film < 0 || radio < 0 || film > radio || strings.Contains(matches, "Hidden radio") ||
+		strings.Contains(matches, "Local radio") || strings.Contains(matches, "Followed radio") {
+		t.Fatalf("wrong source ranking or visibility: %s", matches)
+	}
+	if strings.Contains(h.request(3, http.MethodGet, "/sources", nil).Body.String(), "Sources matching your interests") {
+		t.Fatal("another reader's interest profile leaked")
 	}
 }

@@ -73,11 +73,13 @@ last five minutes.
 
 The reading table shows a finite page of stories, newest first. There are no
 unread counts. **Filter** holds search and the Tag and Source filters.
-**For You** picks up to 12 unread stories published in the last 30 days, with
-source tags and saves or skips on recent stories shaping the order. It draws from
-your subscriptions and any household sources you chose to follow. It shows one
-copy per article link and explains which picks came from your saves or related
-source tags. Tidings calculates the picks locally from your reading state.
+**Interest matches** uses the phrases you save to find up to 12 recent unread
+stories. Title matches rank above summary matches, with a mix of publishers.
+Skip hides the story and known copies from Interest matches. Repeated skips on
+the same interest can move its other matches lower. Matching happens locally.
+Your saved interests also match titles and descriptions in Suggested sources.
+If a search provider is configured, use Find feeds on an interest to look for
+more sources.
 Opening a story does not mark it read; choose **Mark read** or **Mark read and
 return** when you are done. **Save for later** keeps a story on its own shelf.
 **Skip** a story that is not for you: it leaves your shelves without being

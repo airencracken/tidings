@@ -3,7 +3,8 @@
 <section class="catalog" id="suggested-sources">
   <div class="section-heading">
     <h2>Suggested sources</h2>
-    <form method="get" action="/sources#suggested-sources" class="catalog-filters">
+    <form method="get" action="/sources#suggested-sources" class="catalog-filters" data-catalog-filter>
+      <input type="hidden" name="catalog" value="1">
       {{if .GroupScope}}<input type="hidden" name="scope" value="household">{{end}}
       <div class="catalog-field catalog-keywords">
         <label for="catalog-search">Search suggested sources</label>
@@ -40,11 +41,12 @@
       {{end}}
       <label class="catalog-unfollowed"><input type="checkbox" name="catalog_unfollowed" value="1"{{if .CatalogFilter.Unfollowed}} checked{{end}}> Hide followed</label>
       <button>Find sources</button>
-      {{if .CatalogFilter.Active}}
-      <a href="/sources{{if .GroupScope}}?scope=household{{end}}#suggested-sources">Clear filters</a>
-      {{end}}
+      <a href="/sources?catalog=1{{if .GroupScope}}&amp;scope=household{{end}}#suggested-sources" data-catalog-clear{{if not .CatalogFilter.Active}} hidden{{end}}>Clear filters</a>
     </form>
   </div>
+  <p class="field-help" data-catalog-error role="status" hidden>Could not update results. Use Find sources to try again.</p>
+  <p data-catalog-status class="sr-only" role="status"></p>
+  <div data-catalog-results>
   {{if .CatalogCountries}}<p class="field-help"><a href="#add-source">Add a source</a> if your local outlet is missing.</p>{{end}}
   {{if and .CatalogCountries (not .CatalogFilter.Country)}}
   <p>Choose a country or territory to see local sources. Use search to narrow the list by city or region.</p>
@@ -70,7 +72,7 @@
   {{else}}
   {{if .CatalogRecommendations}}
   <section class="catalog-category catalog-recommendations" aria-labelledby="catalog-recommendations">
-    <div class="catalog-heading"><h3 id="catalog-recommendations">Sources you might like</h3></div>
+    <div class="catalog-heading"><h3 id="catalog-recommendations">{{if .SavedInterests}}Sources matching your interests{{else}}Sources you might like{{end}}</h3></div>
     <div class="catalog-grid">
       {{range .CatalogRecommendations}}{{template "source-card" (catalogCard $ .)}}{{end}}
     </div>
@@ -153,6 +155,7 @@
     {{end}}
   </ol>
   {{else}}<p>The publisher has no stories in this feed yet.</p>{{end}}
+  </div>
 </section>
 {{end}}
 
