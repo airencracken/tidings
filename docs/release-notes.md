@@ -4,6 +4,14 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.14.0
+
+- **Interest matches** replaces For You and uses your saved phrases to find relevant stories and suggested sources. Skipping hides a story and its known copies. Repeated skips modestly lower related matches.
+- Suggested sources filters as you type. Opening a story, skipping it, or marking it read keeps your place on the same shelf.
+- Likely repeats from the same feed appear together, with links to the other versions.
+
+This release uses Comfylib 0.10.0 and adds schema 10 to track story groups. Back up the data directory before upgrading.
+
 ## 0.13.0
 
 Save a private interest under **Sources** and select it whenever you want to check for new feeds. Owners can see and test the search provider's status in **Admin**. Set `TIDINGS_SEARXNG_URL` to enable discovery.
