@@ -254,7 +254,7 @@ db.commit()
   assert.equal(await page.getByRole('heading',{name:'Simon Willison',exact:true}).count(),0);
   await page.goto(origin+'/');
   await act(page.getByRole('link',{name:'Interest matches',exact:true}), 'click');
-  assert.ok(await page.getByRole('heading',{name:'Add an interest to see matching stories'}).isVisible());
+  assert.ok((await page.locator('.recommendation-reason').first().innerText()).match(/a source you’ve been reading|stories you read about/));
   await page.getByLabel('Interest',{exact:true}).fill('understanding our tools');
   await act(page.getByRole('button',{name:'Add interest',exact:true}), 'click');
   assert.equal(await page.getByRole('heading',{name:'Interest matches',exact:true}).count(),1);
@@ -262,6 +262,16 @@ db.commit()
   assert.equal(await page.locator('.end-note,.shelf-note').count(),0);
   assert.equal(await page.locator('.story-row').count(),12);
   assert.equal(await page.getByRole('link',{name:'Next page',exact:true}).count(),0);
+  await page.goto(origin+'/account#reading-preferences');
+  const fullStoryPreference = page.getByRole('checkbox', { name:'Fetch the full story when I choose Read here' });
+  assert.equal(await fullStoryPreference.isChecked(), false);
+  await fullStoryPreference.check();
+  await act(page.getByRole('button',{name:'Save full-story preference',exact:true}), 'click');
+  await page.goto(origin+'/');
+  assert.ok(await page.getByRole('button',{name:'Read here',exact:true}).count()>0);
+  await page.goto(origin+'/account#reading-preferences');
+  await fullStoryPreference.uncheck();
+  await act(page.getByRole('button',{name:'Save full-story preference',exact:true}), 'click');
   await page.goto(origin+'/account/invitations');
   for(const theme of ['light','dark']) {
     await act(page.getByLabel('Color theme',{exact:true}), 'selectOption', theme);

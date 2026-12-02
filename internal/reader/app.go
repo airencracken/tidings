@@ -337,7 +337,9 @@ func withRequest(r *http.Request, rc requestContext) *http.Request {
 
 func (a *App) routes() {
 	a.mux.HandleFunc("POST /account/keyboard", a.saveKeyboard)
+	a.mux.HandleFunc("POST /account/auto-fetch", a.saveAutoFetch)
 	a.mux.HandleFunc("POST /story/{id}/fetch", a.fetchArticle)
+	a.mux.HandleFunc("POST /story/{id}/read", a.readArticle)
 	a.mux.HandleFunc("GET /story/{id}/image/{key}", a.storyImage)
 	a.mux.HandleFunc("GET /api/v1/fetch-status", a.fetchStatus)
 	a.mux.HandleFunc("GET /story/{id}/image", a.storyImage)
@@ -744,7 +746,16 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	a.render(w, r, page{Title: e.Title, Kind: "story", Story: e}, 200)
+	if r.Method == http.MethodGet && !strings.Contains(r.Header.Get("Sec-Purpose"), "prefetch") && r.Header.Get("Purpose") != "prefetch" {
+		if err := a.Store.recordStoryVisit(r.Context(), current(r).User.ID, e.ID, time.Now()); err != nil && r.Context().Err() == nil {
+			slog.Warn("could not record a story opening", "error", err)
+		}
+	}
+	p := page{Title: e.Title, Kind: "story", Story: e}
+	if r.URL.Query().Get("notice") == "article-feed" && !e.FullStory {
+		p.Notice = "The full story could not load. You can read the feed’s copy or try Fetch full story."
+	}
+	a.render(w, r, p, 200)
 }
 func (a *App) state(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r)
@@ -857,13 +868,20 @@ func (a *App) sources(w http.ResponseWriter, r *http.Request) {
 		}
 		if !p.GroupScope && !p.CatalogFilter.Active() {
 			interests := readingInterests(p.SavedInterests)
+			learned, _, err := a.Store.readingHabits(r.Context(), u.ID, time.Now(), len(interests) == 0)
+			if err != nil {
+				a.fail(w, r, err)
+				return
+			}
+			interests = append(interests, learned...)
 			if len(interests) > 0 {
 				if err := a.Store.skipFeedback(r.Context(), u.ID, interests, time.Now()); err != nil {
 					a.fail(w, r, err)
 					return
 				}
 				p.CatalogRecommendations = matchingSources(a.Catalog, enabled, p.Feeds, interests)
-			} else if len(p.Feeds) > 0 {
+			}
+			if len(p.CatalogRecommendations) == 0 && len(p.SavedInterests) == 0 && len(p.Feeds) > 0 {
 				p.CatalogRecommendations = recommendCatalog(a.Catalog, enabled, p.Feeds)
 			}
 		}

@@ -162,3 +162,25 @@ func TestCatalogMatchesExplicitInterestsAndUsesSkips(t *testing.T) {
 		t.Fatal("another reader's interest profile leaked")
 	}
 }
+
+func TestCatalogUsesLearnedInterests(t *testing.T) {
+	h := webHarness(t)
+	feed := recommendationSource(t, h.store, 2, "mine", false)
+	h.app.Catalog = []Suggestion{
+		{Title: "Radio Libre", URL: "https://example.org/radio", Category: "Electronics", Language: "French"},
+	}
+	now := time.Now().Add(-time.Second)
+	for _, title := range []string{"Radio bench project", "News from a radio club"} {
+		id := recommendationStory(t, h.store, feed.ID, 0, title, now)
+		if err := h.store.recordStoryVisit(t.Context(), 2, id, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := h.request(2, http.MethodGet, "/sources", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Similar to stories you read about “radio”") {
+		t.Fatal("suggested sources ignored a repeated reading topic", w.Code)
+	}
+	if strings.Contains(h.request(3, http.MethodGet, "/sources", nil).Body.String(), "Similar to stories you read about") {
+		t.Fatal("someone else saw the reading topic")
+	}
+}

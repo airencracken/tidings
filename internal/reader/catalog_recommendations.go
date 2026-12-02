@@ -99,8 +99,12 @@ func matchingSources(catalog []Suggestion, enabled map[string]bool, followed []F
 		}
 		match, score := bestInterest(interests, item.Title, item.Category+" "+item.Description)
 		if score > 0 {
+			reason := "Matches “" + match.Phrase + "”"
+			if match.Learned {
+				reason = "Similar to stories you read about “" + match.Phrase + "”"
+			}
 			picks = append(picks, catalogPick{Source: catalogSource{
-				Suggestion: item, Reason: "Matches “" + match.Phrase + "”",
+				Suggestion: item, Reason: reason,
 			}, Score: score})
 		}
 	}

@@ -90,6 +90,14 @@ func (s *Store) saveArticle(ctx context.Context, uid, id int64, body, rich strin
 }
 
 func (a *App) fetchArticle(w http.ResponseWriter, r *http.Request) {
+	a.loadArticle(w, r, false)
+}
+
+func (a *App) readArticle(w http.ResponseWriter, r *http.Request) {
+	a.loadArticle(w, r, true)
+}
+
+func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 	id, err := pathID(r)
 	if err != nil {
 		a.problem(w, r, http.StatusNotFound, "", nil)
@@ -104,16 +112,29 @@ func (a *App) fetchArticle(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	location := storyLocation(id, "", storyReturn(r.URL.Query()))
+	if auto && (!current(r).User.AutoFetch || entry.FullStory || a.config.Demo) {
+		http.Redirect(w, r, location, http.StatusSeeOther)
+		return
+	}
 	if a.config.Demo {
 		a.render(w, r, page{Title: entry.Title, Kind: "story", Story: entry, Error: "Full-story fetching is available in your own instance."}, http.StatusOK)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	wait := 30 * time.Second
+	if auto {
+		wait = 10 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), wait)
 	defer cancel()
 	select {
 	case a.articleSlots <- struct{}{}:
 		defer func() { <-a.articleSlots }()
 	case <-ctx.Done():
+		if auto {
+			redirectToExcerpt(w, r, location)
+			return
+		}
 		a.render(w, r, page{Title: entry.Title, Kind: "story", Story: entry, Error: "Could not fetch the full story. Try again later."}, http.StatusServiceUnavailable)
 		return
 	}
@@ -122,6 +143,10 @@ func (a *App) fetchArticle(w http.ResponseWriter, r *http.Request) {
 		message, reason, upstreamStatus := articleFailure(err)
 		publisher, _ := url.Parse(entry.URL)
 		slog.Warn("full-story fetch failed", "story_id", id, "publisher", publisher.Hostname(), "reason", reason, "upstream_status", upstreamStatus)
+		if auto {
+			redirectToExcerpt(w, r, location)
+			return
+		}
 		a.render(w, r, page{Title: entry.Title, Kind: "story", Story: entry, Error: message}, http.StatusBadGateway)
 		return
 	}
@@ -132,7 +157,15 @@ func (a *App) fetchArticle(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, storyLocation(id, "", storyReturn(r.URL.Query())), http.StatusSeeOther)
+	http.Redirect(w, r, location, http.StatusSeeOther)
+}
+
+func redirectToExcerpt(w http.ResponseWriter, r *http.Request, location string) {
+	target, _ := url.Parse(location)
+	q := target.Query()
+	q.Set("notice", "article-feed")
+	target.RawQuery = q.Encode()
+	http.Redirect(w, r, target.String(), http.StatusSeeOther)
 }
 
 func (a *App) saveKeyboard(w http.ResponseWriter, r *http.Request) {
@@ -142,6 +175,22 @@ func (a *App) saveKeyboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, err := a.Store.DB.ExecContext(r.Context(), "UPDATE users SET keyboard_shortcuts=? WHERE id=? AND suspended=0", len(values) == 1, current(r).User.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/account?notice=keyboard#reading-preferences", http.StatusSeeOther)
+}
+
+func (a *App) saveAutoFetch(w http.ResponseWriter, r *http.Request) {
+	values := r.PostForm["enabled"]
+	if len(values) > 1 || len(values) == 1 && values[0] != "true" {
+		a.bad(w, r, "Choose whether to fetch full stories automatically")
+		return
+	}
+	_, err := a.Store.DB.ExecContext(r.Context(), `INSERT INTO reading_options(user_id,auto_fetch)
+SELECT id,? FROM users WHERE id=? AND suspended=0
+ON CONFLICT(user_id) DO UPDATE SET auto_fetch=excluded.auto_fetch`, len(values) == 1, current(r).User.ID)
 	if err != nil {
 		a.fail(w, r, err)
 		return

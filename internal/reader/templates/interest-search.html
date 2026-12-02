@@ -102,7 +102,7 @@
 {{define "reading-interests"}}
 <section class="paper" id="saved-interests">
   <h2>Saved interests</h2>
-  <p>Match recent unread stories by headline or summary. Your interests also match <a href="/sources?catalog=1#suggested-sources">suggested sources</a>.</p>
+  <p>Tidings suggests recent stories based on what you open. Add interests to look for specific topics and match <a href="/sources?catalog=1#suggested-sources">suggested sources</a>.</p>
   <form method="post" action="/sources/search/save" class="catalog-filters">
     {{template "interest-form-context" .}}
     <input type="hidden" name="from" value="interests">

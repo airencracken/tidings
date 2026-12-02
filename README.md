@@ -75,10 +75,12 @@ The reading table shows a finite page of stories, newest first. There are no
 unread counts. Open **Search** in the main navigation to find stories by title,
 article text, or source, including stories you read, saved, or skipped.
 **Filter** narrows the current shelf by text, tag, or source.
-**Interest matches** uses the phrases you save to find up to 12 recent unread
-stories. Title matches rank above summary matches, with a mix of publishers.
-Skip hides the story and known copies from Interest matches. Repeated skips on
-the same interest can move its other matches lower. Matching happens locally.
+**Interest matches** suggests up to 12 recent stories from the sources you
+follow. It learns from stories you open and from recent read and saved markers
+when starting out. Saved interests are optional. Headline matches rank above
+summary matches, with a mix of publishers. Skip hides the story and known copies.
+Repeated skips can move related matches lower. Tidings uses up to 200 recent
+story openings per account and does the matching locally.
 Your saved interests also match titles and descriptions in Suggested sources.
 If a search provider is configured, use Find feeds on an interest to look for
 more sources.
@@ -97,6 +99,9 @@ Stories keep their headings, links, lists, quotations, tables and code. Tidings
 cleans the publisher's markup before showing it and removes known tracking
 fields such as `utm_source` from links. When a feed has only an excerpt, **Get
 full story** downloads the article and keeps a private copy for you.
+Under **Your account → Reading preferences**, you can also have **Read here**
+fetch a full story automatically. If the publisher cannot return a full story,
+the feed copy stays available.
 
 Keyboard shortcuts are off by default. Turn them on under **Your account →
 Reading preferences**, where the shortcut guide lives: `j` and `k` move between

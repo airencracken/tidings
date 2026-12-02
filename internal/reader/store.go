@@ -43,7 +43,10 @@ var migrationV9 string
 //go:embed migration_v10.sql
 var migrationV10 string
 
-const currentSchema = 10
+//go:embed migration_v11.sql
+var migrationV11 string
+
+const currentSchema = 11
 
 type Store struct {
 	DB        *sql.DB
@@ -60,6 +63,7 @@ type User struct {
 	Owner, GroupOptin bool
 	Suspended         bool
 	KeyboardShortcuts bool
+	AutoFetch         bool `json:"-"`
 }
 type Feed struct {
 	ID        int64    `json:"id"`
@@ -186,6 +190,9 @@ END;`)
 		if err == nil {
 			err = matchStoryVersions(context.Background(), tx, storySample+` ORDER BY published DESC,id DESC LIMIT ?`, backfillStories)
 		}
+	}
+	if err == nil && version < 11 {
+		_, err = tx.Exec(migrationV11)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

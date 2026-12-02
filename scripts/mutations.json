@@ -1,5 +1,21 @@
 [
   {
+    "name": "automatic article fetch requires the reader's preference",
+    "file": "internal/reader/articles.go",
+    "before": "!current(r).User.AutoFetch || entry.FullStory",
+    "after": "entry.FullStory",
+    "package": "./internal/reader",
+    "run": "^TestAutomaticArticleFetchIsOptIn$"
+  },
+  {
+    "name": "story shelf learns from reading activity",
+    "file": "internal/reader/recommendations.go",
+    "before": "WHEN familiarity>0 THEN '2:source'",
+    "after": "WHEN familiarity<0 THEN '2:source'",
+    "package": "./internal/reader",
+    "run": "^TestRecommendationsStartWithExistingReadingMarkers$"
+  },
+  {
     "name": "story search cannot read another member's cached article",
     "file": "internal/reader/story_search.go",
     "before": "AND c.user_id=st.user_id AND instr",

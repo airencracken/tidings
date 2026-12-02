@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/net/html"
 )
@@ -127,6 +128,56 @@ func FuzzArticleMarkup(f *testing.F) {
 
 func fullArticleFixture() string {
 	return `<html><head><title>A fuller story</title></head><body><nav>Skip this menu</nav><article><h1>A fuller story</h1><h2>How it works</h2><p>` + strings.Repeat("This is the original article, with useful details about the tools and ideas behind it. ", 20) + `</p><p><a href="/reference?utm_source=story&amp;id=4">Reference</a></p><pre><code>  useful code</code></pre><img src="/full.jpg"></article><footer>Ignore the footer</footer></body></html>`
+}
+
+func TestAutomaticArticleFetchIsOptIn(t *testing.T) {
+	h := webHarness(t)
+	f := recommendationSource(t, h.store, 2, "auto-articles", false)
+	first := recommendationStory(t, h.store, f.ID, 0, "First auto fetch", time.Now())
+	second := recommendationStory(t, h.store, f.ID, 0, "Publisher fails", time.Now())
+	if err := h.store.Subscribe(t.Context(), 3, []Feed{f}, false); err != nil {
+		t.Fatal(err)
+	}
+	calls, status := 0, http.StatusOK
+	h.app.Fetcher = &Fetcher{Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(fullArticleFixture())), Request: r}, nil
+	})}}
+	path := fmt.Sprintf("/story/%d/read", first)
+	if w := h.request(2, "POST", path, nil); w.Code != 303 || calls != 0 {
+		t.Fatal("full-story fetch ran without consent", w.Code, calls)
+	}
+	if w := h.request(2, "POST", "/account/auto-fetch", url.Values{"enabled": {"true", "true"}}); w.Code != 400 {
+		t.Fatal("accepted a duplicate preference", w.Code)
+	}
+	if w := h.request(2, "POST", "/account/auto-fetch", url.Values{"enabled": {"true"}}); w.Code != 303 {
+		t.Fatal("could not enable full-story fetching", w.Code)
+	}
+	if w := h.request(2, "GET", "/", nil); !strings.Contains(w.Body.String(), path) {
+		t.Fatal("Read here did not use the configured action")
+	}
+	if w := h.request(2, "POST", path, url.Values{"csrf": {"wrong"}}); w.Code != 403 || calls != 0 {
+		t.Fatal("a forged form made a publisher request", w.Code, calls)
+	}
+	if w := h.request(3, "POST", path, nil); w.Code != 303 || calls != 0 {
+		t.Fatal("setting affected a second reader", w.Code, calls)
+	}
+	for range 2 {
+		if w := h.request(2, "POST", path, nil); w.Code != 303 || calls != 1 {
+			t.Fatal("auto-fetch failed or refreshed an existing copy", w.Code, calls)
+		}
+	}
+	status = http.StatusServiceUnavailable
+	w := h.request(2, "POST", fmt.Sprintf("/story/%d/read", second), nil)
+	if w.Code != 303 || calls != 2 {
+		t.Fatal("failure did not redirect to the excerpt", w.Code)
+	}
+	if story := h.request(2, "GET", w.Header().Get("Location"), nil); story.Code != 200 || !strings.Contains(story.Body.String(), "The full story could not load") {
+		t.Fatal("excerpt failure was unclear", story.Code)
+	}
+	if _, err := h.store.DB.Exec("UPDATE reading_options SET auto_fetch=2 WHERE user_id=2"); err == nil {
+		t.Fatal("database accepted a value outside the preference domain")
+	}
 }
 
 func TestFullArticleIsolationAndRoutes(t *testing.T) {

@@ -139,7 +139,7 @@ func TestRecommendationsHTTPContract(t *testing.T) {
 	feed := recommendationSource(t, h.store, 2, "mine", false)
 	recommendationStory(t, h.store, feed.ID, 0, "A <script>radio project</script>", now.Add(-time.Second))
 	page := h.request(2, http.MethodGet, shelf, nil)
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Add an interest to see matching stories") ||
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Open a few stories or add an interest to get matches") ||
 		strings.Contains(page.Body.String(), "radio project") {
 		t.Fatal("the empty shelf invented matches")
 	}
@@ -170,6 +170,54 @@ func TestRecommendationsHTTPContract(t *testing.T) {
 	}
 	if body := h.request(2, http.MethodGet, shelf, nil).Body.String(); strings.Contains(body, "radio project") {
 		t.Fatal("removed interest kept influencing output")
+	}
+}
+
+func TestRecommendationsLearnFromOpeningsWithoutInterests(t *testing.T) {
+	h := webHarness(t)
+	now := time.Now().Truncate(time.Second)
+	publisher := recommendationSource(t, h.store, 2, "circuits", false)
+	other := recommendationSource(t, h.store, 2, "workshop", false)
+	if err := h.store.Subscribe(t.Context(), 3, []Feed{publisher, other}, false); err != nil {
+		t.Fatal(err)
+	}
+	opener := recommendationStory(t, h.store, publisher.ID, 0, "Build an antenna", now)
+	second := recommendationStory(t, h.store, publisher.ID, 0, "An antenna for the roof", now)
+	sameSource := recommendationStory(t, h.store, publisher.ID, 0, "Repairing a battery", now)
+	sameTopic := recommendationStory(t, h.store, other.ID, 0, "Choosing another antenna", now)
+	if got := recommendationIDs(t, h.store, 2, Filter{}, now); len(got) != 0 {
+		t.Fatal("cold shelf invented reading feedback", got)
+	}
+	for _, id := range []int64{opener, second} {
+		if w := h.request(2, "GET", fmt.Sprintf("/story/%d", id), nil); w.Code != 200 {
+			t.Fatal("opening a story failed", w.Code)
+		}
+	}
+	if got := recommendationIDs(t, h.store, 2, Filter{}, time.Now()); !slices.Equal(got, []int64{sameTopic, sameSource}) {
+		t.Fatalf("did not learn the topic and source without interests: %v", got)
+	}
+	if got := recommendationIDs(t, h.store, 3, Filter{}, time.Now()); len(got) != 0 {
+		t.Fatal("another reader inherited the signals", got)
+	}
+	if err := h.store.SetState(t.Context(), 2, sameTopic, "skipped", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := recommendationIDs(t, h.store, 2, Filter{}, time.Now()); !slices.Equal(got, []int64{sameSource}) {
+		t.Fatal("skipped story appeared in learned matches", got)
+	}
+}
+
+func TestRecommendationsStartWithExistingReadingMarkers(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Truncate(time.Second)
+	feed := recommendationSource(t, s, 2, "already-followed", false)
+	saved := recommendationStory(t, s, feed.ID, 0, "A story saved before the upgrade", now)
+	unread := recommendationStory(t, s, feed.ID, 0, "A newer story", now)
+	if err := s.SetState(t.Context(), 2, saved, "saved", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := recommendationIDs(t, s, 2, Filter{}, now); !slices.Equal(got, []int64{unread}) {
+		t.Fatal("existing reading state was not used when starting out", got)
 	}
 }
 
