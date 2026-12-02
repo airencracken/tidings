@@ -53,6 +53,7 @@ func testSource(t *testing.T, s *Store, uid int64, name string, group bool) Feed
 		t.Fatal(err)
 	}
 	parsed.Title = name
+	parsed.Entries[0].URL = f.URL + "/story"
 	if err = s.ApplyFetch(ctx, f, FetchResult{Feed: parsed, ETag: "tag"}); err != nil {
 		t.Fatal(err)
 	}

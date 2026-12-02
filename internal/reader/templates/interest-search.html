@@ -5,10 +5,11 @@
     <label for="interest">Interest</label>
     <input id="interest" name="interest" type="search" required maxlength="200" value="{{.InterestQuery}}" aria-describedby="interest-help">
   </div>
+  {{template "interest-provider-picker" .}}
   <button>Find feeds</button>
   {{if not .GroupScope}}<button class="button secondary" formaction="/sources/search/save">Save interest</button>{{end}}
 </form>
-<p class="field-help" id="interest-help">Include a place or language to narrow your search. Your search terms go to this instance’s search provider.</p>
+<p class="field-help" id="interest-help">Include a place or language to narrow your search. Submitting a search sends the terms to the selected provider.</p>
 {{if .InterestTags}}
 <form method="post" action="/sources/search" class="catalog-filters">
   {{template "interest-form-context" .}}
@@ -19,6 +20,7 @@
       {{range .InterestTags}}<option>{{.}}</option>{{end}}
     </select>
   </div>
+  {{template "interest-provider-picker" .}}
   <button class="button secondary">Find more feeds</button>
 </form>
 {{end}}
@@ -30,12 +32,21 @@
       {{template "interest-form-context" $}}
       <input type="hidden" name="interest" value="{{.}}">
       <span class="saved-interest-name">{{.}}</span>
+      {{if gt (len $.InterestProviders) 1}}{{template "interest-provider-picker" $}}{{end}}
       <button class="button secondary" aria-label="Find feeds for {{.}}">Find feeds</button>
       <button class="text-button" formaction="/sources/search/remove" aria-label="Remove {{.}}">Remove</button>
     </form>
   </li>{{end}}
 </ul>
 {{end}}
+{{end}}
+
+{{define "interest-provider-picker"}}
+{{if gt (len .InterestProviders) 1}}
+<label class="catalog-field">Search provider
+  <select name="provider" aria-label="Search provider">{{range .InterestProviders}}<option value="{{.ID}}"{{if eq $.InterestProviderID .ID}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+</label>
+{{else}}{{range .InterestProviders}}<span class="field-help">Using {{.Name}}</span>{{end}}{{end}}
 {{end}}
 
 {{define "interest-form-context"}}
@@ -45,14 +56,23 @@
 
 {{define "interest-provider"}}
 <section class="paper" id="interest-provider">
-  <h2>Interest search provider</h2>
-  <p>{{.InterestProviderStatus}}</p>
-  {{if .InterestSearchEnabled}}
+  <h2>Interest search providers</h2>
+  {{range .InterestProviders}}
   <form method="post" action="/admin/interest-provider/check">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <button class="button secondary">Check provider</button>
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <input type="hidden" name="provider" value="{{.ID}}">
+    <p><strong>{{.Name}}</strong> {{.Status}}</p>
+    <button class="button secondary" aria-label="Test {{.Name}}">Test provider</button>
   </form>
-  {{end}}
+  {{else}}<p>Feed discovery is available once you configure a search provider.</p>{{end}}
+  <details{{if not .InterestProviders}} open{{end}}>
+    <summary>Set up a provider</summary>
+    <p>Set the options in your Tidings service environment. OpenRC uses <code>/etc/conf.d/tidings</code> and systemd uses <code>/etc/tidings/tidings.env</code>. Restart Tidings, then use Test provider on this page.</p>
+    <ul>
+      <li>Set <code>TIDINGS_SEARXNG_URL</code> to a SearXNG <code>/search</code> address with JSON enabled. Optionally set <code>TIDINGS_SEARXNG_ENGINES</code> to offer named engines such as <code>google,bing,duckduckgo</code>.</li>
+      <li>Set <code>TIDINGS_BRAVE_API_KEY</code> or <code>TIDINGS_KAGI_API_KEY</code> to use either API directly.</li>
+    </ul>
+  </details>
 </section>
 {{end}}
 
@@ -116,7 +136,7 @@
       <input type="hidden" name="from" value="interests">
       <input type="hidden" name="interest" value="{{.}}">
       <span class="saved-interest-name">{{.}}</span>
-      {{if $.InterestSearchEnabled}}<button class="text-button" formaction="/sources/search" aria-label="Find feeds for {{.}}">Find feeds</button>{{end}}
+      {{if $.InterestSearchEnabled}}{{if gt (len $.InterestProviders) 1}}{{template "interest-provider-picker" $}}{{end}}<button class="text-button" formaction="/sources/search" aria-label="Find feeds for {{.}}">Find feeds</button>{{end}}
       <button class="text-button" aria-label="Remove {{.}}">Remove</button>
     </form></li>{{end}}
   </ul>{{end}}

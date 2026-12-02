@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
-	"github.com/airencracken/tidings/internal/reader"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/airencracken/comfylib/svcconfig"
+	"github.com/airencracken/tidings/internal/reader"
 )
 
 func TestPasswordFile(t *testing.T) {
@@ -124,6 +126,27 @@ func TestHelpListsEveryCommandAndSetting(t *testing.T) {
 	for _, line := range strings.Split(helpText, "\n") {
 		if len(line) > 100 {
 			t.Errorf("help line is too long for a terminal: %q", line)
+		}
+	}
+}
+
+func TestInterestProvidersReachService(t *testing.T) {
+	values := map[string]string{
+		"TIDINGS_SEARXNG_URL":     "http://127.0.0.1:8080/search",
+		"TIDINGS_SEARXNG_ENGINES": "google,bing,duckduckgo",
+		"TIDINGS_BRAVE_API_KEY":   "example-brave-key",
+		"TIDINGS_KAGI_API_KEY":    "example-kagi-key",
+	}
+	for name, value := range values {
+		t.Setenv(name, value)
+	}
+	settings, err := processSettings(svcconfig.Paths{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range values {
+		if settings[name] != value {
+			t.Errorf("%s was not passed to the service", name)
 		}
 	}
 }

@@ -89,11 +89,13 @@ return** when you are done. **Save for later** keeps a story on its own shelf.
 **Skip** a story that is not for you: it leaves your shelves without being
 marked read, and **Skipped stories** lets you bring it back.
 
-Tidings groups likely repeats from the same feed when they are published within
-three days. It checks article links and similarities in headlines and excerpts.
-Expand **Other versions** to open the individual entries or mark them all read.
-**Mark this page read** also covers grouped versions on a reading shelf. Each
-version keeps its own saved and skipped state and its original article link.
+Tidings groups likely repeats across publishers when they appear within three
+days. It checks cleaned article links, close headline matches, and shared
+passages that support both headlines. Expand **Other versions** to see the
+publisher and link for each available edition. Marking a story read takes its
+group off Unread, and skipping it hides the group from the reading shelves.
+Search still includes skipped stories and Saved keeps each bookmarked edition.
+Upgrading rechecks the latest 4,000 stored entries for groups.
 
 Stories keep their headings, links, lists, quotations, tables and code. Tidings
 cleans the publisher's markup before showing it and removes known tracking
@@ -189,6 +191,9 @@ and [OPML News Feeds](https://github.com/ajdelaguila/opml-news-feeds).
 | `TIDINGS_SECURE_COOKIES` | on with an HTTPS base URL | Set `true` to require HTTPS cookies |
 | `TIDINGS_TRUSTED_PROXIES` | none | Proxy IPs or CIDRs whose forwarding headers to trust |
 | `TIDINGS_SEARXNG_URL` | unset | SearXNG search endpoint for finding feeds by interest |
+| `TIDINGS_SEARXNG_ENGINES` | unset | Comma-separated SearXNG engine names to offer as individual choices |
+| `TIDINGS_BRAVE_API_KEY` | unset | Brave Web Search API key for finding feeds by interest |
+| `TIDINGS_KAGI_API_KEY` | unset | Kagi v1 Search API key for finding feeds by interest |
 | `TIDINGS_BACKUP_INTERVAL` | `24h` | Automatic backup interval; `0` turns backups off |
 | `TIDINGS_BACKUP_KEEP` | `7` | Automatic backups to keep (1–30) |
 | `TIDINGS_BACKUP_MAX_BYTES` | `10737418240` | Total size cap for automatic backups |
@@ -201,12 +206,10 @@ work. Listening on anything other than loopback requires an HTTPS
 accounts, systemd and OpenRC, and logs. Optional app navigation and community
 sign-in are in [Comfyware connections](docs/suite.md).
 
-Set `TIDINGS_SEARXNG_URL` to the full search endpoint, for example
-`http://127.0.0.1:8080/search` when SearXNG and Tidings run on the same host.
-Enable `json` under `search.formats` in SearXNG’s settings. The endpoint must
-be reachable from Tidings, including from inside its container if applicable.
-Tidings sends the submitted search terms and an RSS keyword when the reader
-chooses to search. For provider setup, see the [SearXNG Search API](https://docs.searxng.org/dev/search_api.html).
+Configure one or more [interest search providers](docs/deployment.md#interest-search-providers)
+to add web-assisted feed discovery. Tidings searches only the provider selected
+by the reader, adds `RSS` to the query, and checks the returned sites for
+working RSS or Atom feeds.
 
 Things to know:
 

@@ -122,7 +122,7 @@
   {
     "name": "search sends the interest chosen by the reader",
     "file": "internal/reader/interest_search.go",
-    "before": "query + \" RSS\"",
+    "before": "query+\" RSS\"",
     "after": "\"RSS\"",
     "package": "./internal/reader",
     "run": "^TestInterestProviderContract$"
@@ -918,5 +918,37 @@
     "after": "&& (enabled[item.Category] || true)",
     "package": "./internal/reader",
     "run": "^TestCatalogPreviewContractAndIsolation$"
+  },
+  {
+    "name": "story grouping can match different publishers",
+    "file": "internal/reader/story_groups.go",
+    "before": "overlap >= 2 && sharedStoryPassage(a, b)",
+    "after": "a.feed == b.feed && overlap >= 2 && sharedStoryPassage(a, b)",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingAcrossPublishersAndPrivateShelves$"
+  },
+  {
+    "name": "skipping a story hides its alternate editions",
+    "file": "internal/reader/store.go",
+    "before": "where, args = withoutHandledStoryVersions(where, args, uid, false)",
+    "after": "// Ignore readings of alternate editions for this shelf.",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingAcrossPublishersAndPrivateShelves$"
+  },
+  {
+    "name": "interest discovery dispatches to the chosen provider",
+    "file": "internal/reader/interest_search.go",
+    "before": "if values[0] == p.ID {\n\t\t\t\treturn p",
+    "after": "if values[0] == p.ID {\n\t\t\t\treturn s.providers[0]",
+    "package": "./internal/reader",
+    "run": "^TestChooseConfiguredInterestSearchProvider$"
+  },
+  {
+    "name": "interest search engines reach the running service",
+    "file": "cmd/tidings/main.go",
+    "before": "\"TIDINGS_SEARXNG_ENGINES\", \"TIDINGS_BRAVE_API_KEY\"",
+    "after": "\"TIDINGS_BRAVE_API_KEY\"",
+    "package": "./cmd/tidings",
+    "run": "^TestInterestProvidersReachService$"
   }
 ]

@@ -194,16 +194,16 @@ WITH excluded AS (
   LEFT JOIN story_variants v ON v.entry_id=e.id
   WHERE visit.user_id=? AND ` + visible + `
 ), candidates AS MATERIALIZED (
-  SELECT e.id, e.feed_id, e.published, e.url, e.title, coalesce(v.anchor_id,e.id) AS anchor_id,
+  SELECT e.id, e.feed_id, e.published, e.url, e.title, f.title AS source, coalesce(v.anchor_id,e.id) AS anchor_id,
          coalesce(json_extract(?, '$."'||e.feed_id||'"'),0) AS familiarity,
          tidings_interest_match(e.title,substr(e.body,1,4096),?) AS match
-  FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
+  FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
   LEFT JOIN story_variants v ON v.entry_id=e.id
   WHERE e.published BETWEEN ? AND ? AND coalesce(st.saved,0)=0 AND ` + where + `
     AND e.url NOT IN (SELECT url FROM excluded)
     AND coalesce(v.anchor_id,e.id) NOT IN (SELECT anchor_id FROM excluded)
 ), available AS (
-  SELECT id,feed_id,published,url,title,anchor_id,familiarity,
+  SELECT id,feed_id,published,url,title,source,anchor_id,familiarity,
     CASE WHEN match<>'' THEN match WHEN familiarity>0 THEN '2:source' ELSE '' END AS match
   FROM candidates
 ), graded AS (

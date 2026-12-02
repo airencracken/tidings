@@ -23,7 +23,7 @@ const passwordFile = path.join(temporary, 'password');
 await writeFile(passwordFile, password + '\n', { mode: 0o600 });
 const port = await reservePort();
 const localOrigin='http://127.0.0.1:'+port;
-const env = { ...process.env, TIDINGS_DATA_DIR: path.join(temporary, 'data'), TIDINGS_ADDR: '127.0.0.1:'+port, TIDINGS_BASE_URL: localOrigin, TIDINGS_SECURE_COOKIES: '', TIDINGS_SEARXNG_URL: '', TIDINGS_APPS: '[{"id":"witmoot","url":"https://suite.example.org"}]' };
+const env = { ...process.env, TIDINGS_DATA_DIR: path.join(temporary, 'data'), TIDINGS_ADDR: '127.0.0.1:'+port, TIDINGS_BASE_URL: localOrigin, TIDINGS_SECURE_COOKIES: '', TIDINGS_SEARXNG_URL: '', TIDINGS_SEARXNG_ENGINES: '', TIDINGS_BRAVE_API_KEY: '', TIDINGS_KAGI_API_KEY: '', TIDINGS_APPS: '[{"id":"witmoot","url":"https://suite.example.org"}]' };
 const binary = path.join(root, 'bin/tidings');
 let server, browser, searchServer;
 const errors = [];
@@ -46,10 +46,12 @@ db.execute("INSERT INTO subscription_tags(user_id,feed_id,tag) VALUES(1,1,'resea
 db.execute("INSERT INTO feeds(id,url,title,checked) VALUES(2,'https://example.org/shared-test-feed','Household test source',?)",(now,))
 db.execute("INSERT INTO group_feeds(feed_id,category) VALUES(2,'Infosec')")
 db.execute("INSERT INTO household_tags(feed_id,tag) VALUES(2,'security')")
+db.execute("INSERT INTO feeds(id,url,title,checked) VALUES(3,'https://example.net/reporting-feed','Independent test publisher',?)",(now,))
+db.execute("INSERT INTO subscriptions(user_id,feed_id) VALUES(1,3)")
 for i in range(35):
  db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(1,?,?,?,?,?)",(str(i),'Test story %02d: understanding our tools'%i,'https://example.org/story/'+str(i),'A closer look at the tools we use, the ideas behind them, and the small discoveries that make everyday work more interesting.',now-i))
 db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(2,'shared','A shared test story','https://example.org/shared-story','A household browser-test fixture.',?)",(now,))
-db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(1,'variant','Understanding our tools: test story 00','https://example.org/story/alternate','A second headline about the same story.',?)",(now-60,))
+db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(3,'variant','Understanding our tools: test story 00','https://example.net/story/alternate','A second headline about the same story.',?)",(now-60,))
 db.execute("PRAGMA user_version=9")
 db.execute("UPDATE entries SET body_html=? WHERE id=1",('<h2>Useful details</h2><p>An article with a <a href="https://example.org/reference?utm_source=feed&amp;id=4">reference</a>.</p><ul><li>A list item</li></ul><blockquote>A useful quotation.</blockquote><pre><code>  indented code</code></pre><img src="https://example.org/preview.png" alt="A cached illustration"><script>throw new Error("Publisher script ran")</script>',))
 db.execute("UPDATE entries SET image_url='https://example.org/preview.png' WHERE id=1")
@@ -84,6 +86,7 @@ db.commit()
   await versions.locator('summary').click();
   const alternate=versions.getByRole('link',{name:'Understanding our tools: test story 00',exact:true});
   assert.ok(await alternate.isVisible());
+  assert.ok(await versions.getByText('Independent test publisher').isVisible());
   await act(alternate,'click');
   assert.ok(await page.getByRole('heading',{name:'Understanding our tools: test story 00',exact:true}).isVisible());
   await page.goto(origin+'/');
@@ -538,7 +541,7 @@ db.commit()
   await once(searchServer,'listening');
   await stopProcess(server);
   server=undefined;
-  const searchEnv={...env,TIDINGS_SEARXNG_URL:'http://127.0.0.1:'+searchServer.address().port+'/search'};
+  const searchEnv={...env,TIDINGS_SEARXNG_URL:'http://127.0.0.1:'+searchServer.address().port+'/search',TIDINGS_SEARXNG_ENGINES:'google,bing,duckduckgo'};
   server=await spawnServer(binary,['serve'],{env:searchEnv,health:origin+'/healthz'});
   await plain.setViewportSize({width:320,height:1000});
   await plain.goto(origin+'/sources');
@@ -550,10 +553,14 @@ db.commit()
   await act(plain.getByRole('button',{name:'Find more feeds',exact:true}),'click');
   assert.ok(await plain.getByText('No working feeds found.',{exact:false}).isVisible());
   await plain.getByLabel('Interest',{exact:true}).fill('community news in Cebu');
+  const searchForm=plain.locator('form').filter({has:plain.locator('input#interest')});
+  await searchForm.getByLabel('Search provider',{exact:true}).selectOption('searxng:google');
   await act(plain.getByRole('button',{name:'Find feeds',exact:true}),'click');
-  assert.deepEqual(searches,['research','community news in Cebu'].map(q=>({
-    method:'POST',path:'/search',fields:{q:q+' RSS',format:'json',language:'all'},
-  })));
+  assert.equal(await searchForm.getByLabel('Search provider',{exact:true}).inputValue(),'searxng:google');
+  assert.deepEqual(searches,[
+    {method:'POST',path:'/search',fields:{q:'research RSS',format:'json',language:'all'}},
+    {method:'POST',path:'/search',fields:{q:'community news in Cebu RSS',format:'json',language:'all',engines:'google'}},
+  ]);
   await plainContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');

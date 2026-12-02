@@ -1,6 +1,8 @@
 package reader
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,14 +14,20 @@ import (
 	"testing"
 )
 
+type webSearchFunc func(context.Context, string) ([]string, error)
+
+func (search webSearchFunc) Search(ctx context.Context, query string) ([]string, error) {
+	return search(ctx, query)
+}
+
 func TestInterestProviderContract(t *testing.T) {
 	for _, bad := range []string{"https://", "file:///search", "https://user:secret@example.org/search",
 		"https://example.org/search?key=value", "http://example.org/search#token"} {
-		if _, err := newInterestSearch(bad); err == nil {
+		if _, err := newInterestSearch(Config{SearXNGURL: bad}); err == nil {
 			t.Errorf("accepted invalid search endpoint %q", bad)
 		}
 	}
-	disabled, err := newInterestSearch("")
+	disabled, err := newInterestSearch(Config{SearXNGURL: ""})
 	if disabled != nil || err != nil {
 		t.Fatal("empty setting did not disable search")
 	}
@@ -44,7 +52,7 @@ func TestInterestProviderContract(t *testing.T) {
 		case "/other":
 			redirects.Add(1)
 		case "/oversized":
-			fmt.Fprint(w, `{"results":[]}`+strings.Repeat(" ", maxSearchResponse))
+			fmt.Fprint(w, `{"results":[]}`+strings.Repeat(" ", (1<<20)))
 		case "/invalid":
 			fmt.Fprint(w, `{"unexpected":[]}`)
 		case "/broad":
@@ -56,22 +64,28 @@ func TestInterestProviderContract(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	search, err := newInterestSearch(server.URL + "/search")
+	search, err := newInterestSearch(Config{SearXNGURL: server.URL + "/search"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidates, err := search.candidates(t.Context(), query)
+	candidates, err := search.providers[0].candidates(t.Context(), query)
 	if err != nil || !slices.Equal(candidates, []string{"https://news.example.org/story", "https://journal.example.net/news"}) {
 		t.Fatalf("search candidates were malformed or repeated a publisher: %v %v", candidates, err)
 	}
 	for _, path := range []string{"/redirect", "/oversized", "/invalid"} {
-		search.endpoint = server.URL + path
-		if _, err := search.candidates(t.Context(), query); err == nil {
+		search, err = newInterestSearch(Config{SearXNGURL: server.URL + path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := search.providers[0].candidates(t.Context(), query); err == nil {
 			t.Errorf("accepted provider failure at %s", path)
 		}
 	}
-	search.endpoint = server.URL + "/broad"
-	if got, err := search.candidates(t.Context(), query); err != nil || len(got) != maxInterestSites {
+	search, err = newInterestSearch(Config{SearXNGURL: server.URL + "/broad"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := search.providers[0].candidates(t.Context(), query); err != nil || len(got) != maxInterestSites {
 		t.Errorf("expected a bounded number of candidate sites, got %d %v", len(got), err)
 	}
 	if redirects.Load() != 0 || requests.Load() != 5 {
@@ -95,17 +109,17 @@ func TestInterestDiscoveryFlow(t *testing.T) {
 	const newsURL = "https://news.example.org/feed/"
 	const journalURL = "https://journal.example.net/recent"
 	var requests atomic.Int32
-	search, err := newInterestSearch("https://search.example.com/search")
+	search, err := newInterestSearch(Config{SearXNGURL: "https://search.example.com/search"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	search.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	search.providers[0].search = webSearchFunc(func(ctx context.Context, terms string) ([]string, error) {
 		requests.Add(1)
-		if err := r.ParseForm(); err != nil || r.PostForm.Get("q") != query+" RSS" {
-			t.Errorf("search used unexpected terms: %v", r.PostForm)
+		if terms != query+" RSS" {
+			t.Errorf("search used unexpected terms: %q", terms)
 		}
-		return interestResponse(r, http.StatusOK, `{"results":[{"url":"https://news.example.org/cebu"},
-			{"url":"https://blog.example.org/duplicate"},{"url":"https://journal.example.net/recent"},{"url":"https://broken.example.com/feed"}]}`), nil
+		return []string{"https://news.example.org/cebu", "https://blog.example.org/duplicate",
+			"https://journal.example.net/recent", "https://broken.example.com/feed"}, nil
 	})
 	h.app.interestSearch = search
 	h.app.Fetcher.Client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -193,7 +207,7 @@ func TestInterestSearchAuthorizationAndFailures(t *testing.T) {
 			t.Errorf("unconfigured %s returned %d", path, got.Code)
 		}
 	}
-	search, err := newInterestSearch("https://search.example.com/search")
+	search, err := newInterestSearch(Config{SearXNGURL: "https://search.example.com/search"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,12 +215,12 @@ func TestInterestSearchAuthorizationAndFailures(t *testing.T) {
 	var fail atomic.Bool
 	var requests atomic.Int32
 	fail.Store(true)
-	search.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	search.providers[0].search = webSearchFunc(func(ctx context.Context, terms string) ([]string, error) {
 		requests.Add(1)
 		if fail.Load() {
-			return interestResponse(r, http.StatusServiceUnavailable, "internal-provider-message"), nil
+			return nil, errors.New("internal-provider-message")
 		}
-		return interestResponse(r, http.StatusOK, `{"results":[]}`), nil
+		return nil, nil
 	})
 	for _, path := range []string{interestTestSearch, interestTestFollow} {
 		for _, tc := range []struct {
@@ -251,7 +265,7 @@ func TestInterestSearchAuthorizationAndFailures(t *testing.T) {
 
 func TestInterestFollowIsAtomic(t *testing.T) {
 	h := webHarness(t)
-	search, err := newInterestSearch("http://127.0.0.1:8080/search")
+	search, err := newInterestSearch(Config{SearXNGURL: "http://127.0.0.1:8080/search"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,5 +325,80 @@ func TestRankInterestFeedsUsesPreviewEvidence(t *testing.T) {
 		results[1].Title != "Workbench" || results[1].Reason != "Matches recent headlines" ||
 		results[2].Title != "Birmingham Radio archive" || results[2].Reason != "" {
 		t.Fatalf("wrong ranking for discovered feeds: %+v", results)
+	}
+}
+
+func TestChooseConfiguredInterestSearchProvider(t *testing.T) {
+	h := webHarness(t)
+	if got := h.request(1, "GET", "/sources", nil); !strings.Contains(got.Body.String(), "/admin#interest-provider") {
+		t.Fatal("an owner without a provider cannot find setup")
+	}
+	for _, bad := range []Config{
+		{SearXNGEngines: "google"}, {SearXNGURL: "http://127.0.0.1/search", SearXNGEngines: "google, google"},
+		{BraveAPIKey: "bad key"}, {KagiAPIKey: "bad\r\nheader"},
+	} {
+		if _, err := newInterestSearch(bad); err == nil {
+			t.Error("accepted an invalid provider configuration")
+		}
+	}
+	const endpoint = "http://127.0.0.1:8080/search"
+	const key = "private-provider-key"
+	set, err := newInterestSearch(Config{
+		SearXNGURL: endpoint, SearXNGEngines: "google,bing,duckduckgo,startpage",
+		BraveAPIKey: key, KagiAPIKey: key,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.app.interestSearch = set
+	got := make([]string, 0, len(set.providers))
+	for _, p := range set.providers {
+		p.search = webSearchFunc(func(ctx context.Context, terms string) ([]string, error) {
+			got = append(got, p.ID)
+			if terms != "old synthesizers RSS" && terms != "RSS feeds RSS" {
+				t.Error("unexpected search terms", terms)
+			}
+			if p.ID == "kagi" {
+				return nil, errors.New(key)
+			}
+			return nil, nil
+		})
+	}
+	sources := h.request(2, "GET", "/sources", nil)
+	for _, name := range []string{"Brave Search", "Kagi", "Google via SearXNG", "Bing via SearXNG", "DuckDuckGo via SearXNG", "Startpage via SearXNG"} {
+		if !strings.Contains(sources.Body.String(), name) {
+			t.Error("missing search choice", name)
+		}
+	}
+	if strings.Contains(sources.Body.String(), key) || strings.Contains(sources.Body.String(), endpoint) || len(got) != 0 {
+		t.Fatal("loading Sources leaked provider config or triggered searches")
+	}
+	for _, bad := range [][]string{{"unknown"}, {"brave", "kagi"}, {"https://other.example/search"}, {""}} {
+		page := h.request(2, "POST", interestTestSearch, url.Values{"interest": {"old synthesizers"}, "provider": bad})
+		if page.Code != http.StatusBadRequest || len(got) != 0 {
+			t.Fatal("search accepted an invalid provider", bad, page.Code, got)
+		}
+	}
+	for _, id := range []string{"brave", "searxng:bing", "kagi"} {
+		result := h.request(2, "POST", interestTestSearch, url.Values{"interest": {"old synthesizers"}, "provider": {id}})
+		want := http.StatusOK
+		if id == "kagi" {
+			want = http.StatusBadGateway
+		}
+		if result.Code != want || !strings.Contains(result.Body.String(), "value=\""+id+"\" selected") || strings.Contains(result.Body.String(), key) {
+			t.Fatal("search failed to preserve the choice or leaked a provider error", id, result.Code)
+		}
+	}
+	if page := h.request(1, "POST", "/admin/interest-provider/check", url.Values{"provider": {"searxng:google"}}); page.Code != http.StatusSeeOther {
+		t.Fatal("owner could not run a probe for a chosen provider", page.Code)
+	}
+	if !slices.Equal(got, []string{"brave", "searxng:bing", "kagi", "searxng:google"}) {
+		t.Fatal("search did not go only to the chosen provider", got)
+	}
+	admin := h.request(1, "GET", "/admin", nil)
+	if !strings.Contains(admin.Body.String(), "/etc/conf.d/tidings") ||
+		!strings.Contains(admin.Body.String(), "Kagi</strong> The provider failed") ||
+		!strings.Contains(admin.Body.String(), "Google via SearXNG</strong> The provider responded") || strings.Contains(admin.Body.String(), key) {
+		t.Fatal("admin did not show setup and distinct provider health")
 	}
 }

@@ -69,6 +69,30 @@ Commands prompt twice for a password with echo off. For automation, use
 `--password-file` with a private file the service account can read. Never put a
 password on the command line.
 
+## Interest search providers
+
+On Gentoo with OpenRC, use `/etc/conf.d/tidings` and restart with
+`rc-service tidings restart`. For systemd, use `/etc/tidings/tidings.env` and
+restart with `systemctl restart tidings`. Configure any of these options:
+
+- Set `TIDINGS_SEARXNG_URL="http://127.0.0.1:8080/search"` for a SearXNG instance
+  on the same host. Substitute an endpoint reachable from the Tidings service
+  or container. In SearXNG, include `json` under `search.formats` and restart
+  SearXNG. [SearXNG API](https://docs.searxng.org/dev/search_api.html)
+- Set `TIDINGS_SEARXNG_ENGINES="google,bing,duckduckgo"` to offer those engines
+  separately alongside the default SearXNG choice. Each name must exist on your
+  SearXNG instance. This also works with other engine names such as `startpage`.
+  [SearXNG engines](https://docs.searxng.org/user/configured_engines.html)
+- Set `TIDINGS_BRAVE_API_KEY` for the Brave Web Search API or
+  `TIDINGS_KAGI_API_KEY` for the Kagi v1 Search API. Keep API keys in the private
+  service configuration. [Brave API](https://api-dashboard.search.brave.com/documentation/services/web-search),
+  [Kagi API](https://help.kagi.com/kagi/api/search.html)
+
+After the restart, go to **Admin → Interest search providers** and test each
+enabled provider. Readers choose one under **Sources → Find feeds by interest**.
+Search terms are sent when a reader submits the form. Saving interests and
+browsing the built-in directory work with an empty provider configuration.
+
 ## Logs and shutdown
 
 systemd logs to the journal (`journalctl -u tidings`). OpenRC logs to

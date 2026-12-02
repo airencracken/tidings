@@ -94,17 +94,14 @@ func (a *App) changeSavedInterest(remove bool) http.HandlerFunc {
 	}
 }
 
-func (s *interestSearch) providerStatus() string {
-	if s == nil {
-		return "Set TIDINGS_SEARXNG_URL to enable search."
-	}
+func (s *interestProvider) Status() string {
 	switch s.health.Load() {
 	case interestProviderHealthy:
 		return "The provider responded to the last check."
 	case interestProviderFailed:
-		return "The provider failed the last check. Confirm the URL and that JSON responses are enabled."
+		return "The provider failed the last check. Check the endpoint, API key, or provider settings."
 	default:
-		return "The provider is configured. Run a check to test it."
+		return "The provider is configured. Run a test to check it."
 	}
 }
 
@@ -117,6 +114,11 @@ func (a *App) checkInterestProvider(w http.ResponseWriter, r *http.Request) {
 		a.problem(w, r, http.StatusNotFound, "", nil)
 		return
 	}
+	provider := a.interestSearch.selectProvider(r.PostForm["provider"])
+	if provider == nil {
+		a.bad(w, r, "Choose a configured search provider")
+		return
+	}
 	select {
 	case a.interestSearch.slots <- struct{}{}:
 		defer func() { <-a.interestSearch.slots }()
@@ -124,12 +126,12 @@ func (a *App) checkInterestProvider(w http.ResponseWriter, r *http.Request) {
 		a.problem(w, r, http.StatusServiceUnavailable, "Search is busy. Try again in a moment.", nil)
 		return
 	}
-	_, err := a.interestSearch.candidates(r.Context(), "RSS feeds")
-	a.interestSearch.recordHealth(err)
+	_, err := provider.candidates(r.Context(), "RSS feeds")
+	provider.recordHealth(err)
 	http.Redirect(w, r, "/admin#interest-provider", http.StatusSeeOther)
 }
 
-func (s *interestSearch) recordHealth(err error) {
+func (s *interestProvider) recordHealth(err error) {
 	if errors.Is(err, context.Canceled) {
 		return
 	}

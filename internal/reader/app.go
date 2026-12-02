@@ -41,6 +41,9 @@ type Config struct {
 	SecureCookies  bool
 	BaseURL        string
 	SearXNGURL     string
+	SearXNGEngines string
+	BraveAPIKey    string
+	KagiAPIKey     string
 	Demo           bool
 }
 type App struct {
@@ -124,7 +127,8 @@ type page struct {
 	InterestQuery                                      string
 	InterestTags                                       []string
 	SavedInterests                                     []string
-	InterestProviderStatus                             string
+	InterestProviders                                  []*interestProvider
+	InterestProviderID                                 string
 	InterestResults                                    []interestResult
 	InterestCanFollow                                  bool
 	Demo                                               bool
@@ -135,7 +139,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 	if suiteErr != nil {
 		return nil, suiteErr
 	}
-	search, err := newInterestSearch(c.SearXNGURL)
+	search, err := newInterestSearch(c)
 	if err != nil {
 		return nil, err
 	}
@@ -399,6 +403,9 @@ func (a *App) routes() {
 }
 
 func (a *App) render(w http.ResponseWriter, r *http.Request, p page, status int) {
+	if a.interestSearch != nil {
+		p.InterestProviders = a.interestSearch.providers
+	}
 	if err := a.renderPage(w, r, a.withPageData(r, p), status); err != nil {
 		a.problem(w, r, http.StatusInternalServerError, "", err)
 	}
@@ -1038,7 +1045,6 @@ func (a *App) accountPage(w http.ResponseWriter, r *http.Request, kind, title st
 	p := page{Title: title, Kind: kind, Notice: notice(r)}
 	if current(r).User.Owner {
 		p.InterestSearchEnabled = a.interestSearch != nil
-		p.InterestProviderStatus = a.interestSearch.providerStatus()
 		var err error
 		p.Members, err = a.Store.Members(r.Context())
 		if err != nil {

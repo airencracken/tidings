@@ -2,9 +2,8 @@ package reader
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,22 +15,30 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/airencracken/comfylib/websearch"
 	"golang.org/x/net/publicsuffix"
 )
 
 const (
 	maxInterestLength        = 200
-	maxSearchResponse        = 1 << 20
 	maxInterestSites         = 8
 	maxFeedsPerSite          = 2
 	interestPreviewHeadlines = 3
 	interestSearchLimit      = 10 * time.Second
 )
 
+type webSearcher interface {
+	Search(context.Context, string) ([]string, error)
+}
+
 type interestSearch struct {
-	endpoint string
-	client   *http.Client
-	slots    chan struct{}
+	providers []*interestProvider
+	slots     chan struct{}
+}
+
+type interestProvider struct {
+	ID, Name string
+	search   webSearcher
 	health   atomic.Uint32
 }
 
@@ -43,25 +50,86 @@ type interestResult struct {
 	FollowedID            int64
 }
 
-func newInterestSearch(raw string) (*interestSearch, error) {
-	if raw == "" {
+func newInterestSearch(config Config) (*interestSearch, error) {
+	search := &interestSearch{slots: make(chan struct{}, 2)}
+	if config.SearXNGURL != "" {
+		provider, err := websearch.NewSearXNG(config.SearXNGURL, "")
+		if err != nil {
+			return nil, fmt.Errorf("TIDINGS_SEARXNG_URL: %w", err)
+		}
+		search.providers = append(search.providers, &interestProvider{ID: "searxng", Name: "SearXNG", search: provider})
+	}
+	for _, setting := range []struct {
+		id, name, variable, key string
+		newProvider             func(string) (*websearch.Provider, error)
+	}{
+		{"brave", "Brave Search", "TIDINGS_BRAVE_API_KEY", config.BraveAPIKey, websearch.NewBrave},
+		{"kagi", "Kagi", "TIDINGS_KAGI_API_KEY", config.KagiAPIKey, websearch.NewKagi},
+	} {
+		if setting.key == "" {
+			continue
+		}
+		provider, err := setting.newProvider(setting.key)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", setting.variable, err)
+		}
+		search.providers = append(search.providers, &interestProvider{ID: setting.id, Name: setting.name, search: provider})
+	}
+	if config.SearXNGEngines != "" {
+		if err := search.addSearXNGEngines(config.SearXNGURL, config.SearXNGEngines); err != nil {
+			return nil, err
+		}
+	}
+	if len(search.providers) == 0 {
 		return nil, nil
 	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") ||
-		u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
-		return nil, errors.New("TIDINGS_SEARXNG_URL must be an HTTP or HTTPS search endpoint without credentials, query, or fragment")
+	return search, nil
+}
+
+func (s *interestSearch) addSearXNGEngines(endpoint, raw string) error {
+	if endpoint == "" {
+		return errors.New("TIDINGS_SEARXNG_ENGINES requires TIDINGS_SEARXNG_URL")
 	}
-	return &interestSearch{
-		endpoint: u.String(),
-		client: &http.Client{
-			Timeout: 4 * time.Second,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
-		slots: make(chan struct{}, 2),
-	}, nil
+	engines := strings.Split(raw, ",")
+	if len(engines) > 12 {
+		return errors.New("TIDINGS_SEARXNG_ENGINES accepts up to 12 engine names")
+	}
+	names := map[string]string{}
+	for _, p := range websearch.BrowserProviders() {
+		names[p.ID] = p.Name
+	}
+	seen := make(map[string]bool, len(engines))
+	for _, engine := range engines {
+		engine = strings.TrimSpace(engine)
+		if engine == "" || seen[engine] {
+			return errors.New("TIDINGS_SEARXNG_ENGINES requires distinct engine names")
+		}
+		seen[engine] = true
+		provider, err := websearch.NewSearXNG(endpoint, engine)
+		if err != nil {
+			return fmt.Errorf("TIDINGS_SEARXNG_ENGINES: %w", err)
+		}
+		name := names[engine]
+		if name == "" {
+			name = engine
+		}
+		s.providers = append(s.providers, &interestProvider{ID: "searxng:" + engine, Name: name + " via SearXNG", search: provider})
+	}
+	return nil
+}
+
+func (s *interestSearch) selectProvider(values []string) *interestProvider {
+	if len(values) == 0 {
+		return s.providers[0]
+	}
+	if len(values) == 1 {
+		for _, p := range s.providers {
+			if values[0] == p.ID {
+				return p
+			}
+		}
+	}
+	return nil
 }
 
 func readInterest(values []string) (string, error) {
@@ -83,35 +151,15 @@ func publisherDomain(host string) string {
 	return host
 }
 
-func (s *interestSearch) candidates(ctx context.Context, query string) ([]string, error) {
-	values := url.Values{"q": {query + " RSS"}, "format": {"json"}, "language": {"all"}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint, strings.NewReader(values.Encode()))
+func (s *interestProvider) candidates(ctx context.Context, query string) ([]string, error) {
+	results, err := s.search.Search(ctx, query+" RSS")
 	if err != nil {
 		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, errors.New("search provider returned an unsuccessful status")
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSearchResponse+1))
-	var payload struct {
-		Results []struct {
-			URL string `json:"url"`
-		} `json:"results"`
-	}
-	if err != nil || len(body) > maxSearchResponse || json.Unmarshal(body, &payload) != nil || payload.Results == nil {
-		return nil, errors.New("invalid search provider response")
 	}
 	addresses := make([]string, 0, maxInterestSites)
 	seen := map[string]bool{}
-	for _, item := range payload.Results {
-		address, err := WebURL(item.URL)
+	for _, item := range results {
+		address, err := WebURL(item)
 		if err != nil {
 			continue
 		}
@@ -196,7 +244,12 @@ func (a *App) searchInterest(w http.ResponseWriter, r *http.Request) {
 		a.bad(w, r, err.Error())
 		return
 	}
-	p := page{Title: "Find feeds by interest", Kind: "interest-results", GroupScope: group, InterestQuery: query}
+	provider := a.interestSearch.selectProvider(r.PostForm["provider"])
+	if provider == nil {
+		a.bad(w, r, "Choose a configured search provider")
+		return
+	}
+	p := page{Title: "Find feeds by interest", Kind: "interest-results", GroupScope: group, InterestQuery: query, InterestProviderID: provider.ID}
 	select {
 	case a.interestSearch.slots <- struct{}{}:
 		defer func() { <-a.interestSearch.slots }()
@@ -207,8 +260,8 @@ func (a *App) searchInterest(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), interestSearchLimit)
 	defer cancel()
-	addresses, err := a.interestSearch.candidates(ctx, query)
-	a.interestSearch.recordHealth(err)
+	addresses, err := provider.candidates(ctx, query)
+	provider.recordHealth(err)
 	if err != nil {
 		p.Error = "The search service is unavailable. Try again or add a feed by website address."
 		a.render(w, r, p, http.StatusBadGateway)

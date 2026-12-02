@@ -3,6 +3,7 @@
 package reader
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -13,18 +14,18 @@ import (
 
 func TestSavedInterestsArePrivateAndSearchOnlyOnSubmit(t *testing.T) {
 	h := webHarness(t)
-	search, err := newInterestSearch("https://search.example.org/search")
+	search, err := newInterestSearch(Config{SearXNGURL: "https://search.example.org/search"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	h.app.interestSearch = search
 	requests := 0
-	search.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	search.providers[0].search = webSearchFunc(func(ctx context.Context, terms string) ([]string, error) {
 		requests++
-		if err := r.ParseForm(); err != nil || r.PostForm.Get("q") != "film photography in Taipei RSS" && r.PostForm.Get("q") != "RSS feeds RSS" {
-			t.Errorf("unexpected provider query %v", r.PostForm)
+		if terms != "film photography in Taipei RSS" && terms != "RSS feeds RSS" {
+			t.Errorf("unexpected provider query %q", terms)
 		}
-		return interestResponse(r, http.StatusOK, `{"results":[]}`), nil
+		return nil, nil
 	})
 	values := url.Values{"interest": {"film photography in Taipei"}}
 	save, remove := "/sources/search/save", "/sources/search/remove"

@@ -26,6 +26,7 @@ func TestStoryRepeatEvidence(t *testing.T) {
 	}{
 		{"different wording", ferryHeadline, ferryUpdate, "", "", "", 1, true},
 		{"tracking fields", "First headline", "Completely different headline", "https://example.org/1?utm_source=rss", "https://example.org/1", "", 1, true},
+		{"shared home page", "First headline", "Completely different headline", "https://example.org/?utm_source=rss", "https://example.org/", "", 1, false},
 		{"meaningful query fields", "First headline", "Completely different headline", "https://example.org/?story=1", "https://example.org/?story=2", "", 1, false},
 		{"matching excerpt", "Harbor commission approves electric ferry", "Harbor commission backs electric boats", "", "", summary, 1, true},
 		{"different numbers", ferryHeadline + " for 2027", ferryHeadline + " for 2028", "", "", "", 1, false},
@@ -41,10 +42,6 @@ func TestStoryRepeatEvidence(t *testing.T) {
 			b.terms, b.qualifiers = storyTerms(tc.b)
 			if got := likelyRepeat(a, b); got != tc.want {
 				t.Fatalf("likelyRepeat = %t, want %t", got, tc.want)
-			}
-			b.feed++
-			if likelyRepeat(a, b) {
-				t.Fatal("different sources were grouped")
 			}
 		})
 	}
@@ -84,7 +81,9 @@ func TestStoryGroupsOnShelvesAndReadingActions(t *testing.T) {
 	first, update := repeatStory("ferry-original", ferryHeadline, now-60), repeatStory("ferry-update", ferryUpdate, now-30)
 	applyRepeatStories(t, s, f, first)
 	applyRepeatStories(t, s, f, update)
-	applyRepeatStories(t, s, another, first)
+	independent := repeatStory(first.Key, ferryHeadline+" for 2031", first.Published)
+	independent.URL = "https://independent.example/story/later-vote"
+	applyRepeatStories(t, s, another, independent)
 	oldID, newID, otherID := repeatID(t, s, f, first.Key), repeatID(t, s, f, update.Key), repeatID(t, s, another, first.Key)
 	if err := s.saveInterest(t.Context(), 2, "electric ferry"); err != nil {
 		t.Fatal(err)
@@ -195,7 +194,9 @@ func TestStoryGroupsUpgradeAndRefreshAtomicity(t *testing.T) {
 	other := recommendationSource(t, s, 2, "other-source", false)
 	first, update := repeatStory("first", ferryHeadline, 1), repeatStory("second", ferryUpdate, 2)
 	applyRepeatStories(t, s, f, first, update)
-	applyRepeatStories(t, s, other, first)
+	independent := repeatStory(first.Key, ferryHeadline+" for 2031", first.Published)
+	independent.URL = "https://independent.example/story/later-vote"
+	applyRepeatStories(t, s, other, independent)
 	firstID, updateID, otherID := repeatID(t, s, f, first.Key), repeatID(t, s, f, update.Key), repeatID(t, s, other, first.Key)
 	if err := s.SetState(t.Context(), 2, firstID, "saved", true); err != nil {
 		t.Fatal(err)
@@ -222,7 +223,7 @@ func TestStoryGroupsUpgradeAndRefreshAtomicity(t *testing.T) {
 	if e, err := upgraded.Entry(t.Context(), 2, firstID); err != nil || !e.Saved {
 		t.Fatal("existing saved state was lost", e.Saved, err)
 	}
-	for _, pair := range [][2]int64{{otherID, firstID}, {firstID, firstID}, {firstID, updateID}, {99999, firstID}} {
+	for _, pair := range [][2]int64{{otherID, updateID}, {firstID, firstID}, {firstID, updateID}, {99999, firstID}} {
 		if _, err := upgraded.DB.Exec("INSERT INTO story_variants VALUES(?,?)", pair[0], pair[1]); err == nil {
 			t.Errorf("invalid story relation accepted: %v", pair)
 		}
@@ -259,8 +260,136 @@ func FuzzStoryRepeat(f *testing.F) {
 			t.Fatal("out-of-window titles were grouped")
 		}
 		right.feed = 2
-		if likelyRepeat(left, right) {
-			t.Fatal("titles from separate sources were grouped")
+		if likelyRepeat(left, right) && over {
+			t.Fatal("out-of-window titles from separate sources were grouped")
 		}
 	})
+}
+
+func TestStoryGroupingAcrossPublishersAndPrivateShelves(t *testing.T) {
+	h := webHarness(t)
+	s := h.store
+	a := recommendationSource(t, s, 2, "harbor-gazette", false)
+	b := recommendationSource(t, s, 2, "coastal-times", false)
+	c := recommendationSource(t, s, 3, "private-harbor-journal", false)
+	if err := s.Subscribe(t.Context(), 3, []Feed{{URL: b.URL}}, false); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Unix()
+	first := repeatStory("electric-ferry", "Harbor commission greenlights electric ferry service following public vote", now-120)
+	first.Body = "At Tuesday's meeting the Harbor commission approved the electric ferry service across the bay after the last public consultation. The Gazette spoke with a local resident."
+	second := repeatStory("new-water-route", "Electric ferry wins Harbor commission approval in Tuesday vote", now-60)
+	second.URL = "https://coastal.example.net/new-water-route"
+	second.Body = "The Times reports: At Tuesday's meeting the Harbor commission approved the electric ferry service across the bay after the last public consultation."
+	unrelated := repeatStory("terminal", "Harbor commission awards contract for electric ferry terminal repairs", now-20)
+	unrelated.URL = "https://coastal.example.net/dock-repairs"
+	unrelated.Body = "The Harbor commission voted to replace the docks near the electric ferry terminal just before the winter repair season begins."
+	third := repeatStory("private", ferryHeadline, now-180)
+	third.URL = "https://private.example.net/other-coverage"
+	third.Body = first.Body
+	applyRepeatStories(t, s, a, first)
+	applyRepeatStories(t, s, b, second, unrelated)
+	applyRepeatStories(t, s, c, third)
+	firstID, secondID := repeatID(t, s, a, first.Key), repeatID(t, s, b, second.Key)
+	privateID := repeatID(t, s, c, third.Key)
+
+	checkShelf := func(uid int64, view, query string, wantIDs ...int64) []Entry {
+		t.Helper()
+		entries, _, err := s.Entries(t.Context(), uid, Filter{View: view, Query: query})
+		if err != nil || len(entries) != len(wantIDs) {
+			t.Fatalf("%s: %d entries, want %v (%v)", view, len(entries), wantIDs, err)
+		}
+		for i, id := range wantIDs {
+			if entries[i].ID != id {
+				t.Fatalf("%s: entry %d was %d, want %d", view, i, entries[i].ID, id)
+			}
+		}
+		return entries
+	}
+	unrelatedID := repeatID(t, s, b, unrelated.Key)
+	for _, view := range []string{"all", "", storySearchView} {
+		query := ""
+		if view == storySearchView {
+			query = "electric ferry"
+		}
+		got := checkShelf(2, view, query, unrelatedID, secondID)
+		if versions := got[1].OtherVersions; len(versions) != 1 || versions[0].ID != firstID || versions[0].Source != a.Title {
+			t.Fatalf("related editions were missing or exposed a private source: %v", versions)
+		}
+	}
+	if err := s.saveInterest(t.Context(), 2, "electric ferry"); err != nil {
+		t.Fatal(err)
+	}
+	matches, _, err := s.Entries(t.Context(), 2, Filter{View: interestView})
+	if err != nil || len(matches) != 2 || len(matches[0].OtherVersions)+len(matches[1].OtherVersions) != 1 {
+		t.Fatalf("interest matches show another edition or omit valid coverage: %d %v", len(matches), err)
+	}
+	if got := h.request(2, "GET", fmt.Sprintf("/story/%d", privateID), nil); got.Code != http.StatusNotFound {
+		t.Fatalf("another reader could open the private edition: %d", got.Code)
+	}
+	if err := s.SetState(t.Context(), 3, privateID, "skipped", true); err != nil {
+		t.Fatal(err)
+	}
+	checkShelf(2, "all", "", unrelatedID, secondID)
+	if err := s.SetState(t.Context(), 2, firstID, "read", true); err != nil {
+		t.Fatal(err)
+	}
+	checkShelf(2, "unread", "", unrelatedID)
+	if got := checkShelf(2, "all", "", unrelatedID, secondID); !got[1].Read {
+		t.Fatal("the new edition hides the read state of the group")
+	}
+	if err := s.SetState(t.Context(), 2, secondID, "read", false); err != nil {
+		t.Fatal(err)
+	}
+	checkShelf(2, "unread", "", unrelatedID, secondID)
+	if err := s.SetState(t.Context(), 2, secondID, "skipped", true); err != nil {
+		t.Fatal(err)
+	}
+	checkShelf(2, "all", "", unrelatedID)
+	checkShelf(2, "skipped", "", secondID)
+	checkShelf(2, storySearchView, "electric ferry", unrelatedID, secondID)
+	if err := s.SetState(t.Context(), 2, secondID, "skipped", false); err != nil {
+		t.Fatal(err)
+	}
+	checkShelf(2, "unread", "", unrelatedID, secondID)
+	otherReader := checkShelf(3, storySearchView, "electric ferry", unrelatedID, secondID)
+	if versions := otherReader[1].OtherVersions; len(versions) != 1 || versions[0].ID != privateID {
+		t.Fatalf("group versions did not respect reverse visibility: %v", versions)
+	}
+}
+
+func TestExistingStoryGroupsMergeOnUpgrade(t *testing.T) {
+	s := testStore(t)
+	a := recommendationSource(t, s, 2, "first-publisher", false)
+	b := recommendationSource(t, s, 2, "second-publisher", false)
+	ctx := t.Context()
+	if _, err := s.DB.Exec("DROP TRIGGER story_variants_flat_group; PRAGMA user_version=11"); err != nil {
+		t.Fatal(err)
+	}
+	// Seed like a store whose same-source clusters already exist before v12.
+	for i, f := range []Feed{a, b} {
+		var ids [2]int64
+		for j, headline := range []string{ferryHeadline, ferryUpdate} {
+			key := fmt.Sprintf("%d-%d", i, j)
+			if err := s.DB.QueryRowContext(ctx, "INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(?,?,?,?,?,?) RETURNING id",
+				f.ID, key, headline, repeatStory(key, headline, 0).URL, "", int64(i+j)).Scan(&ids[j]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := s.DB.Exec("INSERT INTO story_variants(entry_id,anchor_id) VALUES(?,?)", ids[1], ids[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	upgraded, err := OpenStore(s.Directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer upgraded.Close()
+	rows, _, err := upgraded.Entries(ctx, 2, Filter{View: "all"})
+	if err != nil || len(rows) != 1 || len(rows[0].OtherVersions) != 3 {
+		t.Fatal("upgrade did not merge known publisher groups", rows, err)
+	}
 }

@@ -29,7 +29,11 @@ import (
 var version = "0.14.0"
 
 var instanceCommands = map[string]bool{"setup": true, "create-owner": true, "set-password": true, "backup": true, "restore": true}
-var serviceSettings = []string{"TIDINGS_BASE_URL", "TIDINGS_ADDR", "TIDINGS_SECURE_COOKIES", "TIDINGS_TRUSTED_PROXIES", "TIDINGS_SEARXNG_URL", "TIDINGS_BACKUP_INTERVAL", "TIDINGS_BACKUP_KEEP", "TIDINGS_BACKUP_MAX_BYTES", "TIDINGS_BACKUP_COPY_MAX_BYTES"}
+var serviceSettings = []string{
+	"TIDINGS_BASE_URL", "TIDINGS_ADDR", "TIDINGS_SECURE_COOKIES", "TIDINGS_TRUSTED_PROXIES",
+	"TIDINGS_SEARXNG_URL", "TIDINGS_SEARXNG_ENGINES", "TIDINGS_BRAVE_API_KEY", "TIDINGS_KAGI_API_KEY",
+	"TIDINGS_BACKUP_INTERVAL", "TIDINGS_BACKUP_KEEP", "TIDINGS_BACKUP_MAX_BYTES", "TIDINGS_BACKUP_COPY_MAX_BYTES",
+}
 
 func main() {
 	paths := svcconfig.Detect("tidings", "/var/lib/tidings")
@@ -65,6 +69,9 @@ Settings:
   TIDINGS_SECURE_COOKIES         true to require HTTPS cookies
   TIDINGS_TRUSTED_PROXIES        Proxy IPs or CIDRs to trust
   TIDINGS_SEARXNG_URL            Optional SearXNG search endpoint for interest discovery
+  TIDINGS_SEARXNG_ENGINES        Optional comma-separated engines to offer separately
+  TIDINGS_BRAVE_API_KEY          Optional Brave Search API key for interest discovery
+  TIDINGS_KAGI_API_KEY           Optional Kagi Search API key for interest discovery
   TIDINGS_BACKUP_INTERVAL        Automatic backup interval (24h; 0 turns it off)
   TIDINGS_BACKUP_KEEP            Automatic backups to keep (7)
   TIDINGS_BACKUP_MAX_BYTES       Total size of automatic backups (10 GiB)
@@ -220,7 +227,8 @@ func run() error {
 	app, err := reader.NewApp(ctx, s, reader.Config{
 		Version: version, SecureCookies: secure, BaseURL: base,
 		TrustedProxies: clientip.Resolver{Trusted: trusted}, Backups: backups,
-		SearXNGURL: lookup("TIDINGS_SEARXNG_URL"),
+		SearXNGURL: lookup("TIDINGS_SEARXNG_URL"), SearXNGEngines: lookup("TIDINGS_SEARXNG_ENGINES"),
+		BraveAPIKey: lookup("TIDINGS_BRAVE_API_KEY"), KagiAPIKey: lookup("TIDINGS_KAGI_API_KEY"),
 	})
 	if err != nil {
 		return err

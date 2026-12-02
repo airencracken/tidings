@@ -7,23 +7,24 @@ import (
 	"database/sql"
 	"encoding/json"
 	"maps"
+	"net/url"
 	"strings"
 	"time"
 	"unicode"
 )
 
 const (
-	storyRepeatWindow     = int64(3 * 24 * time.Hour / time.Second)
-	recentSourceStories   = 256
-	backfillStories       = 4000
-	repeatComparisonLimit = 48
-	maxStoryVersions      = 8
+	storyRepeatWindow      = int64(3 * 24 * time.Hour / time.Second)
+	recentSourceStories    = 256
+	recentPublisherStories = 2000
+	backfillStories        = 4000
 )
 
 // StoryVersion identifies another entry in the same story by its original ID.
 type StoryVersion struct {
-	ID    int64  `json:"id"`
-	Title string `json:"title"`
+	ID     int64  `json:"id"`
+	Title  string `json:"title"`
+	Source string `json:"source"`
 }
 
 type repeatCandidate struct {
@@ -59,11 +60,16 @@ func repeatURL(raw string) string {
 	if err != nil {
 		return ""
 	}
-	return CleanArticleURL(address)
+	address = CleanArticleURL(address)
+	u, _ := url.Parse(address)
+	if strings.Trim(u.Path, "/") == "" && u.RawQuery == "" {
+		return ""
+	}
+	return address
 }
 
 func likelyRepeat(a, b repeatCandidate) bool {
-	if a.feed != b.feed || a.published < b.published || uint64(a.published)-uint64(b.published) > uint64(storyRepeatWindow) {
+	if a.published < b.published || uint64(a.published)-uint64(b.published) > uint64(storyRepeatWindow) {
 		return false
 	}
 	if a.url != "" && a.url == b.url {
@@ -79,18 +85,49 @@ func likelyRepeat(a, b repeatCandidate) bool {
 		}
 	}
 	mostWords := max(len(a.terms), len(b.terms))
-	return (overlap >= 4 && overlap == mostWords) || (overlap >= 5 && overlap*5 >= mostWords*4) ||
-		(overlap >= 3 && overlap*5 >= mostWords*3 && len(a.body) >= 200 && a.body == b.body)
+	if a.feed == b.feed && ((overlap >= 4 && overlap == mostWords) || (overlap >= 5 && overlap*5 >= mostWords*4) ||
+		(overlap >= 3 && overlap*5 >= mostWords*3 && len(a.body) >= 200 && a.body == b.body)) {
+		return true
+	}
+	return (overlap >= 5 && overlap == mostWords) || (overlap >= 6 && overlap*5 >= mostWords*4) ||
+		(overlap >= 2 && sharedStoryPassage(a, b))
 }
 
-// matchStoryVersions processes a chronological, source-ordered sample. Each
-// version must match the anchor itself. Established groups keep their anchors
-// as the source's recent sample moves forward.
-func matchStoryVersions(ctx context.Context, tx *sql.Tx, sample string, args ...any) error {
+// Look for an intact excerpt that contains supporting details from both
+// headlines. This discounts generic passages shared by unrelated articles.
+func sharedStoryPassage(a, b repeatCandidate) bool {
+	if len(a.body) < 65 || len(b.body) < 65 {
+		return false
+	}
+	const passageWords = 10
+	left, right := strings.Fields(a.body), " "+b.body+" "
+	for start := 0; start+passageWords <= len(left); start++ {
+		passage := left[start : start+passageWords]
+		var first string
+		for _, word := range passage {
+			if !a.terms[word] || !b.terms[word] {
+				continue
+			}
+			if first != "" && word != first {
+				if strings.Contains(right, " "+strings.Join(passage, " ")+" ") {
+					return true
+				}
+				break
+			}
+			first = word
+		}
+	}
+	return false
+}
+
+// Each version matches its anchor directly, so overlapping headlines cannot
+// chain unrelated stories together. A refresh only adds matches involving its
+// own feed, while an upgrade revisits the bounded recent shelf across feeds.
+func matchStoryVersions(ctx context.Context, tx *sql.Tx, feedID int64, sample string, args ...any) error {
 	rows, err := tx.QueryContext(ctx, `SELECT recent.id,recent.feed_id,recent.published,recent.title,recent.url,recent.body,
-  coalesce(v.anchor_id,0),(SELECT count(*) FROM story_variants member WHERE member.anchor_id=recent.id)
+  coalesce(v.anchor_id,0),EXISTS(SELECT 1 FROM story_variants member WHERE member.anchor_id=recent.id)
   FROM (`+sample+`) recent LEFT JOIN story_variants v ON v.entry_id=recent.id
-  ORDER BY recent.feed_id,recent.published,recent.id`, args...)
+  ORDER BY recent.published,recent.id`, args...)
 	if err != nil {
 		return err
 	}
@@ -110,46 +147,102 @@ func matchStoryVersions(ctx context.Context, tx *sql.Tx, sample string, args ...
 		return err
 	}
 	var anchors []repeatCandidate
-	var feed int64
-	for _, story := range stories {
-		if story.feed != feed {
-			anchors, feed = anchors[:0], story.feed
+	byLink := map[string][]int{}
+	byTerm := map[string][]int{}
+	votes := map[int]int{}
+	addAnchor := func(story repeatCandidate) {
+		index := len(anchors)
+		anchors = append(anchors, story)
+		if story.url != "" {
+			byLink[story.url] = append(byLink[story.url], index)
 		}
+		for word := range story.terms {
+			byTerm[word] = append(byTerm[word], index)
+		}
+	}
+	for i := range stories {
+		story := &stories[i]
 		if story.anchor != 0 {
 			continue
 		}
 		story.url = repeatURL(story.url)
 		story.terms, story.qualifiers = storyTerms(story.title)
-		story.body = strings.Join(strings.Fields(strings.ToLower(story.body)), " ")
-		matched := false
-		if story.members == 0 {
-			for i := len(anchors) - 1; i >= 0; i-- {
-				anchor := &anchors[i]
-				if anchor.members >= maxStoryVersions-1 || !likelyRepeat(story, *anchor) {
-					continue
-				}
-				if _, err := tx.ExecContext(ctx, "INSERT INTO story_variants(entry_id,anchor_id) VALUES(?,?)", story.id, anchor.id); err != nil {
-					return err
-				}
-				anchor.members++
-				matched = true
-				break
+		story.body = strings.Join(strings.FieldsFunc(strings.ToLower(story.body), func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r)
+		}), " ")
+		if story.members != 0 {
+			addAnchor(*story)
+		}
+	}
+	for _, story := range stories {
+		if story.anchor != 0 || story.members != 0 {
+			continue
+		}
+		best := -1
+		canMatch := func(index int) bool {
+			anchor := anchors[index]
+			if feedID != 0 && story.feed != feedID && anchor.feed != feedID {
+				return false
+			}
+			if story.published < anchor.published {
+				return likelyRepeat(anchor, story)
+			}
+			return likelyRepeat(story, anchor)
+		}
+		for _, index := range byLink[story.url] {
+			if canMatch(index) {
+				best = index
 			}
 		}
-		if !matched {
-			anchors = append(anchors, story)
-			if len(anchors) > repeatComparisonLimit {
-				anchors = anchors[1:]
+		if best < 0 {
+			clear(votes)
+			for word := range story.terms {
+				for _, index := range byTerm[word] {
+					votes[index]++
+				}
+			}
+			for index, overlap := range votes {
+				if overlap >= 2 && index > best && canMatch(index) {
+					best = index
+				}
 			}
 		}
+		if best >= 0 {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO story_variants(entry_id,anchor_id) VALUES(?,?)", story.id, anchors[best].id); err != nil {
+				return err
+			}
+			continue
+		}
+		addAnchor(story)
 	}
 	return nil
 }
 
-const storySample = `SELECT id,feed_id,published,title,url,substr(body,1,800) AS body FROM entries WHERE import_owner IS NULL`
+const storySample = `SELECT id,feed_id,published,title,url,substr(body,1,1000) AS body FROM entries WHERE import_owner IS NULL`
+const newestStoryIDs = `SELECT id FROM entries WHERE import_owner IS NULL ORDER BY published DESC,id DESC LIMIT ?`
+
+func regroupRecentStories(ctx context.Context, tx *sql.Tx) error {
+	// Preserve any older group that straddles the backfill boundary.
+	_, err := tx.ExecContext(ctx, `WITH sample AS MATERIALIZED (`+newestStoryIDs+`)
+DELETE FROM story_variants WHERE anchor_id IN sample AND anchor_id NOT IN (
+  SELECT anchor_id FROM story_variants WHERE entry_id NOT IN sample
+)`, backfillStories)
+	if err != nil {
+		return err
+	}
+	return matchStoryVersions(ctx, tx, 0, storySample+` AND id IN (`+newestStoryIDs+`)`, backfillStories)
+}
 
 func recentStoryGroups(ctx context.Context, tx *sql.Tx, feedID int64) error {
-	return matchStoryVersions(ctx, tx, storySample+` AND feed_id=? ORDER BY published DESC,id DESC LIMIT ?`, feedID, recentSourceStories)
+	return matchStoryVersions(ctx, tx, feedID, `WITH local AS MATERIALIZED (
+  SELECT id,published FROM entries WHERE feed_id=? AND import_owner IS NULL ORDER BY published DESC,id DESC LIMIT ?
+), nearby AS (
+  SELECT id FROM entries WHERE import_owner IS NULL AND feed_id<>?
+  AND published BETWEEN (SELECT min(published) FROM local)-? AND (SELECT max(published) FROM local)+?
+  ORDER BY published DESC,id DESC LIMIT ?
+), sample AS MATERIALIZED (SELECT id FROM local UNION ALL SELECT id FROM nearby)
+`+storySample+` AND id IN (SELECT id FROM sample UNION SELECT anchor_id FROM story_variants WHERE entry_id IN sample)`,
+		feedID, recentSourceStories, feedID, storyRepeatWindow, storyRepeatWindow, recentPublisherStories)
 }
 
 // Rank only grouped entries and apply the shelf's filters before choosing a
@@ -162,7 +255,7 @@ func storyVersionCTE(uid int64, f Filter) (string, []any) {
   SELECT entry_id,anchor_id FROM story_variants
   UNION SELECT anchor_id,anchor_id FROM story_variants
 ), story_versions AS (
-  SELECT e.id,e.title,g.anchor_id,
+  SELECT e.id,e.title,f.title AS source,g.anchor_id,
     row_number() OVER (PARTITION BY g.anchor_id ORDER BY e.published DESC,e.id DESC) AS position
   FROM grouped_entries g JOIN entries e ON e.id=g.entry_id JOIN feeds f ON f.id=e.feed_id
   LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
@@ -170,8 +263,34 @@ func storyVersionCTE(uid int64, f Filter) (string, []any) {
 )`, append([]any{uid}, args...)
 }
 
-const otherStoryVersions = `(SELECT json_group_array(json_object('id',v.id,'title',v.title) ORDER BY v.position)
+const otherStoryVersions = `(SELECT json_group_array(json_object('id',v.id,'title',v.title,'source',v.source) ORDER BY v.position)
   FROM story_versions v WHERE v.anchor_id=sv.anchor_id AND v.id<>e.id)`
+
+const storyAnchor = `coalesce((SELECT anchor_id FROM story_variants v WHERE v.entry_id=e.id),e.id)`
+const relatedStoryIDs = `SELECT ` + storyAnchor + ` UNION ALL SELECT entry_id FROM story_variants WHERE anchor_id=` + storyAnchor
+
+var visibleStoryPeer = strings.NewReplacer("e.", "peer.", "st.", "marker.").Replace(visible)
+
+func storyVersionHasState(condition string) string {
+	return `EXISTS (SELECT 1 FROM states marker JOIN entries peer ON peer.id=marker.entry_id
+ WHERE marker.user_id=? AND ` + condition + ` AND peer.id<>e.id AND peer.id IN (` + relatedStoryIDs + `) AND ` + visibleStoryPeer + `)`
+}
+
+func withoutHandledStoryVersions(where string, args []any, uid int64, unread bool) (string, []any) {
+	condition := `marker.skipped=1`
+	if unread {
+		condition = `(marker.skipped=1 OR marker.read=1)`
+	}
+	return where + ` AND NOT ` + storyVersionHasState(condition), append(args, uid, uid, uid)
+}
+
+func markStoryVersionsUnread(ctx context.Context, tx *sql.Tx, uid, id int64) error {
+	_, err := tx.ExecContext(ctx, `UPDATE states SET read=0 WHERE user_id=? AND read=1 AND entry_id IN (
+ SELECT peer.id FROM entries e JOIN entries peer ON peer.id IN (`+relatedStoryIDs+`)
+ JOIN states marker ON marker.entry_id=peer.id AND marker.user_id=?
+ WHERE e.id=? AND `+visibleStoryPeer+`)`, uid, uid, id, uid, uid)
+	return err
+}
 
 func decodeStoryVersions(entry *Entry, raw string) error {
 	if raw == "[]" {
@@ -198,7 +317,7 @@ func markStoryVersionsRead(ctx context.Context, tx *sql.Tx, uid int64, ids []int
 INSERT INTO states(user_id,entry_id,read)
 SELECT ?,e.id,1 FROM versions v JOIN entries e ON e.id=v.id
 LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
-WHERE e.id NOT IN (SELECT id FROM picked) AND coalesce(st.skipped,0)=0 AND `+visible+`
+WHERE e.id NOT IN (SELECT id FROM picked) AND coalesce(st.skipped,0)=0 AND (`+visible+` OR coalesce(st.saved,0)=1)
 ON CONFLICT(user_id,entry_id) DO UPDATE SET read=1`, string(picked), uid, uid, uid, uid)
 	return err
 }
