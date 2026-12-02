@@ -103,3 +103,8 @@ SIGTERM stops new requests, waits for background work and closes the database.
 Use `/healthz` to check readiness.
 
 See [backups and recovery](automatic-backups.md) and [installation and upgrades](releases.md).
+
+## SSH dashboard
+
+You can run a separate, optional SSH listener in the same service.
+See the [SSH setup guide](ssh.md).

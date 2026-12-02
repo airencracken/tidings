@@ -950,5 +950,13 @@
     "after": "\"TIDINGS_BRAVE_API_KEY\"",
     "package": "./cmd/tidings",
     "run": "^TestInterestProvidersReachService$"
+  },
+  {
+    "name": "SSH public key authenticates for the wrong account",
+    "file": "internal/reader/wish.go",
+    "before": "keys[cryptossh.FingerprintSHA256(key)] == name",
+    "after": "keys[cryptossh.FingerprintSHA256(key)] != \"\"",
+    "package": "./internal/reader",
+    "run": "^TestWishSSHAuthenticatesAndNavigates$"
   }
 ]

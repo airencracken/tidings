@@ -30,6 +30,7 @@ var version = "0.14.0"
 
 var instanceCommands = map[string]bool{"setup": true, "create-owner": true, "set-password": true, "backup": true, "restore": true}
 var serviceSettings = []string{
+	"TIDINGS_SSH_ADDR", "TIDINGS_SSH_KEYS_FILE", "TIDINGS_SSH_HOST_KEY",
 	"TIDINGS_BASE_URL", "TIDINGS_ADDR", "TIDINGS_SECURE_COOKIES", "TIDINGS_TRUSTED_PROXIES",
 	"TIDINGS_SEARXNG_URL", "TIDINGS_SEARXNG_ENGINES", "TIDINGS_BRAVE_API_KEY", "TIDINGS_KAGI_API_KEY",
 	"TIDINGS_BACKUP_INTERVAL", "TIDINGS_BACKUP_KEEP", "TIDINGS_BACKUP_MAX_BYTES", "TIDINGS_BACKUP_COPY_MAX_BYTES",
@@ -64,6 +65,9 @@ Usage:
 
 Settings:
   TIDINGS_ADDR                   Listen address (127.0.0.1:8085)
+  TIDINGS_SSH_ADDR               Optional SSH listen address
+  TIDINGS_SSH_KEYS_FILE          Account-to-public-key associations
+  TIDINGS_SSH_HOST_KEY           Optional persistent SSH host key path
   TIDINGS_DATA_DIR               Private data directory (./data)
   TIDINGS_BASE_URL               Public HTTPS address, used in invitation links
   TIDINGS_SECURE_COOKIES         true to require HTTPS cookies
@@ -242,6 +246,26 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	defer listener.Close()
+	stopped := make(chan error, 2)
+	if addr := lookup("TIDINGS_SSH_ADDR"); addr != "" {
+		hostKey := lookup("TIDINGS_SSH_HOST_KEY")
+		if hostKey == "" {
+			hostKey = filepath.Join(dir, "ssh-host-ed25519")
+		}
+		terminal, err := app.SSHServer(lookup("TIDINGS_SSH_KEYS_FILE"), hostKey)
+		if err != nil {
+			return fmt.Errorf("configure Tidings SSH: %w", err)
+		}
+		sshListener, err := net.Listen("tcp", addr)
+		if err != nil {
+			return fmt.Errorf("listen for Tidings SSH: %w", err)
+		}
+		defer sshListener.Close()
+		defer terminal.Close()
+		go func() { stopped <- terminal.Serve(sshListener) }()
+		slog.Info("Tidings SSH is ready", "address", sshListener.Addr().String())
+	}
 	pollDone := make(chan struct{})
 	backupDone := make(chan struct{})
 	go func() {
@@ -251,7 +275,6 @@ func run() error {
 		}
 	}()
 	go func() { defer close(pollDone); app.Poll(ctx, 30*time.Minute) }()
-	stopped := make(chan error, 1)
 	go func() { stopped <- server.Serve(listener) }()
 	slog.Info("Tidings is ready", "url", "http://"+listener.Addr().String())
 	select {

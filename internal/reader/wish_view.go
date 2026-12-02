@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package reader
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+)
+
+var wishShelves = []struct{ id, label string }{
+	{"unread", "Unread"}, {"saved", "Saved"}, {"all", "All stories"}, {interestView, "Interest matches"},
+}
+
+type wishModel struct {
+	app                           *App
+	ctx                           context.Context
+	account                       func() (User, error)
+	width, height                 int
+	shelf, page, selected, offset int
+	storyID                       int64
+	entries                       []Entry
+	story                         Entry
+	more, loading                 bool
+	generation                    uint64
+	message                       string
+}
+
+type wishResult struct {
+	generation    uint64
+	entries       []Entry
+	story         Entry
+	more, revoked bool
+	err           error
+}
+
+func (m wishModel) Init() tea.Cmd { return tea.Batch(m.load("", false), wishTick()) }
+
+func (m wishModel) load(action string, value bool) tea.Cmd {
+	return func() tea.Msg {
+		result := wishResult{generation: m.generation}
+		user, err := m.account()
+		if err != nil {
+			result.revoked = true
+			return result
+		}
+		ctx, cancel := context.WithTimeout(m.ctx, 5*time.Second)
+		defer cancel()
+		if action != "" && m.storyID != 0 {
+			if err := m.app.Store.SetState(ctx, user.ID, m.storyID, action, value); err != nil {
+				result.err = err
+				return result
+			}
+		}
+		if m.storyID != 0 {
+			result.story, result.err = m.app.Store.Entry(ctx, user.ID, m.storyID)
+		} else {
+			result.entries, result.more, result.err = m.app.Store.Entries(ctx, user.ID, Filter{View: wishShelves[m.shelf].id, Page: m.page})
+		}
+		return result
+	}
+}
+
+func (m wishModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := message.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+	case wishCheck:
+		if _, err := m.account(); err != nil {
+			return m, tea.Quit
+		}
+		return m, wishTick()
+	case wishResult:
+		if msg.revoked {
+			return m, tea.Quit
+		}
+		if msg.generation != m.generation {
+			return m, nil
+		}
+		m.loading = false
+		if msg.err != nil {
+			m.story = Entry{}
+			m.entries = nil
+			m.message = "This view is unavailable. Press r to reload."
+			return m, nil
+		}
+		if m.storyID != 0 {
+			m.story = msg.story
+		} else {
+			m.entries, m.more = msg.entries, msg.more
+			m.selected = min(m.selected, max(0, len(m.entries)-1))
+		}
+	case tea.KeyPressMsg:
+		key := msg.String()
+		if key == "q" || key == "ctrl+c" {
+			return m, tea.Quit
+		}
+		if m.loading && key != "esc" {
+			return m, nil
+		}
+		switch key {
+		case "tab", "shift+tab":
+			step := 1
+			if key == "shift+tab" {
+				step = len(wishShelves) - 1
+			}
+			m.shelf = (m.shelf + step) % len(wishShelves)
+			m.page, m.selected, m.storyID = 0, 0, 0
+		case "esc", "left":
+			if m.storyID == 0 {
+				return m, nil
+			}
+			m.storyID = 0
+		case "enter":
+			if m.storyID != 0 || len(m.entries) == 0 {
+				return m, nil
+			}
+			m.storyID = m.entries[m.selected].ID
+		case "j", "down", "k", "up":
+			step := 1
+			if key == "k" || key == "up" {
+				step = -1
+			}
+			if m.storyID != 0 {
+				m.offset = max(0, m.offset+step)
+			} else {
+				m.selected = max(0, min(len(m.entries)-1, m.selected+step))
+			}
+			return m, nil
+		case "pgdown", "pgup":
+			if m.storyID != 0 {
+				step := max(1, m.height-5)
+				if key == "pgup" {
+					step = -step
+				}
+				m.offset = max(0, m.offset+step)
+				return m, nil
+			}
+			if key == "pgdown" && m.more {
+				m.page++
+			} else if key == "pgup" && m.page > 0 {
+				m.page--
+			} else {
+				return m, nil
+			}
+			m.selected = 0
+		case "m", "s", "x":
+			if m.story.ID == 0 {
+				return m, nil
+			}
+			action, value := "read", !m.story.Read
+			if key == "s" {
+				action, value = "saved", !m.story.Saved
+			} else if key == "x" {
+				action, value = "skipped", !m.story.Skipped
+			}
+			m.generation++
+			m.loading = true
+			return m, m.load(action, value)
+		case "r":
+		default:
+			return m, nil
+		}
+		m.generation++
+		m.loading, m.offset, m.message = true, 0, ""
+		m.story = Entry{}
+		return m, m.load("", false)
+	}
+	return m, nil
+}
+
+func (m wishModel) View() tea.View {
+	width, height := max(1, min(m.width, 240)), max(1, min(m.height, 200))
+	title := "Tidings  /  " + wishShelves[m.shelf].label
+	if m.story.ID != 0 {
+		title = wishText(m.story.Title, false)
+	}
+	header := lipgloss.NewStyle().Bold(true).Render(ansi.Truncate(title, width, ""))
+	var content []string
+	room := max(0, height-2)
+	switch {
+	case m.loading:
+		content = []string{"Loading..."}
+	case m.message != "":
+		content = []string{m.message}
+	case m.storyID != 0:
+		body := wishText(m.story.Body, true)
+		source := wishText(m.story.Source, false)
+		state := ""
+		if m.story.Read {
+			state += "  [read]"
+		}
+		if m.story.Saved {
+			state += "  [saved]"
+		}
+		if m.story.Skipped {
+			state += "  [skipped]"
+		}
+		body = source + state + "\n\n" + body + "\n\n" + wishText(m.story.URL, false)
+		lines := strings.Split(ansi.Hardwrap(body, width, true), "\n")
+		start := min(m.offset, max(0, len(lines)-room))
+		content = lines[start:]
+	case len(m.entries) == 0:
+		content = []string{"No stories on this shelf."}
+	default:
+		start := max(0, m.selected-room+1)
+		for i, story := range m.entries[start:] {
+			marker := "  "
+			if i+start == m.selected {
+				marker = "> "
+			}
+			content = append(content, marker+wishText(story.Title, false)+"  -  "+wishText(story.Source, false))
+		}
+	}
+	lines := []string{header}
+	for _, line := range content[:min(len(content), room)] {
+		lines = append(lines, ansi.Truncate(line, width, ""))
+	}
+	if height > 1 {
+		help := fmt.Sprintf("Page %d  Tab: shelf  j/k: move  Enter: read  PgUp/PgDn: page  q: quit", m.page+1)
+		if m.storyID != 0 {
+			help = "Esc: back  m: read  s: save  x: skip  PgUp/PgDn: scroll  q: quit"
+		}
+		lines = append(lines, ansi.Truncate(help, width, ""))
+	}
+	view := tea.NewView(strings.Join(lines, "\n"))
+	view.AltScreen = true
+	return view
+}

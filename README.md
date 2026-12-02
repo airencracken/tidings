@@ -250,6 +250,12 @@ live in `docs/`.
 You can [support Tidings on Ko-fi](https://ko-fi.com/airencracken). It helps
 maintain Tidings and the other [Comfyware projects](https://comfyware.org/).
 
+
+## Read over SSH
+
+Enable the optional Wish terminal interface with an existing account and an
+OpenSSH public key. See the [SSH setup guide](docs/ssh.md).
+
 ## License
 
 Licensed under AGPL-3.0-or-later. Copyright 2026 Marcus J. Hildum.
