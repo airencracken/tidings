@@ -4,7 +4,7 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
-## 0.15.0
+## 0.15.1
 
 - Search stories from the reading navigation. Optional automatic full-story fetching makes the reading copy available from the same shelf.
 - Likely repeat coverage can be grouped across publishers. Each group's other sources remain available alongside the selected story.

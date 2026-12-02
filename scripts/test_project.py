@@ -103,6 +103,7 @@ class ProjectTests(unittest.TestCase):
                     (original + "\nCurrent release: **[9.9.9](x)**\n", version),
                     (original.replace("## Install", "## Tidings 9.9.9\n\nNotes.\n\n## Install"), version),
                     (original + "\n## Common setup\n\nAppended after the license.\n", version),
+                    (original.replace("## License", "## Read over SSH\n\n## License"), version),
                     (original.replace("## Support", "## Sponsor"), version)):
                 with self.subTest(recorded=recorded, size=len(readme)):
                     (fixture / "VERSION").write_text(recorded + "\n")

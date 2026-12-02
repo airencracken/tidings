@@ -13,7 +13,7 @@ feed groups, saved stories and reading state.
 
 [Comfyware](https://comfyware.org/) · [Project page](https://comfyware.org/tidings/) · [Help and bugs](https://github.com/airencracken/tidings/issues)
 
-Current release: **[0.15.0](https://github.com/airencracken/tidings/releases/tag/v0.15.0)** · [What's new](docs/release-notes.md)
+Current release: **[0.15.1](https://github.com/airencracken/tidings/releases/tag/v0.15.1)** · [What's new](docs/release-notes.md)
 
 ## Install
 
@@ -222,6 +222,11 @@ Things to know:
 - Upgrades migrate the database on startup. Back up first; an older version
   cannot open a migrated database.
 
+## Read over SSH
+
+Enable the optional Wish terminal interface with an existing account and an
+OpenSSH public key. See the [SSH setup guide](docs/ssh.md).
+
 ## Development
 
 ```sh
@@ -250,11 +255,6 @@ live in `docs/`.
 You can [support Tidings on Ko-fi](https://ko-fi.com/airencracken). It helps
 maintain Tidings and the other [Comfyware projects](https://comfyware.org/).
 
-
-## Read over SSH
-
-Enable the optional Wish terminal interface with an existing account and an
-OpenSSH public key. See the [SSH setup guide](docs/ssh.md).
 
 ## License
 
