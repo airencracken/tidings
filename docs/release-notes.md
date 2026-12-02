@@ -4,6 +4,16 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.15.0
+
+- Search stories from the reading navigation. Optional automatic full-story fetching makes the reading copy available from the same shelf.
+- Likely repeat coverage can be grouped across publishers. Each group's other sources remain available alongside the selected story.
+- Interest matches can adapt to what you read, save, and skip. Configure SearXNG, Brave Search, or Kagi for feed discovery.
+- An optional [SSH reader](ssh.md) opens Unread, Saved, All Stories, and Interest Matches. Reading, saving, and skipping use the same account state as the browser.
+- Optional ComfySSO sign-in can link an existing account through the browser.
+
+This release uses Comfylib 0.11.0. Back up the stopped data directory before upgrading. Schemas 11 and 12 add reading-interest data and support story groups across publishers.
+
 ## 0.14.0
 
 - **Interest matches** replaces For You and uses your saved phrases to find relevant stories and suggested sources. Skipping hides a story and its known copies. Repeated skips modestly lower related matches.
