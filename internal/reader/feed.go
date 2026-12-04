@@ -35,10 +35,11 @@ type Entry struct {
 	Saved     bool   `json:"saved"`
 	// Skipped is omitted when false, so exports without skips still import
 	// into earlier Tidings versions, and older exports import here.
-	Skipped              bool   `json:"skipped,omitempty"`
-	Source               string `json:"source"`
-	Category             string `json:"category"`
-	RecommendationReason string `json:"-"`
+	Skipped              bool     `json:"skipped,omitempty"`
+	Source               string   `json:"source"`
+	Category             string   `json:"category"`
+	Topics               []string `json:"-"`
+	RecommendationReason string   `json:"-"`
 
 	OtherVersions []StoryVersion `json:"-"`
 }
@@ -78,6 +79,12 @@ type xmlLink struct {
 	Type string `xml:"type,attr"`
 	Text string `xml:",chardata"`
 }
+type xmlTopic struct {
+	Term  string `xml:"term,attr"`
+	Label string `xml:"label,attr"`
+	Text  string `xml:",chardata"`
+}
+
 type xmlEntry struct {
 	Title       xmlText   `xml:"title"`
 	Links       []xmlLink `xml:"link"`
@@ -92,11 +99,13 @@ type xmlEntry struct {
 		Thumbnails []xmlText `xml:"thumbnail"`
 		Contents   []xmlText `xml:"content"`
 	} `xml:"group"`
-	Encoded   string `xml:"encoded"`
-	PubDate   string `xml:"pubDate"`
-	Published string `xml:"published"`
-	Updated   string `xml:"updated"`
-	Date      string `xml:"date"`
+	Encoded    string     `xml:"encoded"`
+	PubDate    string     `xml:"pubDate"`
+	Published  string     `xml:"published"`
+	Updated    string     `xml:"updated"`
+	Date       string     `xml:"date"`
+	Categories []xmlTopic `xml:"category"`
+	Subjects   []xmlTopic `xml:"subject"`
 }
 
 func WebURL(raw string) (string, error) {
@@ -271,5 +280,5 @@ func normalizeEntry(x xmlEntry, base string, now time.Time) (Entry, bool) {
 		key = link
 	}
 	sum := sha256.Sum256([]byte(key))
-	return Entry{Key: hex.EncodeToString(sum[:]), Title: title, URL: CleanArticleURL(link), BodyHTML: articleHTML(body, link, func(address string) string { return address }), Body: readerText(body, 64000), ImageURL: entryImage(x, body, base), Published: stamp.Unix()}, true
+	return Entry{Key: hex.EncodeToString(sum[:]), Title: title, URL: CleanArticleURL(link), BodyHTML: articleHTML(body, link, func(address string) string { return address }), Body: readerText(body, 64000), ImageURL: entryImage(x, body, base), Published: stamp.Unix(), Topics: publisherTopics(x)}, true
 }

@@ -191,6 +191,24 @@ db.commit()
   await act(page.getByRole('link',{name:/back to/i}).first(), 'click');
   assert.equal(new URL(page.url()).searchParams.get('view'),'search');
   assert.equal(new URL(page.url()).searchParams.get('q'),'local story 00');
+
+  // Topic mutes apply to shelves while the source and direct search stay available.
+  await page.setViewportSize({width:390,height:850});
+  await page.goto(origin+'/?view=interests');
+  await page.getByLabel('Topic',{exact:true}).fill('test story');
+  await act(page.getByRole('button',{name:'Mute topic',exact:true}), 'click');
+  assert.ok(await page.getByRole('button',{name:'Unmute test story',exact:true}).isVisible());
+  assert.ok(await page.locator('#muted-topics').evaluate(section=>section.scrollWidth<=section.clientWidth));
+  await page.goto(origin+'/?view=unread&feed=1');
+  assert.equal(await page.locator('.story-row').count(),0);
+  await page.goto(origin+'/?view=search&q=test+story+00');
+  assert.equal(await page.locator('.story-row').count(),1);
+  await page.goto(origin+'/?view=interests');
+  await act(page.getByRole('button',{name:'Unmute test story',exact:true}), 'click');
+  await page.goto(origin+'/?view=unread&feed=1');
+  assert.equal(await page.locator('.story-row').count(),30);
+  await page.setViewportSize({width:1440,height:1000});
+
   await act(page.getByRole('link',{name:'Feed groups',exact:true}), 'click');
   await act(page.getByLabel('Name',{exact:true}), 'fill', 'AI research');
   await act(page.getByLabel('How it gathers feeds'), 'selectOption', 'tag');
@@ -257,7 +275,10 @@ db.commit()
   assert.equal(await page.getByRole('heading',{name:'Simon Willison',exact:true}).count(),0);
   await page.goto(origin+'/');
   await act(page.getByRole('link',{name:'Interest matches',exact:true}), 'click');
-  assert.ok((await page.locator('.recommendation-reason').first().innerText()).match(/a source you’ve been reading|stories you read about/));
+  assert.equal(await page.locator('.recommendation-reason').count(),0);
+  await page.goto(origin+'/story/2');
+  await page.goto(origin+'/?view=interests');
+  assert.match(await page.locator('.recommendation-reason').first().innerText(), /stories you read about/);
   await page.getByLabel('Interest',{exact:true}).fill('understanding our tools');
   await act(page.getByRole('button',{name:'Add interest',exact:true}), 'click');
   assert.equal(await page.getByRole('heading',{name:'Interest matches',exact:true}).count(),1);

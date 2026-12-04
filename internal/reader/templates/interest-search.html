@@ -122,7 +122,7 @@
 {{define "reading-interests"}}
 <section class="paper" id="saved-interests">
   <h2>Saved interests</h2>
-  <p>Tidings suggests recent stories based on what you open. Add interests to look for specific topics and match <a href="/sources?catalog=1#suggested-sources">suggested sources</a>.</p>
+  <p>Tidings matches recent stories by topic, headline, and text. It also learns from topics you open or save repeatedly. Add an interest to match stories and <a href="/sources?catalog=1#suggested-sources">suggested sources</a>.</p>
   <form method="post" action="/sources/search/save" class="catalog-filters">
     {{template "interest-form-context" .}}
     <input type="hidden" name="from" value="interests">
@@ -138,6 +138,24 @@
       <span class="saved-interest-name">{{.}}</span>
       {{if $.InterestSearchEnabled}}{{if gt (len $.InterestProviders) 1}}{{template "interest-provider-picker" $}}{{end}}<button class="text-button" formaction="/sources/search" aria-label="Find feeds for {{.}}">Find feeds</button>{{end}}
       <button class="text-button" aria-label="Remove {{.}}">Remove</button>
+    </form></li>{{end}}
+  </ul>{{end}}
+</section>
+<section class="paper" id="muted-topics">
+  <h2>Muted topics</h2>
+  <p>Hide stories with this topic in their headline or publisher tags. You can still find them in Search and Saved.</p>
+  <form method="post" action="/interests/mute" class="catalog-filters">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label for="muted-topic">Topic</label>
+    <input id="muted-topic" name="topic" maxlength="200" required placeholder="e.g. sports">
+    <button>Mute topic</button>
+  </form>
+  {{if .MutedTopics}}<ul>
+    {{range .MutedTopics}}<li><form method="post" action="/interests/unmute" class="catalog-filters">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <input type="hidden" name="topic" value="{{.}}">
+      <span>{{.}}</span>
+      <button class="text-button" aria-label="Unmute {{.}}">Unmute</button>
     </form></li>{{end}}
   </ul>{{end}}
 </section>

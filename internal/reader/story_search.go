@@ -26,8 +26,10 @@ func validateStoryQuery(query string) error {
 func storyQueryWhere(where string, args []any, query string) (string, []any) {
 	for _, term := range strings.Fields(query) {
 		where += ` AND (instr(lower(e.title || ' ' || e.body || ' ' || f.title),lower(?))>0 OR EXISTS(
+ SELECT 1 FROM json_each(` + entryTopics + `) WHERE type='text' AND instr(lower(value),lower(?))>0
+) OR EXISTS(
  SELECT 1 FROM article_copies c WHERE c.entry_id=e.id AND c.user_id=st.user_id AND instr(lower(c.body),lower(?))>0))`
-		args = append(args, term, term)
+		args = append(args, term, term, term)
 	}
 	return where, args
 }

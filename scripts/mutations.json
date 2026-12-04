@@ -1,5 +1,61 @@
 [
   {
+    "name": "interest matches can use publisher topics",
+    "file": "internal/reader/recommendations.go",
+    "before": "weight: 9",
+    "after": "weight: 0",
+    "package": "./internal/reader",
+    "run": "^TestRecommendationsUsePublisherTopicsAndStoredText$"
+  },
+  {
+    "name": "interest matches only use the account cached article",
+    "file": "internal/reader/recommendations.go",
+    "before": "LEFT JOIN article_copies c ON c.entry_id=e.id AND c.user_id=?",
+    "after": "LEFT JOIN article_copies c ON c.entry_id=e.id AND ?>0",
+    "package": "./internal/reader",
+    "run": "^TestRecommendationsUsePublisherTopicsAndStoredText$"
+  },
+  {
+    "name": "near topic matches require nearby words",
+    "file": "internal/reader/recommendations.go",
+    "before": "start+len(words)+2",
+    "after": "start+len(words)+10",
+    "package": "./internal/reader",
+    "run": "^TestNearbyInterestTerms$"
+  },
+  {
+    "name": "muted topics are private to each account",
+    "file": "internal/reader/story_topics.go",
+    "before": "json_group_array(topic) AS topics FROM muted_topics WHERE user_id=?",
+    "after": "json_group_array(topic) AS topics FROM muted_topics WHERE ?>0",
+    "package": "./internal/reader",
+    "run": "^TestMutedTopicsHTTPContractAndShelfIsolation$"
+  },
+  {
+    "name": "muting hides a story through visible alternate versions",
+    "file": "internal/reader/story_topics.go",
+    "before": "  OR EXISTS (\n    SELECT 1 FROM entries peer",
+    "after": "  OR 0 AND EXISTS (\n    SELECT 1 FROM entries peer",
+    "package": "./internal/reader",
+    "run": "^TestMutedTopicsHTTPContractAndShelfIsolation$"
+  },
+  {
+    "name": "private story editions cannot mute a visible edition",
+    "file": "internal/reader/story_topics.go",
+    "before": " + visibleStoryPeer + ",
+    "after": " + \"?>0 AND ?>0\" + ",
+    "package": "./internal/reader",
+    "run": "^TestMutedTopicsKeepPrivateVersionsOutOfTheFilter$"
+  },
+  {
+    "name": "topic mute caps are enforced",
+    "file": "internal/reader/story_topics.go",
+    "before": "if count >= maxSavedInterests {",
+    "after": "if count >= maxSavedInterests+100 {",
+    "package": "./internal/reader",
+    "run": "^TestMutedTopicLimitIsAtomic$"
+  },
+  {
     "name": "automatic article fetch requires the reader's preference",
     "file": "internal/reader/articles.go",
     "before": "!current(r).User.AutoFetch || entry.FullStory",
@@ -8,10 +64,10 @@
     "run": "^TestAutomaticArticleFetchIsOptIn$"
   },
   {
-    "name": "story shelf learns from reading activity",
-    "file": "internal/reader/recommendations.go",
-    "before": "WHEN familiarity>0 THEN '2:source'",
-    "after": "WHEN familiarity<0 THEN '2:source'",
+    "name": "story shelf learns from repeated reading activity",
+    "file": "internal/reader/reading_habits.go",
+    "before": "if term.count >= 2 {",
+    "after": "if term.count >= 3 {",
     "package": "./internal/reader",
     "run": "^TestRecommendationsStartWithExistingReadingMarkers$"
   },
@@ -32,10 +88,10 @@
     "run": "^TestRecommendationsMatchPhrasesAndRespectVisibility$"
   },
   {
-    "name": "interest matches prioritize first stories from each source",
+    "name": "interest matches favor variety across sources",
     "file": "internal/reader/recommendations.go",
-    "before": "ranked.source_rank, ranked.priority DESC",
-    "after": "ranked.priority DESC",
+    "before": "min(3,ranked.source_rank-1)*86400",
+    "after": "0",
     "package": "./internal/reader",
     "run": "^TestRecommendationsLimitAndSourceVariety$"
   },
@@ -226,8 +282,8 @@
   {
     "name": "stable publication dates",
     "file": "internal/reader/store.go",
-    "before": "body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url WHERE entries.import_owner IS NULL`",
-    "after": "body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url,published=excluded.published WHERE entries.import_owner IS NULL`",
+    "before": "body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url WHERE entries.import_owner IS NULL RETURNING id`",
+    "after": "body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url,published=excluded.published WHERE entries.import_owner IS NULL RETURNING id`",
     "package": "./internal/reader",
     "run": "^TestRefreshIdempotentAndDatesStable$"
   },

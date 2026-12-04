@@ -1,3 +1,5 @@
+//go:build !no_ssh
+
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 package reader
@@ -5,6 +7,7 @@ package reader
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -39,9 +42,9 @@ type wishResult struct {
 	err           error
 }
 
-func (m wishModel) Init() tea.Cmd { return tea.Batch(m.load("", false), wishTick()) }
+func (m wishModel) Init() tea.Cmd { return tea.Batch(m.load("", false, false), wishTick()) }
 
-func (m wishModel) load(action string, value bool) tea.Cmd {
+func (m wishModel) load(action string, value bool, opened bool) tea.Cmd {
 	return func() tea.Msg {
 		result := wishResult{generation: m.generation}
 		user, err := m.account()
@@ -59,6 +62,11 @@ func (m wishModel) load(action string, value bool) tea.Cmd {
 		}
 		if m.storyID != 0 {
 			result.story, result.err = m.app.Store.Entry(ctx, user.ID, m.storyID)
+			if opened && result.err == nil {
+				if err := m.app.Store.recordStoryVisit(ctx, user.ID, m.storyID, time.Now()); err != nil && ctx.Err() == nil {
+					slog.Warn("could not record a story opening", "error", err)
+				}
+			}
 		} else {
 			result.entries, result.more, result.err = m.app.Store.Entries(ctx, user.ID, Filter{View: wishShelves[m.shelf].id, Page: m.page})
 		}
@@ -161,7 +169,7 @@ func (m wishModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.generation++
 			m.loading = true
-			return m, m.load(action, value)
+			return m, m.load(action, value, false)
 		case "r":
 		default:
 			return m, nil
@@ -169,7 +177,7 @@ func (m wishModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		m.generation++
 		m.loading, m.offset, m.message = true, 0, ""
 		m.story = Entry{}
-		return m, m.load("", false)
+		return m, m.load("", false, key == "enter")
 	}
 	return m, nil
 }

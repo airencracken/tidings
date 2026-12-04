@@ -1,5 +1,8 @@
 # Read Tidings over SSH
 
+Use `man tidings` or `info tidings` for local setup examples. Gentoo builds
+include the SSH listener when the `ssh` USE flag is enabled.
+
 Enable the Wish listener in your service configuration.
 
 ```ini
@@ -30,5 +33,5 @@ directory. To supply another private host key, set `TIDINGS_SSH_HOST_KEY`.
 ssh -t -p 2223 alice@tidings.example.org
 ```
 
-Tab and Shift+Tab switch between Unread, Saved, All stories, and Interest matches. Use j/k or Up/Down to move, Enter to read a story, and Esc to go back. Page Up and Page Down move between result pages or scroll an open story. Use m to toggle read, s to toggle saved, and x to toggle skipped. These update the same reading state you see in the browser. The terminal reads the feed or full-story copy already stored on the server.
+Tab and Shift+Tab switch between Unread, Saved, All stories, and Interest matches. Use j/k or Up/Down to move, Enter to read a story, and Esc to go back. Page Up and Page Down move between result pages or scroll an open story. Use m to toggle read, s to toggle saved, and x to toggle skipped. These update the same reading state you see in the browser. Interest matches also uses stories you open over SSH. Muted topics set in the browser apply to the SSH shelves. The terminal reads the feed or full-story copy already stored on the server.
 Press r to refresh and q to quit.

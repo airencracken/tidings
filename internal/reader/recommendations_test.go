@@ -182,8 +182,8 @@ func TestRecommendationsLearnFromOpeningsWithoutInterests(t *testing.T) {
 		t.Fatal(err)
 	}
 	opener := recommendationStory(t, h.store, publisher.ID, 0, "Build an antenna", now)
-	second := recommendationStory(t, h.store, publisher.ID, 0, "An antenna for the roof", now)
-	sameSource := recommendationStory(t, h.store, publisher.ID, 0, "Repairing a battery", now)
+	second := recommendationStory(t, h.store, publisher.ID, 0, "Antennas for the roof", now)
+	recommendationStory(t, h.store, publisher.ID, 0, "Repairing a battery", now)
 	sameTopic := recommendationStory(t, h.store, other.ID, 0, "Choosing another antenna", now)
 	if got := recommendationIDs(t, h.store, 2, Filter{}, now); len(got) != 0 {
 		t.Fatal("cold shelf invented reading feedback", got)
@@ -193,8 +193,8 @@ func TestRecommendationsLearnFromOpeningsWithoutInterests(t *testing.T) {
 			t.Fatal("opening a story failed", w.Code)
 		}
 	}
-	if got := recommendationIDs(t, h.store, 2, Filter{}, time.Now()); !slices.Equal(got, []int64{sameTopic, sameSource}) {
-		t.Fatalf("did not learn the topic and source without interests: %v", got)
+	if got := recommendationIDs(t, h.store, 2, Filter{}, time.Now()); !slices.Equal(got, []int64{sameTopic, opener, second}) {
+		t.Fatalf("opening stories should learn a topic without hiding their unread entries: %v", got)
 	}
 	if got := recommendationIDs(t, h.store, 3, Filter{}, time.Now()); len(got) != 0 {
 		t.Fatal("another reader inherited the signals", got)
@@ -202,7 +202,7 @@ func TestRecommendationsLearnFromOpeningsWithoutInterests(t *testing.T) {
 	if err := h.store.SetState(t.Context(), 2, sameTopic, "skipped", true); err != nil {
 		t.Fatal(err)
 	}
-	if got := recommendationIDs(t, h.store, 2, Filter{}, time.Now()); !slices.Equal(got, []int64{sameSource}) {
+	if got := recommendationIDs(t, h.store, 2, Filter{}, time.Now()); !slices.Equal(got, []int64{opener, second}) {
 		t.Fatal("skipped story appeared in learned matches", got)
 	}
 }
@@ -211,11 +211,14 @@ func TestRecommendationsStartWithExistingReadingMarkers(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Truncate(time.Second)
 	feed := recommendationSource(t, s, 2, "already-followed", false)
-	saved := recommendationStory(t, s, feed.ID, 0, "A story saved before the upgrade", now)
-	unread := recommendationStory(t, s, feed.ID, 0, "A newer story", now)
-	if err := s.SetState(t.Context(), 2, saved, "saved", true); err != nil {
-		t.Fatal(err)
+	for _, title := range []string{"Watercolor supplies on a budget", "Making a watercolor from natural pigment"} {
+		saved := recommendationStory(t, s, feed.ID, 0, title, now)
+		if err := s.SetState(t.Context(), 2, saved, "saved", true); err != nil {
+			t.Fatal(err)
+		}
 	}
+	unread := recommendationStory(t, s, feed.ID, 0, "Framing a watercolor landscape", now)
+	recommendationStory(t, s, feed.ID, 0, "A newer story about baking", now)
 	if got := recommendationIDs(t, s, 2, Filter{}, now); !slices.Equal(got, []int64{unread}) {
 		t.Fatal("existing reading state was not used when starting out", got)
 	}
@@ -313,6 +316,118 @@ func TestInterestMatcherKeepsLanguageNames(t *testing.T) {
 	} {
 		if got, _ := bestInterest(interests, tc.headline, ""); got.Phrase != tc.want {
 			t.Errorf("%q matched %q, want %q", tc.headline, got.Phrase, tc.want)
+		}
+	}
+}
+
+func TestRecommendationsUsePublisherTopicsAndStoredText(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	now := time.Now().Truncate(time.Second)
+	feed := recommendationSource(t, s, 2, "journal", false)
+	recommendationSource(t, s, 3, "journal", false)
+	for _, uid := range []int64{2, 3} {
+		saveTestInterests(t, s, uid, "landscape photography", "packet radio", "screen printing")
+	}
+	topic := repeatStory("tagged", "At the edge of the dunes", now.Unix())
+	topic.Topics = []string{"Landscape photography"}
+	applyRepeatStories(t, s, feed, topic)
+	tagged := repeatID(t, s, feed, topic.Key)
+	related := recommendationStory(t, s, feed.ID, 0, "Photography tips for landscapes", now)
+	feedText := recommendationStory(t, s, feed.ID, 0, "How the old station got a second life", now)
+	if _, err := s.DB.Exec("UPDATE entries SET body=? WHERE id=?", strings.Repeat("A short preface. ", 280)+"The club operates a packet radio network.", feedText); err != nil {
+		t.Fatal(err)
+	}
+	private := recommendationStory(t, s, feed.ID, 0, "Making the most of a small shop", now)
+	if _, err := s.DB.Exec("INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched) VALUES(2,?,'A setup for screen printing.','',?)", private, now.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	recommendationStory(t, s, feed.ID, 0, "Radio antenna repairs, county fair results, and preparing the mail packet", now)
+	beyondLimit := recommendationStory(t, s, feed.ID, 0, "Entire annual report", now)
+	if _, err := s.DB.Exec("UPDATE entries SET body=? WHERE id=?", strings.Repeat("x", storyTextLimit)+" packet radio", beyondLimit); err != nil {
+		t.Fatal(err)
+	}
+	want := map[int64]string{
+		tagged:   "Matches “landscape photography” in the publisher topics",
+		related:  "Related to “landscape photography” in the headline",
+		feedText: "Matches “packet radio” in the feed text",
+		private:  "Matches “screen printing” in the full story",
+	}
+	for _, uid := range []int64{2, 3} {
+		got, err := s.recommendations(ctx, uid, Filter{}, now)
+		if err != nil || len(got) != len(want) || got[0].ID != tagged {
+			t.Fatalf("member %d got unexpected matches: %+v %v", uid, got, err)
+		}
+		for _, e := range got {
+			if e.RecommendationReason != want[e.ID] || want[e.ID] == "" {
+				t.Errorf("member %d story %q has incorrect reason %q", uid, e.Title, e.RecommendationReason)
+			}
+		}
+		delete(want, private)
+	}
+}
+
+func TestRecommendationsLearnRepeatedPublisherSubjectsAcrossFeeds(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Truncate(time.Second)
+	first := recommendationSource(t, s, 2, "station", false)
+	second := recommendationSource(t, s, 2, "club", false)
+	add := func(feed Feed, key, title string) int64 {
+		story := repeatStory(key, title, now.Unix())
+		story.Topics = []string{"Amateur radio"}
+		applyRepeatStories(t, s, feed, story)
+		return repeatID(t, s, feed, story.Key)
+	}
+	opened := add(first, "one", "The first contact")
+	saved := add(first, "two", "A new tower on the hill")
+	suggested := add(second, "three", "When the bands wake up")
+	bulk := add(first, "four", "A very quiet receiver")
+	recommendationStory(t, s, first.ID, 0, "Reports from the football league", now)
+	if err := s.recordStoryVisit(t.Context(), 2, opened, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetState(t.Context(), 2, bulk, "read", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := recommendationIDs(t, s, 2, Filter{}, now); len(got) != 0 {
+		t.Fatalf("one open and a read marker should not establish a preference: %v", got)
+	}
+	if err := s.SetState(t.Context(), 2, saved, "saved", true); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := s.recommendations(t.Context(), 2, Filter{}, now)
+	if err != nil || len(entries) != 2 || entries[0].ID != suggested || entries[1].ID != opened ||
+		entries[0].RecommendationReason != "Similar to stories you read about “Amateur radio”" {
+		t.Fatalf("did not learn the shared publisher subject: %v %v", entries, err)
+	}
+	alternate := recommendationStory(t, s, second.ID, 0, "A contact journal entry", now)
+	if _, err := s.DB.Exec("INSERT INTO story_variants(entry_id,anchor_id) VALUES(?,?)", alternate, opened); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetState(t.Context(), 2, alternate, "skipped", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := recommendationIDs(t, s, 2, Filter{}, now); len(got) != 0 {
+		t.Fatalf("a skipped story counted as a positive signal: %v", got)
+	}
+}
+
+func TestNearbyInterestTerms(t *testing.T) {
+	interests := readingInterests([]string{"landscape photography"})
+	for _, tc := range []struct {
+		headline string
+		score    int
+	}{
+		{"LANDSCAPE photography basics", 8},
+		{"Photography for landscapes", 6},
+		{"How to approach photography for landscapes", 6},
+		{"A landscapes workshop on photography", 6},
+		{"Photography schools in Madrid, plus new protected landscape designations", 0},
+		{"Photos of landscapes", 0},
+		{"Microphotography for landscapes", 0},
+	} {
+		if _, score := bestInterest(interests, tc.headline, ""); score != tc.score {
+			t.Errorf("%q scored %d, want %d", tc.headline, score, tc.score)
 		}
 	}
 }

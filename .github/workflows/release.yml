@@ -68,6 +68,10 @@ jobs:
         with:
           version: v2.18.2
           install-only: true
+      - name: Install Info build tools
+        run: |
+          sudo apt-get update || exit 1
+          sudo apt-get install -y texinfo || exit 1
       - name: Build native archives without publishing
         env:
           RELEASE_REF: ${{ inputs.release_tag != '' && format('refs/tags/{0}', inputs.release_tag) || github.ref }}

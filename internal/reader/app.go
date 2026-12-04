@@ -126,7 +126,7 @@ type page struct {
 	InterestSearchEnabled                              bool
 	InterestQuery                                      string
 	InterestTags                                       []string
-	SavedInterests                                     []string
+	SavedInterests, MutedTopics                        []string
 	InterestProviders                                  []*interestProvider
 	InterestProviderID                                 string
 	InterestResults                                    []interestResult
@@ -368,6 +368,8 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /sources/search", a.searchInterest)
 	a.mux.HandleFunc("POST /sources/search/save", a.changeSavedInterest(false))
 	a.mux.HandleFunc("POST /sources/search/remove", a.changeSavedInterest(true))
+	a.mux.HandleFunc("POST /interests/mute", a.changeMutedTopic(false))
+	a.mux.HandleFunc("POST /interests/unmute", a.changeMutedTopic(true))
 	a.mux.HandleFunc("POST /admin/interest-provider/check", a.checkInterestProvider)
 	a.mux.HandleFunc("POST /sources/search/follow", a.followInterest)
 	a.mux.HandleFunc("POST /sources/preview", a.previewSource)
@@ -666,6 +668,11 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 			a.fail(w, r, err)
 			return
 		}
+		p.MutedTopics, err = a.Store.mutedTopics(r.Context(), u.ID)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
 		p.InterestSearchEnabled = a.interestSearch != nil
 	}
 	p.Groups, err = a.Store.Groups(r.Context(), u)
@@ -875,7 +882,7 @@ func (a *App) sources(w http.ResponseWriter, r *http.Request) {
 		}
 		if !p.GroupScope && !p.CatalogFilter.Active() {
 			interests := readingInterests(p.SavedInterests)
-			learned, _, err := a.Store.readingHabits(r.Context(), u.ID, time.Now(), len(interests) == 0)
+			learned, err := a.Store.readingHabits(r.Context(), u.ID, time.Now())
 			if err != nil {
 				a.fail(w, r, err)
 				return

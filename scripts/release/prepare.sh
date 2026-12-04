@@ -5,4 +5,5 @@ export GOWORK=off
 go mod download || exit 1
 go mod verify || exit 1
 git diff --exit-code -- go.mod go.sum || exit 1
-exec python3 scripts/comfy.py prepare-release "$@"
+python3 scripts/comfy.py prepare-release "$@" || exit 1
+makeinfo --no-split -o .release/tidings.info docs/tidings.texi

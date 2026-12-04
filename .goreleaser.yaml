@@ -23,6 +23,9 @@ archives:
       - README.md
       - docs/*
       - docs/**/*
+      - src: .release/tidings.info
+        dst: docs
+        strip_parent: true
       - feeds/*
       - deploy/**/*
       - THIRD_PARTY.md
@@ -67,6 +70,10 @@ nfpms:
         dst: /usr/share/doc/tidings/LICENSE
       - src: README.md
         dst: /usr/share/doc/tidings/README.md
+      - src: docs/tidings.1
+        dst: /usr/share/man/man1/tidings.1
+      - src: .release/tidings.info
+        dst: /usr/share/info/tidings.info
       - src: docs/
         dst: /usr/share/doc/tidings/docs
         type: tree

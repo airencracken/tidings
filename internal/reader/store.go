@@ -49,7 +49,10 @@ var migrationV11 string
 //go:embed migration_v12.sql
 var migrationV12 string
 
-const currentSchema = 12
+//go:embed migration_v13.sql
+var migrationV13 string
+
+const currentSchema = 13
 
 type Store struct {
 	DB        *sql.DB
@@ -199,6 +202,9 @@ END;`)
 		if err == nil && !fresh {
 			err = regroupRecentStories(context.Background(), tx)
 		}
+	}
+	if err == nil && version < 13 {
+		_, err = tx.Exec(migrationV13)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
@@ -373,6 +379,12 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 		where += " AND coalesce(st.skipped,0)=0"
 		where, args = withoutHandledStoryVersions(where, args, uid, false)
 	}
+	switch f.View {
+	case storySearchView, "saved", "skipped":
+	default:
+		where += " AND NOT " + storyMuted
+		args = append(args, uid, uid, uid, uid)
+	}
 	if f.View == "group" {
 		where += " AND EXISTS(SELECT 1 FROM group_feeds g WHERE g.feed_id=e.feed_id)"
 	}
@@ -476,9 +488,11 @@ func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool
 
 func (s *Store) Entry(ctx context.Context, uid, id int64) (Entry, error) {
 	var e Entry
-	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),f.title FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND (` + visible + ` OR coalesce(st.saved,0)=1)`
-	err := s.DB.QueryRowContext(ctx, q, uid, id, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source)
+	var topics string
+	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),f.title, ` + entryTopics + ` FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND (` + visible + ` OR coalesce(st.saved,0)=1)`
+	err := s.DB.QueryRowContext(ctx, q, uid, id, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics)
 	if err == nil {
+		e.Topics = decodeTopics(topics)
 		var body, rich string
 		copyErr := s.DB.QueryRowContext(ctx, "SELECT body,body_html FROM article_copies WHERE user_id=? AND entry_id=?", uid, id).Scan(&body, &rich)
 		if copyErr == nil {
@@ -585,9 +599,18 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 			if exists == 0 {
 				added++
 			}
-			_, err = tx.ExecContext(ctx, `INSERT INTO entries(feed_id,key,title,url,body,body_html,image_url,published) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(feed_id,key) DO UPDATE SET title=excluded.title,url=excluded.url,body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url WHERE entries.import_owner IS NULL`, f.ID, e.Key, e.Title, e.URL, e.Body, e.BodyHTML, e.ImageURL, e.Published)
+			var id int64
+			err = tx.QueryRowContext(ctx, `INSERT INTO entries(feed_id,key,title,url,body,body_html,image_url,published) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(feed_id,key) DO UPDATE SET title=excluded.title,url=excluded.url,body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url WHERE entries.import_owner IS NULL RETURNING id`, f.ID, e.Key, e.Title, e.URL, e.Body, e.BodyHTML, e.ImageURL, e.Published).Scan(&id)
+			if err == sql.ErrNoRows {
+				continue
+			}
 			if err != nil {
 				return err
+			}
+			if exists != 0 || len(e.Topics) != 0 {
+				if err = saveStoryTopics(ctx, tx, id, e.Topics); err != nil {
+					return err
+				}
 			}
 
 			// When the publisher later supplies a restored story, move the

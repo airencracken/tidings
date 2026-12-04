@@ -4,6 +4,14 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.16.0
+
+- Interest matches now considers publisher tags and subjects, headlines, feed text, and your own cached full articles. Related wording can match, and repeated reads and saves help surface relevant stories across sources.
+- Add private **Muted topics** to hide matching stories and their known copies from reading shelves while keeping the sources. Search can find stories by publisher topic, and saved stories stay accessible.
+- The SSH reader contributes the same opening signals as the browser and observes its muted topics. The Gentoo `ssh` USE flag controls the listener, and the installed manual and Info guide include setup examples.
+
+Schema 13 stores publisher topics and account mutes. Back up the stopped data directory before upgrading. Topic metadata fills in as feeds refresh.
+
 ## 0.15.1
 
 - Search stories from the reading navigation. Optional automatic full-story fetching makes the reading copy available from the same shelf.

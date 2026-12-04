@@ -51,7 +51,7 @@ func habitWords(title string) []string {
 	return words
 }
 
-func (s *Store) readingHabits(ctx context.Context, uid int64, now time.Time, useMarkers bool) ([]readingInterest, map[int64]int, error) {
+func (s *Store) readingHabits(ctx context.Context, uid int64, now time.Time) ([]readingInterest, error) {
 	since := now.AddDate(0, 0, -recommendationDays).Unix()
 	rows, err := s.DB.QueryContext(ctx, `
 WITH visits AS MATERIALIZED (
@@ -60,61 +60,79 @@ WITH visits AS MATERIALIZED (
   SELECT entry_id,opened FROM visits
   UNION ALL
   SELECT st.entry_id,e.published FROM states st JOIN entries e ON e.id=st.entry_id
-  WHERE ? AND st.user_id=? AND (st.read=1 OR st.saved=1) AND st.skipped=0
-    AND e.published BETWEEN ? AND ? AND NOT EXISTS(SELECT 1 FROM visits)
+  WHERE st.user_id=? AND st.saved=1 AND e.published BETWEEN ? AND ?
+    AND NOT EXISTS(SELECT 1 FROM visits WHERE entry_id=st.entry_id)
 )
-SELECT e.feed_id,e.title,e.url,coalesce(v.anchor_id,e.id),
-       coalesce(st.skipped,0)
+SELECT e.title,e.url,coalesce(v.anchor_id,e.id),`+entryTopics+`,
+       1 + coalesce(st.read,0) + 2*coalesce(st.saved,0) AS strength
 FROM signals visit JOIN entries e ON e.id=visit.entry_id
 LEFT JOIN states st ON st.user_id=? AND st.entry_id=e.id
 LEFT JOIN story_variants v ON v.entry_id=e.id
-WHERE `+visible+`
-ORDER BY visit.opened DESC,e.id DESC LIMIT 200`,
-		uid, since, now.Unix(), useMarkers, uid, since, now.Unix(), uid, uid, uid)
+WHERE coalesce(st.skipped,0)=0 AND `+visible+` AND NOT `+storyMuted+`
+  AND NOT `+storyVersionHasState("marker.skipped=1")+`
+ORDER BY strength DESC,visit.opened DESC,e.id DESC LIMIT 200`,
+		uid, since, now.Unix(), uid, since, now.Unix(), uid, uid, uid,
+		uid, uid, uid, uid, uid, uid, uid)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	defer rows.Close()
-	terms, sources := map[string]int{}, map[int64]int{}
+	type signal struct {
+		phrase          string
+		count, strength int
+	}
+	terms := map[string]signal{}
 	anchors, links := map[int64]bool{}, map[string]bool{}
 	for rows.Next() {
-		var feed, anchor int64
-		var title, address string
-		var skipped bool
-		if err := rows.Scan(&feed, &title, &address, &anchor, &skipped); err != nil {
-			return nil, nil, err
+		var anchor int64
+		var title, address, labels string
+		var strength int
+		if err := rows.Scan(&title, &address, &anchor, &labels, &strength); err != nil {
+			return nil, err
 		}
 		if anchors[anchor] || links[address] {
 			continue
 		}
 		anchors[anchor], links[address] = true, true
-		if skipped {
-			sources[feed]--
-			continue
-		}
-		sources[feed]++
-		for _, word := range habitWords(title) {
-			terms[word]++
+		// A story counts once per topic even when both fields mention it.
+		seen := map[string]bool{}
+		for i, phrases := range [][]string{decodeTopics(labels), habitWords(title)} {
+			for _, phrase := range phrases {
+				key := topicWord(interestWords(phrase))
+				if key == "" || seen[key] {
+					continue
+				}
+				seen[key] = true
+				term := terms[key]
+				term.phrase = phrase
+				term.count++
+				// Repeated publisher labels are stronger than headline terms.
+				term.strength += strength + (1 - i)
+				terms[key] = term
+			}
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	var phrases []string
-	for term, count := range terms {
-		if count >= 2 {
-			phrases = append(phrases, term)
+	var learned []signal
+	for _, term := range terms {
+		if term.count >= 2 {
+			learned = append(learned, term)
 		}
 	}
-	slices.SortFunc(phrases, func(a, b string) int {
-		if count := cmp.Compare(terms[b], terms[a]); count != 0 {
-			return count
+	slices.SortFunc(learned, func(a, b signal) int {
+		if order := cmp.Compare(b.strength, a.strength); order != 0 {
+			return order
 		}
-		return cmp.Compare(a, b)
+		return cmp.Compare(a.phrase, b.phrase)
 	})
-	interests := readingInterests(phrases[:min(len(phrases), 12)])
-	for i := range interests {
-		interests[i].Learned = true
+	var interests []readingInterest
+	for _, term := range learned[:min(len(learned), 12)] {
+		interest := readingInterests([]string{term.phrase})[0]
+		interest.Learned = true
+		interest.Weight = min(2, (term.strength-2)/3)
+		interests = append(interests, interest)
 	}
-	return interests, sources, nil
+	return interests, nil
 }

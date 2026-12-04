@@ -13,7 +13,7 @@ feed groups, saved stories and reading state.
 
 [Comfyware](https://comfyware.org/) · [Project page](https://comfyware.org/tidings/) · [Help and bugs](https://github.com/airencracken/tidings/issues)
 
-Current release: **[0.15.1](https://github.com/airencracken/tidings/releases/tag/v0.15.1)** · [What's new](docs/release-notes.md)
+Current release: **[0.16.0](https://github.com/airencracken/tidings/releases/tag/v0.16.0)** · [What's new](docs/release-notes.md)
 
 ## Install
 
@@ -73,14 +73,25 @@ last five minutes.
 
 The reading table shows a finite page of stories, newest first. There are no
 unread counts. Open **Search** in the main navigation to find stories by title,
-article text, or source, including stories you read, saved, or skipped.
-**Filter** narrows the current shelf by text, tag, or source.
-**Interest matches** suggests up to 12 recent stories from the sources you
-follow. It learns from stories you open and from recent read and saved markers
-when starting out. Saved interests are optional. Headline matches rank above
-summary matches, with a mix of publishers. Skip hides the story and known copies.
-Repeated skips can move related matches lower. Tidings uses up to 200 recent
-story openings per account and does the matching locally.
+publisher topic, article text, or source, including stories you read, saved, or
+skipped. **Filter** narrows the current shelf by text, subscription tag, or source.
+
+**Interest matches** suggests up to 12 stories from the last 30 days. Add
+interests such as “landscape photography” to match publisher categories and
+subjects, headlines, and article text already stored for your account. Closely
+spaced terms and common plural forms can also match. Repeated topics in
+stories you open or save help Tidings find related stories across publishers.
+Saves carry more weight than opens, and repeated skips modestly lower related
+matches. Tidings balances match strength, recency, and variety. Matching runs
+locally and never fetches articles on its own.
+
+Under **Interest matches**, add a **Muted topic** such as “sports” to hide
+matching stories and their known versions from your reading shelves. Mutes
+check words or phrases in publisher topics and headlines. If a publisher omits
+a topic and the headline uses different wording, you can mute a more specific
+phrase. Search, Saved, and direct story links remain available. Mutes are
+private to your account and leave your subscriptions and reading state intact.
+
 Your saved interests also match titles and descriptions in Suggested sources.
 If a search provider is configured, use Find feeds on an interest to look for
 more sources.

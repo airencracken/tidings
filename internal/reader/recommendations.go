@@ -4,7 +4,8 @@ import (
 	"context"
 	"database/sql/driver"
 	"encoding/json"
-	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -25,6 +26,7 @@ type readingInterest struct {
 	Unspaced bool
 	Penalty  int
 	Learned  bool
+	Weight   int
 }
 
 func interestWords(text string) string {
@@ -68,49 +70,150 @@ func (i readingInterest) matches(text string) bool {
 	return strings.Contains(text, " "+i.Words+" ")
 }
 
-func bestInterest(interests []readingInterest, title, summary string) (readingInterest, int) {
-	headline := " " + interestWords(title) + " "
-	body := " " + interestWords(summary) + " "
-	var best readingInterest
-	var score int
-	for _, interest := range interests {
-		var grade int
-		switch {
-		case interest.matches(headline):
-			grade = 8
-		case interest.matches(body):
-			grade = 4
-		default:
-			continue
-		}
-		grade -= interest.Penalty
-		if interest.Learned {
-			grade -= 2
-		}
-		if grade > score || grade == score && len(interest.Words) > len(best.Words) {
-			best, score = interest, grade
+type interestMatch struct {
+	Score    int             `json:"score"`
+	Field    string          `json:"field"`
+	Near     bool            `json:"near,omitempty"`
+	Interest readingInterest `json:"interest"`
+}
+
+type topicField struct {
+	name, text string
+	weight     int
+	positions  map[string][]int
+}
+
+func storyFields(title string, topics []string, summary, article string) []topicField {
+	fields := make([]topicField, 0, len(topics)+3)
+	for _, label := range topics {
+		fields = append(fields, topicField{name: "publisher topics", text: " " + interestWords(label) + " ", weight: 9})
+	}
+	fields = append(fields, topicField{name: "headline", text: " " + interestWords(title) + " ", weight: 8})
+	if summary != "" {
+		fields = append(fields, topicField{name: "feed text", text: " " + interestWords(summary) + " ", weight: 4})
+	}
+	if article != "" {
+		fields = append(fields, topicField{name: "full story", text: " " + interestWords(article) + " ", weight: 4})
+	}
+	return fields
+}
+
+// Fold common English plurals for weaker matches. Keep technical terms and
+// other scripts intact. Exact matches retain their higher weight.
+func topicWord(word string) string {
+	if len(word) < 5 || strings.ContainsFunc(word, func(r rune) bool { return r < 'a' || r > 'z' }) {
+		return word
+	}
+	switch {
+	case strings.HasSuffix(word, "ies") && len(word) >= 6:
+		return strings.TrimSuffix(word, "ies") + "y"
+	case strings.HasSuffix(word, "s") && !strings.HasSuffix(word, "ss") &&
+		!strings.HasSuffix(word, "us") && !strings.HasSuffix(word, "is"):
+		return strings.TrimSuffix(word, "s")
+	default:
+		return word
+	}
+}
+
+// A near match requires all terms within a short window. Separate mentions
+// spread across an article do not count as a match.
+func (f *topicField) match(interest readingInterest) (score int, near bool) {
+	if interest.matches(f.text) {
+		return f.weight, false
+	}
+	if interest.Unspaced {
+		return 0, false
+	}
+	words := strings.Fields(interest.Words)
+	if len(words) > 4 {
+		return 0, false
+	}
+	if f.positions == nil {
+		f.positions = make(map[string][]int)
+		for pos, word := range strings.Fields(f.text) {
+			key := topicWord(word)
+			f.positions[key] = append(f.positions[key], pos)
 		}
 	}
-	return best, score
+	for i, word := range words {
+		words[i] = topicWord(word)
+		for _, term := range words[:i] {
+			if term == words[i] {
+				return 0, false
+			}
+		}
+		if len(f.positions[words[i]]) == 0 {
+			return 0, false
+		}
+	}
+	// Try each occurrence of a term as the start of the window.
+	for _, word := range words {
+		for _, start := range f.positions[word] {
+			if f.hasTerms(words, start, start+len(words)+2) {
+				return f.weight - 2, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func (f *topicField) hasTerms(words []string, start, end int) bool {
+	for _, word := range words {
+		positions := f.positions[word]
+		i, _ := slices.BinarySearch(positions, start)
+		if i == len(positions) || positions[i] > end {
+			return false
+		}
+	}
+	return true
+}
+
+func bestTopicMatch(interests []readingInterest, fields []topicField) interestMatch {
+	var best interestMatch
+	for _, interest := range interests {
+		for i := range fields {
+			grade, near := fields[i].match(interest)
+			if grade == 0 {
+				continue
+			}
+			grade -= interest.Penalty
+			if interest.Learned {
+				grade = max(1, grade-3+interest.Weight)
+			}
+			grade = max(1, grade)
+			if grade > best.Score || grade == best.Score &&
+				(!interest.Learned && best.Interest.Learned ||
+					interest.Learned == best.Interest.Learned && len(interest.Words) > len(best.Interest.Words)) {
+				best = interestMatch{Score: grade, Field: fields[i].name, Near: near, Interest: interest}
+			}
+		}
+	}
+	return best
+}
+
+func bestInterest(interests []readingInterest, title, summary string) (readingInterest, int) {
+	match := bestTopicMatch(interests, storyFields(title, nil, summary, ""))
+	return match.Interest, match.Score
 }
 
 func init() {
-	sqlite.MustRegisterDeterministicScalarFunction("tidings_interest_match", 3,
+	sqlite.MustRegisterDeterministicScalarFunction("tidings_interest_match", 5,
 		func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
 			var interests []readingInterest
-			if err := json.Unmarshal([]byte(args[2].(string)), &interests); err != nil {
+			if err := json.Unmarshal([]byte(args[4].(string)), &interests); err != nil {
 				return nil, err
 			}
-			interest, grade := bestInterest(interests, args[0].(string), args[1].(string))
-			if grade == 0 {
+			fields := storyFields(args[0].(string), decodeTopics(args[1].(string)), args[2].(string), args[3].(string))
+			match := bestTopicMatch(interests, fields)
+			if match.Score == 0 {
 				return "", nil
 			}
-			if interest.Learned {
-				return fmt.Sprintf("%d:learned:%s", grade, interest.Phrase), nil
-			}
-			return fmt.Sprintf("%d:explicit:%s", grade, interest.Phrase), nil
+			encoded, err := json.Marshal(match)
+			return string(encoded), err
 		})
 }
+
+const storyTextLimit = 16000
 
 // skipFeedback counts distinct recent stories, never different editions of the
 // same story. A single skip is enough to hide a story but does not change the
@@ -118,8 +221,10 @@ func init() {
 // day of recency, capped at two days.
 func (s *Store) skipFeedback(ctx context.Context, uid int64, interests []readingInterest, now time.Time) error {
 	rows, err := s.DB.QueryContext(ctx, `
-SELECT e.title, substr(e.body,1,4096), coalesce(v.anchor_id,e.id), e.url
+SELECT e.title, `+entryTopics+`, substr(e.body,1,`+strconv.Itoa(storyTextLimit)+`),
+       coalesce(substr(c.body,1,`+strconv.Itoa(storyTextLimit)+`),''), coalesce(v.anchor_id,e.id), e.url
 FROM states st JOIN entries e ON e.id=st.entry_id
+LEFT JOIN article_copies c ON c.entry_id=e.id AND c.user_id=st.user_id
 LEFT JOIN story_variants v ON v.entry_id=e.id
 WHERE st.user_id=? AND st.skipped=1 AND e.published BETWEEN ? AND ? AND `+visible+` ORDER BY e.id`,
 		uid, now.AddDate(0, 0, -recommendationDays).Unix(), now.Unix(), uid, uid)
@@ -130,14 +235,21 @@ WHERE st.user_id=? AND st.skipped=1 AND e.published BETWEEN ? AND ? AND `+visibl
 	seen := make(map[string]map[int64]bool)
 	links := make(map[string]map[string]bool)
 	for rows.Next() {
-		var title, body, link string
+		var title, topics, body, article, link string
 		var group int64
-		if err := rows.Scan(&title, &body, &group, &link); err != nil {
+		if err := rows.Scan(&title, &topics, &body, &article, &group, &link); err != nil {
 			return err
 		}
-		headline, summary := " "+interestWords(title)+" ", " "+interestWords(body)+" "
+		fields := storyFields(title, decodeTopics(topics), body, article)
 		for _, interest := range interests {
-			if !interest.matches(headline) && !interest.matches(summary) {
+			matched := false
+			for _, field := range fields {
+				if interest.matches(field.text) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
 				continue
 			}
 			if seen[interest.Words] == nil {
@@ -161,22 +273,18 @@ func (s *Store) recommendations(ctx context.Context, uid int64, filter Filter, n
 		return nil, err
 	}
 	interests := readingInterests(phrases)
-	learned, sources, err := s.readingHabits(ctx, uid, now, len(interests) == 0)
+	learned, err := s.readingHabits(ctx, uid, now)
 	if err != nil {
 		return nil, err
 	}
 	interests = append(interests, learned...)
-	if len(interests) == 0 && len(sources) == 0 {
+	if len(interests) == 0 {
 		return nil, nil
 	}
 	if err := s.skipFeedback(ctx, uid, interests, now); err != nil {
 		return nil, err
 	}
 	encoded, err := json.Marshal(interests)
-	if err != nil {
-		return nil, err
-	}
-	sourceWeights, err := json.Marshal(sources)
 	if err != nil {
 		return nil, err
 	}
@@ -188,39 +296,34 @@ WITH excluded AS (
   FROM states st JOIN entries e ON e.id=st.entry_id
   LEFT JOIN story_variants v ON v.entry_id=e.id
   WHERE st.user_id=? AND st.skipped=1 AND ` + visible + `
-  UNION
-  SELECT e.url, coalesce(v.anchor_id,e.id) AS anchor_id
-  FROM story_visits visit JOIN entries e ON e.id=visit.entry_id
-  LEFT JOIN story_variants v ON v.entry_id=e.id
-  WHERE visit.user_id=? AND ` + visible + `
 ), candidates AS MATERIALIZED (
   SELECT e.id, e.feed_id, e.published, e.url, e.title, f.title AS source, coalesce(v.anchor_id,e.id) AS anchor_id,
-         coalesce(json_extract(?, '$."'||e.feed_id||'"'),0) AS familiarity,
-         tidings_interest_match(e.title,substr(e.body,1,4096),?) AS match
+         tidings_interest_match(e.title,` + entryTopics + `,substr(e.body,1,` + strconv.Itoa(storyTextLimit) + `),
+             coalesce(substr(c.body,1,` + strconv.Itoa(storyTextLimit) + `),''),?) AS match,
+         coalesce(visit.opened>=?,0) AS recently_opened
   FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
   LEFT JOIN story_variants v ON v.entry_id=e.id
+  LEFT JOIN article_copies c ON c.entry_id=e.id AND c.user_id=?
+  LEFT JOIN story_visits visit ON visit.entry_id=e.id AND visit.user_id=?
   WHERE e.published BETWEEN ? AND ? AND coalesce(st.saved,0)=0 AND ` + where + `
     AND e.url NOT IN (SELECT url FROM excluded)
     AND coalesce(v.anchor_id,e.id) NOT IN (SELECT anchor_id FROM excluded)
-), available AS (
-  SELECT id,feed_id,published,url,title,source,anchor_id,familiarity,
-    CASE WHEN match<>'' THEN match WHEN familiarity>0 THEN '2:source' ELSE '' END AS match
-  FROM candidates
 ), graded AS (
-  SELECT available.*, substr(match,1,1) > '4' AS headline,
-         published + (CAST(substr(match,1,1) AS INTEGER)*4 + min(3,max(0,familiarity)))*21600 AS priority
-  FROM available
+  SELECT candidates.*, json_extract(nullif(match,''),'$.interest.Words') AS subject,
+         published + (json_extract(nullif(match,''),'$.score') - 2*recently_opened)*86400 AS priority
+  FROM candidates
 ), story_versions AS (
   SELECT graded.*,
-         row_number() OVER (PARTITION BY anchor_id ORDER BY match<>'' DESC, headline DESC, priority DESC, published DESC, id DESC) AS position
+         row_number() OVER (PARTITION BY anchor_id ORDER BY match<>'' DESC,priority DESC,published DESC,id DESC) AS position
   FROM graded
 ), matches AS (
   SELECT v.*,
-         row_number() OVER (PARTITION BY url ORDER BY headline DESC, priority DESC, published DESC, id DESC) AS link_rank
+         row_number() OVER (PARTITION BY url ORDER BY priority DESC,published DESC,id DESC) AS link_rank
   FROM story_versions v WHERE v.position=1 AND v.match<>''
 ), ranked AS (
   SELECT matches.*,
-         row_number() OVER (PARTITION BY feed_id,headline ORDER BY priority DESC,published DESC,id DESC) AS source_rank
+         row_number() OVER (PARTITION BY feed_id ORDER BY priority DESC,published DESC,id DESC) AS source_rank,
+         row_number() OVER (PARTITION BY subject ORDER BY priority DESC,published DESC,id DESC) AS topic_rank
   FROM matches WHERE link_rank=1
 )
 SELECT e.id, e.feed_id, e.title, e.url,
@@ -232,9 +335,10 @@ SELECT e.id, e.feed_id, e.title, e.url,
        ranked.match,` + otherStoryVersions + `
 FROM ranked JOIN entries e ON e.id=ranked.id JOIN feeds f ON f.id=e.feed_id
 JOIN story_versions sv ON sv.id=e.id
-ORDER BY ranked.headline DESC, ranked.source_rank, ranked.priority DESC, e.published DESC, e.id DESC
+ORDER BY ranked.priority - (min(3,ranked.source_rank-1)*86400 + min(3,ranked.topic_rank-1)*21600) DESC,
+         ranked.priority DESC, e.published DESC, e.id DESC
 LIMIT ?`
-	args := []any{uid, uid, uid, uid, uid, uid, string(sourceWeights), string(encoded), uid, now.AddDate(0, 0, -recommendationDays).Unix(), now.Unix()}
+	args := []any{uid, uid, uid, string(encoded), now.Add(-24 * time.Hour).Unix(), uid, uid, uid, now.AddDate(0, 0, -recommendationDays).Unix(), now.Unix()}
 	args = append(args, filterArgs...)
 	args = append(args, uid, uid, recommendationLimit)
 	rows, err := s.DB.QueryContext(ctx, query, args...)
@@ -249,17 +353,18 @@ LIMIT ?`
 		if err := rows.Scan(&e.ID, &e.FeedID, &e.Title, &e.URL, &e.Body, &e.ImageURL, &e.Published, &e.Source, &e.Category, &match, &versions); err != nil {
 			return nil, err
 		}
-		where := "summary"
-		if match[0] > '4' {
-			where = "headline"
+		var matched interestMatch
+		if err := json.Unmarshal([]byte(match), &matched); err != nil {
+			return nil, err
 		}
+		phrase := "“" + matched.Interest.Phrase + "”"
 		switch {
-		case match[2:] == "source":
-			e.RecommendationReason = "From a source you’ve been reading"
-		case strings.HasPrefix(match[2:], "learned:"):
-			e.RecommendationReason = "Similar to stories you read about “" + strings.TrimPrefix(match[2:], "learned:") + "”"
+		case matched.Interest.Learned:
+			e.RecommendationReason = "Similar to stories you read about " + phrase
+		case matched.Near:
+			e.RecommendationReason = "Related to " + phrase + " in the " + matched.Field
 		default:
-			e.RecommendationReason = "Matches “" + strings.TrimPrefix(match[2:], "explicit:") + "” in the " + where
+			e.RecommendationReason = "Matches " + phrase + " in the " + matched.Field
 		}
 		if err := decodeStoryVersions(&e, versions); err != nil {
 			return nil, err

@@ -1,3 +1,5 @@
+//go:build !no_ssh
+
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 package reader
@@ -178,16 +180,23 @@ func TestWishReaderSharesSavedStateAndFeedPrivacy(t *testing.T) {
 	bob := testSource(t, store, 3, "bob-only-feed", false)
 	app := &App{Store: store}
 	model := wishModel{app: app, ctx: t.Context(), width: 100, height: 24, account: func() (User, error) { return app.wishAccount(t.Context(), "alice") }}
-	result := model.load("", false)().(wishResult)
+	result := model.load("", false, false)().(wishResult)
 	if result.err != nil || len(result.entries) != 1 || result.entries[0].FeedID != alice.ID {
 		t.Fatalf("unexpected visible stories: %v", result.err)
 	}
 	model.storyID = entryID(t, store, bob)
-	if result := model.load("", false)().(wishResult); result.err == nil {
+	if result := model.load("", false, false)().(wishResult); result.err == nil {
 		t.Fatal("another account's story was visible")
 	}
 	model.storyID = entryID(t, store, alice)
-	if result := model.load("saved", true)().(wishResult); result.err != nil || !result.story.Saved {
+	if result := model.load("", false, true)().(wishResult); result.err != nil {
+		t.Fatal(result.err)
+	}
+	var count int
+	if err := store.DB.QueryRow("SELECT count(*) FROM story_visits WHERE user_id=2 AND entry_id=?", model.storyID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("SSH openings did not inform the shared interest shelf: %d %v", count, err)
+	}
+	if result := model.load("saved", true, false)().(wishResult); result.err != nil || !result.story.Saved {
 		t.Fatal("SSH save did not update the reading state")
 	}
 	if list := entries(t, store, 2, "saved"); len(list) != 1 || list[0].ID != model.storyID {

@@ -1,0 +1,61 @@
+\input texinfo
+@setfilename tidings.info
+@settitle Tidings
+@c SPDX-License-Identifier: AGPL-3.0-or-later
+@dircategory Comfyware
+@direntry
+* Tidings: (tidings). RSS and Atom reader.
+@end direntry
+
+@node Top
+@top Tidings
+
+Read feeds and manage your subscriptions from the web or SSH.
+
+@menu
+* Start the service::
+* SSH::
+@end menu
+
+@node Start the service
+@chapter Start the service
+
+Run tidings serve, or start the packaged OpenRC or systemd service.
+Its HTTP listener defaults to 127.0.0.1:8085.
+
+@example
+rc-service tidings start
+tidings set-password --username alice
+@end example
+
+The password command prompts for a new local account password without echoing it.
+
+
+@node SSH
+@chapter SSH
+
+Build with USE=ssh on Gentoo.
+Set these options in /etc/conf.d/tidings for OpenRC or /etc/tidings/tidings.env for systemd and restart.
+
+@example
+TIDINGS_SSH_ADDR="127.0.0.1:2223"
+TIDINGS_SSH_KEYS_FILE="/var/lib/tidings/ssh-keys"
+@end example
+
+Place a roster at /var/lib/tidings/ssh-keys.
+Each line starts with an existing username, followed by the contents of that user's OpenSSH public key file.
+Make the file readable only by the service account or group.
+
+@example
+alice ssh-ed25519 PUBLIC_KEY_DATA laptop
+ssh -t -p 2223 alice@@tidings.example.org
+@end example
+
+Bind a reachable interface and allow the port for remote access.
+The host key is stored in the data directory by default.
+Set TIDINGS_SSH_HOST_KEY to use another private key file.
+
+Use Tab to change shelves, Enter to open a story, and m, s, or x to mark read, save, or skip.
+Press q to quit.
+
+@bye
