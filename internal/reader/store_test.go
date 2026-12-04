@@ -465,3 +465,27 @@ func TestInvitationAtomicityAndRace(t *testing.T) {
 		t.Fatal("expired invite accepted")
 	}
 }
+
+func TestInvitationCustomExpiry(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	for _, days := range []int{0, 2} {
+		before := time.Now()
+		code, err := s.inviteFor(ctx, days)
+		if err != nil {
+			t.Fatal(err)
+		}
+		after := time.Now()
+		min, max := int64(-1), int64(-1)
+		if days != 0 {
+			min, max = before.Add(48*time.Hour).Unix(), after.Add(48*time.Hour).Unix()
+		}
+		var expires int64
+		if err := s.DB.QueryRow("SELECT expires FROM invites WHERE token=?", token.Hash(code)).Scan(&expires); err != nil || expires < min || expires > max {
+			t.Fatalf("%d-day invitation expires at %d, want within %d–%d: %v", days, expires, min, max, err)
+		}
+		if err := s.Join(ctx, code, fmt.Sprintf("member%d", days), testPassword); err != nil {
+			t.Fatalf("valid %d-day invitation could not be used: %v", days, err)
+		}
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/airencracken/comfylib/invitation"
 	"github.com/airencracken/comfylib/token"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -139,8 +140,20 @@ func (s *Store) Session(ctx context.Context, raw string) (User, error) {
 }
 
 func (s *Store) Invite(ctx context.Context) (string, error) {
+	return s.inviteFor(ctx, invitation.DefaultLifetimeDays)
+}
+
+func (s *Store) inviteFor(ctx context.Context, days int) (string, error) {
+	if days < 0 || days > invitation.MaxLifetimeDays {
+		return "", errInviteLifetime
+	}
 	raw, digest := token.New()
-	_, err := s.DB.ExecContext(ctx, "INSERT INTO invites(token,expires) VALUES(?,?)", digest, time.Now().Add(7*24*time.Hour).Unix())
+	// Preserve the required integer column and existing expired timestamps.
+	expires := int64(-1)
+	if deadline := invitation.ExpiresAt(time.Now(), days); deadline != nil {
+		expires = deadline.Unix()
+	}
+	_, err := s.DB.ExecContext(ctx, "INSERT INTO invites(token,expires) VALUES(?,?)", digest, expires)
 	return raw, err
 }
 
@@ -157,7 +170,7 @@ func (s *Store) Join(ctx context.Context, code, username, password string) error
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, "UPDATE invites SET used=1 WHERE token=? AND used=0 AND revoked=0 AND expires>?", token.Hash(code), time.Now().Unix())
+	res, err := tx.ExecContext(ctx, "UPDATE invites SET used=1 WHERE token=? AND used=0 AND revoked=0 AND (expires=-1 OR expires>?)", token.Hash(code), time.Now().Unix())
 	if err != nil {
 		return err
 	}

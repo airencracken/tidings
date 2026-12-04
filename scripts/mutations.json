@@ -298,8 +298,8 @@
   {
     "name": "single-use invitations",
     "file": "internal/reader/auth.go",
-    "before": "WHERE token=? AND used=0 AND revoked=0 AND expires>?",
-    "after": "WHERE token=? AND revoked=0 AND expires>?",
+    "before": "WHERE token=? AND used=0 AND revoked=0 AND (expires=-1 OR expires>?)",
+    "after": "WHERE token=? AND revoked=0 AND (expires=-1 OR expires>?)",
     "package": "./internal/reader",
     "run": "^TestInvitationAtomicityAndRace$"
   },
@@ -426,8 +426,8 @@
   {
     "name": "revoked invitation cannot join",
     "file": "internal/reader/auth.go",
-    "before": "AND used=0 AND revoked=0 AND expires>?",
-    "after": "AND used=0 AND expires>?",
+    "before": "AND used=0 AND revoked=0 AND (expires=-1 OR expires>?)",
+    "after": "AND used=0 AND (expires=-1 OR expires>?)",
     "package": "./internal/reader",
     "run": "^TestMemberActionsAndRevokedInvitations$"
   },

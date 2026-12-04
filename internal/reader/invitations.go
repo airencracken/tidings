@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/airencracken/comfylib/invitation"
 )
 
 // PublicOrigin validates shareable origins. Plain HTTP is for local development.
@@ -29,6 +31,19 @@ func (a *App) invitations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.renderInvitations(w, r, "", "")
+}
+
+var errInviteLifetime = errors.New("enter an expiry from 0 to 3650 days")
+
+func (a *App) createInvitation(r *http.Request) (string, error) {
+	if !r.PostForm.Has("expires_days") {
+		return a.Store.Invite(r.Context())
+	}
+	days, err := invitation.ParseLifetimeDays(r.PostForm.Get("expires_days"), 0, invitation.MaxLifetimeDays)
+	if err != nil {
+		return "", errInviteLifetime
+	}
+	return a.Store.inviteFor(r.Context(), days)
 }
 
 func (a *App) renderInvitations(w http.ResponseWriter, r *http.Request, link, reference string) {

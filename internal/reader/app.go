@@ -1107,8 +1107,12 @@ func (a *App) invite(w http.ResponseWriter, r *http.Request) {
 		a.bad(w, r, err.Error())
 		return
 	}
-	raw, err := a.Store.Invite(r.Context())
+	raw, err := a.createInvitation(r)
 	if err != nil {
+		if errors.Is(err, errInviteLifetime) {
+			a.bad(w, r, err.Error())
+			return
+		}
 		a.fail(w, r, err)
 		return
 	}

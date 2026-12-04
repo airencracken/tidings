@@ -17,7 +17,7 @@ type Invitation struct {
 }
 
 func (s *Store) Invitations(ctx context.Context) ([]Invitation, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT token,expires,CASE WHEN revoked=1 THEN 'Revoked' WHEN used=1 THEN 'Used' WHEN expires<=? THEN 'Expired' ELSE 'Available' END FROM invites ORDER BY expires DESC,rowid DESC LIMIT 100`, time.Now().Unix())
+	rows, err := s.DB.QueryContext(ctx, `SELECT token,expires,CASE WHEN revoked=1 THEN 'Revoked' WHEN used=1 THEN 'Used' WHEN expires<>-1 AND expires<=? THEN 'Expired' ELSE 'Available' END FROM invites ORDER BY rowid DESC LIMIT 100`, time.Now().Unix())
 	if err != nil {
 		return nil, err
 	}

@@ -13,7 +13,7 @@ feed groups, saved stories and reading state.
 
 [Comfyware](https://comfyware.org/) · [Project page](https://comfyware.org/tidings/) · [Help and bugs](https://github.com/airencracken/tidings/issues)
 
-Current release: **[0.16.0](https://github.com/airencracken/tidings/releases/tag/v0.16.0)** · [What's new](docs/release-notes.md)
+Current release: **[0.17.0](https://github.com/airencracken/tidings/releases/tag/v0.17.0)** · [What's new](docs/release-notes.md)
 
 ## Install
 
@@ -165,7 +165,8 @@ Whoever runs the server can read everything in its database.
 
 Owners have an **Admin** link in the main navigation:
 
-- **Invitations:** each link admits one person and expires after seven days.
+- **Invitations:** each link admits one person. Choose the expiry in days.
+  The default is seven days. Leave it blank or enter zero for no expiry.
   There is no public sign-up.
 - **Household members:** suspend, resume or remove a member. At least one active
   owner must remain. To reset a forgotten password, run

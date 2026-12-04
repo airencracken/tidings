@@ -4,6 +4,12 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.17.0
+
+Owners can set a custom lifetime when creating a single-use invitation. The default is seven days, and a blank expiry or zero means no expiry. Links issued before the upgrade keep their original deadlines.
+
+This release uses Comfylib 0.12.0.
+
 ## 0.16.0
 
 - Interest matches now considers publisher tags and subjects, headlines, feed text, and your own cached full articles. Related wording can match, and repeated reads and saves help surface relevant stories across sources.

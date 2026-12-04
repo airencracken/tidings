@@ -306,10 +306,16 @@ func TestInvitationPageAndConfiguredOriginContract(t *testing.T) {
 	if w := h.request(1, "GET", "/account/invitations", nil); w.Code != 200 || !strings.Contains(w.Body.String(), "invitation-layout") {
 		t.Fatal(w.Code, w.Body)
 	}
-	w := h.request(1, "POST", "/account/invite", nil)
+	if w := h.request(1, "POST", "/account/invite", url.Values{"expires_days": {"3651"}}); w.Code != 400 {
+		t.Fatalf("out-of-range invitation expiry returned %d", w.Code)
+	}
+	w := h.request(1, "POST", "/account/invite", url.Values{"expires_days": {"0"}})
 	match := regexp.MustCompile(`value="(https://tidings.example.test/join\?code=([a-f0-9]{64}))"`).FindStringSubmatch(w.Body.String())
 	if w.Code != 200 || len(match) != 3 {
 		t.Fatal(w.Code, w.Body)
+	}
+	if !strings.Contains(w.Body.String(), "No expiry") {
+		t.Fatal("a non-expiring invite should disclose its expiry setting")
 	}
 	for _, class := range []string{"invitation-create", "invitation-list", "invitation-result", "invitation-status"} {
 		if !strings.Contains(w.Body.String(), class) {
