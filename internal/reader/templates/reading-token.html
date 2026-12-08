@@ -1,0 +1,28 @@
+{{define "reading-token"}}
+<section class="paper narrow account-page">
+  <p><a href="/account#reading-preferences">Back to reading preferences</a></p>
+  <h1>Reading shelf connection</h1>
+  <p>Use a read-only token to show your Unread or Saved shelf in Overlook.</p>
+  {{if .ReadingToken}}
+  <div class="comfy-notice">
+    <label for="reading-token-value">New reading token</label>
+    <input id="reading-token-value" type="text" value="{{.ReadingToken}}" readonly spellcheck="false" autocomplete="off">
+    <p>Copy this token now and keep it private. It is shown once.</p>
+  </div>
+  {{else if .ReadingTokenActive}}
+  <p>One reading token is active. Replacing it disconnects clients using the current token.</p>
+  {{end}}
+  <div class="story-actions">
+    <form action="/account/reading-token" method="post">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button name="action" value="create">{{if .ReadingTokenActive}}Replace reading token{{else}}Create reading token{{end}}</button>
+    </form>
+    {{if .ReadingTokenActive}}
+    <form action="/account/reading-token" method="post">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button class="button secondary" name="action" value="revoke">Revoke reading token</button>
+    </form>
+    {{end}}
+  </div>
+</section>
+{{end}}

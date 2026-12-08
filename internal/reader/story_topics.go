@@ -21,13 +21,14 @@ const (
 	entryTopics    = `coalesce((SELECT labels FROM story_topics WHERE entry_id=e.id),'[]')`
 )
 
-var storyMuted = `(SELECT CASE WHEN m.topics='[]' THEN 0 ELSE
+var storyMuted = `(EXISTS (SELECT 1 FROM source_mutes rule WHERE rule.user_id=? AND rule.feed_id=e.feed_id
+  AND tidings_story_muted(e.title,json_array(e.body),rule.phrases)) OR (SELECT CASE WHEN m.topics='[]' THEN 0 ELSE
   tidings_story_muted(e.title,` + entryTopics + `,m.topics)
   OR EXISTS (
     SELECT 1 FROM entries peer LEFT JOIN states marker ON marker.entry_id=peer.id AND marker.user_id=?
     WHERE peer.id<>e.id AND peer.id IN (` + relatedStoryIDs + `) AND ` + visibleStoryPeer + `
       AND tidings_story_muted(peer.title,coalesce((SELECT labels FROM story_topics WHERE entry_id=peer.id),'[]'),m.topics)
-  ) END FROM (SELECT json_group_array(topic) AS topics FROM muted_topics WHERE user_id=?) m)`
+  ) END FROM (SELECT json_group_array(topic) AS topics FROM muted_topics WHERE user_id=?) m))`
 
 func publisherTopics(item xmlEntry) []string {
 	var topics []string

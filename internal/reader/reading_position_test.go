@@ -7,10 +7,80 @@ import (
 	"html"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestStoryNeighborsKeepFiltersAcrossPageBoundaries(t *testing.T) {
+	h := webHarness(t)
+	s := h.store
+	feed := recommendationSource(t, s, 2, "radio-shelf", false)
+	now := time.Now().Unix()
+	outside := recommendationSource(t, s, 3, "outside", false)
+	applyRepeatStories(t, s, outside, repeatStory("other", "Private radio diary", now))
+	private := repeatID(t, s, outside, "other")
+	var samples []Entry
+	for i := range 31 {
+		title := fmt.Sprintf("Radio dispatch %02d", i)
+		samples = append(samples, repeatStory(fmt.Sprint(i), title, now-int64(i)*4*86400))
+	}
+	applyRepeatStories(t, s, feed, samples...)
+	for i := range samples {
+		id := repeatID(t, s, feed, fmt.Sprint(i))
+		if err := s.SetState(t.Context(), 2, id, "read", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	applyRepeatStories(t, s, feed, repeatStory("unread", "Unread radio post", now-29*4*86400-2))
+	shelf := &url.URL{Path: "/", RawQuery: url.Values{
+		"view": {"search"}, "q": {"radio"}, "status": {"read"}, "feed": {fmt.Sprint(feed.ID)},
+	}.Encode()}
+	filter, err := parseFilter(&http.Request{URL: shelf})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, more, err := s.Entries(t.Context(), 2, filter)
+	if err != nil || len(list) != 30 || !more {
+		t.Fatalf("first filtered page setup: %d %t %v", len(list), more, err)
+	}
+	first, edge := list[0].ID, list[len(list)-1].ID
+	last := repeatID(t, s, feed, "30")
+	returns := readingReturns(shelf, list)
+	link := func(body, dir string) string {
+		t.Helper()
+		match := regexp.MustCompile(`rel="` + dir + `" href="([^"]+)"`).FindStringSubmatch(body)
+		if len(match) == 2 {
+			return html.UnescapeString(match[1])
+		}
+		return ""
+	}
+	detail := h.request(2, http.MethodGet, storyLocation(edge, "", returns[edge]), nil)
+	next := link(detail.Body.String(), "next")
+	u, err := url.Parse(next)
+	if detail.Code != 200 || err != nil || u.Path != fmt.Sprintf("/story/%d", last) {
+		t.Fatalf("next story crossed into the wrong scope: %d %q", detail.Code, next)
+	}
+	back := readingList(u.Query().Get("return_to"))
+	if back == nil || back.Query().Get("status") != "read" || back.Query().Get("q") != "radio" ||
+		back.Query().Get("feed") != fmt.Sprint(feed.ID) || back.Query().Get("page") != "1" {
+		t.Fatalf("next story lost its filter or page: %q", next)
+	}
+	detail = h.request(2, http.MethodGet, next, nil)
+	if detail.Code != 200 || link(detail.Body.String(), "next") != "" ||
+		!strings.HasPrefix(link(detail.Body.String(), "prev"), fmt.Sprintf("/story/%d?", edge)) {
+		t.Fatal("last filtered story did not link across the page boundary to its predecessor")
+	}
+	forged := *shelf
+	query := forged.Query()
+	query.Set("resume", fmt.Sprintf("%d,%d", first, private))
+	forged.RawQuery, forged.Fragment = query.Encode(), readingPosition
+	detail = h.request(2, http.MethodGet, storyLocation(first, "", forged.String()), nil)
+	if got := link(detail.Body.String(), "next"); !strings.HasPrefix(got, fmt.Sprintf("/story/%d?", list[1].ID)) {
+		t.Fatalf("accepted forged neighbor candidates: %q", got)
+	}
+}
 
 func TestReadingPositionAfterStoryActions(t *testing.T) {
 	h := webHarness(t)

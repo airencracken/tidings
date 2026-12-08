@@ -1,0 +1,15 @@
+{{define "source-mutes"}}
+<section class="paper narrow account-page">
+  <a href="/sources#source-{{.MuteSource.ID}}">Back to sources</a>
+  <h1>Mute phrases</h1>
+  <p>{{.MuteSource.Title}}</p>
+  {{if .Error}}<p class="error comfy-notice comfy-notice-error" role="alert">{{.Error}}</p>{{end}}
+  <form action="/sources/{{.MuteSource.ID}}/mutes" method="post">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label for="phrases">Phrases to mute, one per line</label>
+    <textarea id="phrases" name="phrases" rows="6" maxlength="4096" aria-describedby="phrase-help">{{.MutePhrases}}</textarea>
+    <p id="phrase-help" class="field-help">Hide stories from this source when a phrase appears in the headline or feed excerpt. You can still find them through Search or Saved. Clear the field to remove your mutes.</p>
+    <button type="submit">Save muted phrases</button>
+  </form>
+</section>
+{{end}}

@@ -93,6 +93,11 @@ type page struct {
 	Entries                                            []Entry
 	Story                                              Entry
 	ReadingBack                                        string
+	ReadingToken                                       string
+	ReadingTokenActive                                 bool
+	MuteSource                                         Feed
+	MutePhrases                                        string
+	PreviousStory, NextStory                           string
 	ReadingReturns                                     map[int64]string
 	ResumeStory                                        int64
 	Filter                                             Filter
@@ -274,6 +279,10 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.mux.ServeHTTP(w, r)
 		return
 	}
+	if r.URL.Path == "/api/v1/reading-shelf" {
+		a.apiReadingShelf(w, r)
+		return
+	}
 	var rc requestContext
 	if c, err := r.Cookie(a.cookieName()); err == nil {
 		rc.User, err = a.Store.Session(r.Context(), c.Value)
@@ -378,6 +387,8 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /account/invitations/revoke", a.revokeInvite)
 	a.mux.HandleFunc("POST /sources/{id}/remove", a.unsubscribe)
 	a.mux.HandleFunc("POST /sources/{id}/tags", a.sourceTags)
+	a.mux.HandleFunc("GET /sources/{id}/mutes", a.sourceMutePage)
+	a.mux.HandleFunc("POST /sources/{id}/mutes", a.sourceMutePage)
 	a.mux.HandleFunc("GET /groups", a.groups)
 	a.mux.HandleFunc("POST /groups", a.createGroup)
 	a.mux.HandleFunc("GET /groups/{id}", a.group)
@@ -388,6 +399,8 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /api/v1/export", a.export)
 	a.mux.HandleFunc("GET /account/export", a.downloadReadingData)
 	a.mux.HandleFunc("GET /account", a.account)
+	a.mux.HandleFunc("GET /account/reading-token", a.readingTokenSettings)
+	a.mux.HandleFunc("POST /account/reading-token", a.readingTokenSettings)
 	a.mux.HandleFunc("POST /account/timezone", a.saveTimezone)
 	a.mux.HandleFunc("GET /admin/metrics", a.metrics)
 	a.mux.HandleFunc("GET /admin", a.admin)
@@ -448,6 +461,7 @@ func (a *App) withPageData(r *http.Request, p page) page {
 	if p.Kind == "story" {
 		p.ReadingBack = storyReturn(r.URL.Query())
 		p.ReturnTo = storyLocation(p.Story.ID, "", p.ReadingBack)
+		p.PreviousStory, p.NextStory = a.storyNeighbors(r, p.Story.ID, p.ReadingBack)
 	}
 	if p.ReturnTo == "" {
 		p.ReturnTo = r.URL.RequestURI()
@@ -516,7 +530,10 @@ func notice(r *http.Request) string {
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
 func parseFilter(r *http.Request) (Filter, error) {
-	q := r.URL.Query()
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		return Filter{}, errors.New("invalid reading filters")
+	}
 	f := Filter{View: q.Get("view"), Query: strings.TrimSpace(q.Get("q")), Tag: q.Get("tag")}
 	if f.View == "" {
 		f.View = "unread"
@@ -538,6 +555,10 @@ func parseFilter(r *http.Request) (Filter, error) {
 	if f.View == storySearchView {
 		if err := validateStoryQuery(f.Query); err != nil {
 			return f, err
+		}
+		f.SearchStatus = q.Get("status")
+		if len(q["status"]) > 1 || !validStorySearchStatus(f.SearchStatus) {
+			return f, errors.New("invalid reading status")
 		}
 	}
 	if q.Get("page") != "" {

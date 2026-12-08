@@ -14,6 +14,16 @@ tidings set\-password \-\-username alice
 .fi
 .PP
 The password command prompts for a new local account password without echoing it.
+.SH "READING SHELF ACCESS"
+In Account, open Reading preferences and Connect your reading shelf to Overlook.
+Create a read-only token and share it with your private Overlook configuration.
+The token is shown once. Use the same page to replace or revoke it.
+.PP
+For scripts, keep the Authorization header in a private file where your user can read it.
+.nf
+curl \-fsS \-H @"$HOME/.config/tidings/reading\-headers" \e
+  'https://tidings.example.org/api/v1/reading-shelf?shelf=saved&limit=8'
+.fi
 .SH "SSH"
 Build with USE=ssh on Gentoo.
 Set these options in /etc/conf.d/tidings for OpenRC or /etc/tidings/tidings.env for systemd and restart.

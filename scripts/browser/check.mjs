@@ -139,6 +139,15 @@ db.commit()
   assert.equal(await page.locator('[data-fetch-status]').count(),0);
   assert.equal(await page.locator('details.filter-disclosure').evaluate(disclosure=>disclosure.open),false);
   await page.goto(origin+'/sources');
+  await act(page.getByRole('link', {name:'Mute phrases', exact:true}).first(), 'click');
+  await act(page.getByLabel('Phrases to mute, one per line'), 'fill', 'automatic transmission\ndual clutch');
+  await act(page.getByRole('button', {name:'Save muted phrases', exact:true}), 'click');
+  await page.getByText('Muted phrases saved.', {exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Phrases to mute, one per line').inputValue(), 'automatic transmission\ndual clutch');
+  await act(page.getByLabel('Phrases to mute, one per line'), 'fill', '');
+  await act(page.getByRole('button', {name:'Save muted phrases', exact:true}), 'click');
+  await page.getByText('Muted phrases saved.', {exact:true}).waitFor();
+  await page.goto(origin+'/sources');
   assert.ok(await page.locator('[data-fetch-status]').isVisible());
   const statusResponse=await context.request.get(origin+'/api/v1/fetch-status');assert.equal(statusResponse.status(),200);
   assert.ok((await statusResponse.json()).next_check.startsWith('Next automatic check'));
@@ -185,12 +194,34 @@ db.commit()
   assert.equal(await page.locator('article#reading-position.is-read').count(),1);
   await act(page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Search',exact:true}), 'click');
   await act(page.getByRole('searchbox',{name:'Search stories'}), 'fill', 'local story 00');
+  await page.getByLabel('Reading status', { exact: true }).selectOption('read');
   await act(page.getByRole('button',{name:'Search',exact:true}), 'click');
   assert.equal(await page.locator('.story-row.is-read').count(),1);
   await act(page.locator('.story-row h2 a').first(), 'click');
   await act(page.getByRole('link',{name:/back to/i}).first(), 'click');
   assert.equal(new URL(page.url()).searchParams.get('view'),'search');
   assert.equal(new URL(page.url()).searchParams.get('q'),'local story 00');
+  assert.equal(new URL(page.url()).searchParams.get('status'),'read');
+  assert.equal(await page.getByLabel('Reading status', { exact: true }).inputValue(), 'read');
+  await page.getByLabel('Reading status', { exact: true }).selectOption('unread');
+  await act(page.getByRole('button',{name:'Search',exact:true}), 'click');
+  await page.getByRole('heading',{name:'No stories match your search',exact:true}).waitFor();
+  await page.goto(origin + '/account#reading-preferences');
+  await act(page.getByRole('link', { name: 'Connect your reading shelf to Overlook', exact: true }), 'click');
+  await act(page.getByRole('button', { name: 'Create reading token', exact: true }), 'click');
+  const readingToken = await page.getByLabel('New reading token', { exact: true }).inputValue();
+  assert.match(readingToken, /^tds_[a-f0-9]{64}$/);
+  const readShelf = () => context.request.get(origin + '/api/v1/reading-shelf?shelf=saved&limit=2', {
+    headers: { Authorization: `Bearer ${readingToken}` },
+  });
+  const savedReading = await readShelf();
+  assert.equal(savedReading.status(), 200);
+  assert.equal((await savedReading.json()).stories.length, 1);
+  await page.goto(origin + '/account/reading-token');
+  assert.equal(await page.getByLabel('New reading token', { exact: true }).count(), 0);
+  await act(page.getByRole('button', { name: 'Revoke reading token', exact: true }), 'click');
+  await page.getByText('Reading token revoked.', { exact: true }).waitFor();
+  assert.equal((await readShelf()).status(), 401);
 
   // Topic mutes apply to shelves while the source and direct search stay available.
   await page.setViewportSize({width:390,height:850});
@@ -286,6 +317,18 @@ db.commit()
   assert.equal(await page.locator('.end-note,.shelf-note').count(),0);
   assert.equal(await page.locator('.story-row').count(),12);
   assert.equal(await page.getByRole('link',{name:'Next page',exact:true}).count(),0);
+  await page.goto(origin+'/?view=all&feed=1');
+  const shelfStories = page.locator('.story-row h2 a');
+  const firstShelfStory = await shelfStories.first().getAttribute('href');
+  const secondShelfStory = await shelfStories.nth(1).getAttribute('href');
+  await act(shelfStories.first(), 'click');
+  await act(page.getByRole('link', { name: 'Next story', exact: true }), 'click');
+  assert.equal(new URL(page.url()).pathname, new URL(secondShelfStory, origin).pathname);
+  await act(page.getByRole('link', { name: 'Previous story', exact: true }), 'click');
+  assert.equal(new URL(page.url()).pathname, new URL(firstShelfStory, origin).pathname);
+  await act(page.getByRole('link', { name: 'Next story', exact: true }), 'click');
+  await act(page.getByRole('link', { name: 'Back to your reading table', exact: true }), 'click');
+  assert.equal(await page.locator('#reading-position h2 a').getAttribute('href'), secondShelfStory);
   await page.goto(origin+'/account#reading-preferences');
   const fullStoryPreference = page.getByRole('checkbox', { name:'Fetch the full story when I choose Read here' });
   assert.equal(await fullStoryPreference.isChecked(), false);

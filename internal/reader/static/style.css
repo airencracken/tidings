@@ -251,8 +251,8 @@ dialog::backdrop { background: #0007; }
 .reading-paper { max-width: 800px; margin: 0 auto; padding: 40px 48px; }
 .reading-paper h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.25; overflow-wrap: anywhere; }
 .reading-paper header .story-actions { margin-top: 24px; }
-.reading-paper footer { border-top: 1px solid var(--line); padding-top: 22px; }
-.reading-paper footer form { margin-top: 24px; }
+.reading-paper footer { border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; padding-top: 22px; }
+.story-neighbors { display: flex; flex-wrap: wrap; gap: .5rem; }
 .reading-paper .button { font-size: 13px; }
 .breadcrumb { display: inline-block; font-size: 13px; margin-bottom: 34px; }
 .story-hero { margin: 30px 0; }
@@ -364,5 +364,7 @@ dialog::backdrop { background: #0007; }
 }
 
 .story-search-form { margin-bottom: 20px; }
-.story-search-form > a { display: inline-block; margin-top: 8px; font-size: 14px; }
+.story-search-options { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem 1rem; margin-top: .65rem; }
+.story-search-options > div { max-width: 100%; }
+.story-search-options select { min-width: 9rem; }
 .story-search-form input { flex: 1; min-width: 0; }

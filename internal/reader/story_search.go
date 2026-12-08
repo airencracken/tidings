@@ -11,6 +11,25 @@ import (
 
 const storySearchView = "search"
 
+func validStorySearchStatus(status string) bool {
+	return status == "" || storyStatusClause(status) != ""
+}
+
+func storyStatusClause(status string) string {
+	switch status {
+	case "unread":
+		return " AND coalesce(st.read,0)=0 AND coalesce(st.skipped,0)=0"
+	case "read":
+		return " AND coalesce(st.read,0)=1"
+	case "saved":
+		return " AND coalesce(st.saved,0)=1"
+	case "skipped":
+		return " AND coalesce(st.skipped,0)=1"
+	default:
+		return ""
+	}
+}
+
 func validateStoryQuery(query string) error {
 	if !utf8.ValidString(query) || strings.ContainsFunc(query, func(r rune) bool {
 		return unicode.IsControl(r) && !unicode.IsSpace(r)

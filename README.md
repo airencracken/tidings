@@ -13,7 +13,7 @@ feed groups, saved stories and reading state.
 
 [Comfyware](https://comfyware.org/) · [Project page](https://comfyware.org/tidings/) · [Help and bugs](https://github.com/airencracken/tidings/issues)
 
-Current release: **[0.17.0](https://github.com/airencracken/tidings/releases/tag/v0.17.0)** · [What's new](docs/release-notes.md)
+Current release: **[0.18.0](https://github.com/airencracken/tidings/releases/tag/v0.18.0)** · [What's new](docs/release-notes.md)
 
 ## Install
 
@@ -73,8 +73,9 @@ last five minutes.
 
 The reading table shows a finite page of stories, newest first. There are no
 unread counts. Open **Search** in the main navigation to find stories by title,
-publisher topic, article text, or source, including stories you read, saved, or
-skipped. **Filter** narrows the current shelf by text, subscription tag, or source.
+publisher topic, article text, or source. Use **Reading status** to limit results
+to unread, read, saved, or skipped stories. **Filter** narrows the current shelf
+by text, subscription tag, or source.
 
 **Interest matches** suggests up to 12 stories from the last 30 days. Add
 interests such as “landscape photography” to match publisher categories and
@@ -116,6 +117,24 @@ Under **Your account → Reading preferences**, you can also have **Read here**
 fetch a full story automatically. If the publisher cannot return a full story,
 the feed copy stays available.
 
+Use **Previous story** and **Next story** at the end of an article to move
+through the shelf or search results you opened it from. The back link still
+returns to the story’s position in that list.
+
+To show your Unread or Saved shelf in Overlook, open **Account → Reading
+preferences → Connect your reading shelf to Overlook**. Create a reading token
+and copy it into your private Overlook configuration. Tidings shows the token
+once. Use the same page to replace or revoke it. A password change or account
+suspension also revokes it.
+
+The read-only endpoint accepts a bearer token and returns JSON. Save an
+`Authorization: Bearer tds_…` line in a private file before using curl.
+
+```sh
+curl -fsS -H @"$HOME/.config/tidings/reading-headers" \
+  'https://tidings.example.org/api/v1/reading-shelf?shelf=saved&limit=8'
+```
+
 Keyboard shortcuts are off by default. Turn them on under **Your account →
 Reading preferences**, where the shortcut guide lives: `j` and `k` move between
 stories, Enter opens one, `m` marks it read, `s` saves it for later, `x` skips
@@ -127,6 +146,11 @@ default. The Account menu sets System, Light or Dark and a colour palette for
 this browser.
 
 ## Feed groups and tags
+
+From **Sources**, open **Mute phrases** on a source you follow. Add phrases
+such as `automatic transmission` or `dual clutch`, one per line. Tidings
+matches the headline and feed excerpt for that source. Search and Saved
+still let you find matching stories.
 
 Tags are how you organise sources. Each source can have up to 13 tags; they are
 case-insensitive, may contain spaces, and are at most 40 characters. Edit them

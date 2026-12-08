@@ -1,5 +1,37 @@
 [
   {
+    "name": "phrase mutes stay specific to a source",
+    "file": "internal/reader/story_topics.go",
+    "before": "AND rule.feed_id=e.feed_id",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSourceMutesStayPrivateAndKeepSearchAndSaved$"
+  },
+  {
+    "name": "replacing a reading token revokes the previous credential",
+    "file": "internal/reader/reading_token.go",
+    "before": "ON CONFLICT(user_id) DO UPDATE SET digest=excluded.digest",
+    "after": "ON CONFLICT(user_id) DO NOTHING",
+    "package": "./internal/reader",
+    "run": "^TestReadingShelfTokenLifecycleAndScope$"
+  },
+  {
+    "name": "article neighbors keep the filtered page on their return links",
+    "file": "internal/reader/reading_position.go",
+    "before": "return storyLocation(id, \"\", readingReturns(&link, entries)[id])",
+    "after": "return storyLocation(id, \"\", readingReturns(shelf, entries)[id])",
+    "package": "./internal/reader",
+    "run": "^TestStoryNeighborsKeepFiltersAcrossPageBoundaries$"
+  },
+  {
+    "name": "search can be limited to saved stories",
+    "file": "internal/reader/story_search.go",
+    "before": "return \" AND coalesce(st.saved,0)=1\"",
+    "after": "return \" AND coalesce(st.saved,0)=0\"",
+    "package": "./internal/reader",
+    "run": "^TestStorySearchReadsAcrossShelvesAndKeepsPrivateCopiesPrivate$"
+  },
+  {
     "name": "interest matches can use publisher topics",
     "file": "internal/reader/recommendations.go",
     "before": "weight: 9",

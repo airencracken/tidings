@@ -2,6 +2,7 @@ package reader
 
 import (
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -91,4 +92,86 @@ func storyReturn(q url.Values) string {
 		}
 	}
 	return "/"
+}
+
+// Recheck the viewer's shelf instead of following the untrusted resume IDs.
+func (a *App) storyNeighbors(r *http.Request, id int64, back string) (previous, next string) {
+	shelf := readingList(back)
+	if shelf == nil || shelf.Fragment != readingPosition {
+		return "", ""
+	}
+	query := shelf.Query()
+	candidates := resumeCandidates(query)
+	if len(candidates) == 0 || candidates[0] != id {
+		return "", ""
+	}
+	query.Del("resume")
+	shelf.RawQuery, shelf.Fragment = query.Encode(), ""
+	filter, err := parseFilter(&http.Request{URL: shelf})
+	if err != nil {
+		return "", ""
+	}
+	user := current(r).User
+	if filter.View == "group" && !user.GroupOptin {
+		return "", ""
+	}
+	if filter.GroupID > 0 {
+		group, err := a.Store.Group(r.Context(), user, filter.GroupID)
+		if err != nil || (group.Household && !user.GroupOptin) {
+			return "", ""
+		}
+	}
+	entries, more, err := a.Store.Entries(r.Context(), user.ID, filter)
+	if err != nil {
+		return "", ""
+	}
+	for index, entry := range entries {
+		if entry.ID != id {
+			continue
+		}
+		returns := readingReturns(shelf, entries)
+		if index > 0 {
+			id := entries[index-1].ID
+			previous = storyLocation(id, "", returns[id])
+		} else if filter.Page > 0 {
+			previous = a.neighboringPageStory(r, shelf, entry, filter.Page, false)
+		}
+		if index+1 < len(entries) {
+			id := entries[index+1].ID
+			next = storyLocation(id, "", returns[id])
+		} else if more && filter.Page < 10000 {
+			next = a.neighboringPageStory(r, shelf, entry, filter.Page, true)
+		}
+		return previous, next
+	}
+	return "", ""
+}
+
+func (a *App) neighboringPageStory(r *http.Request, shelf *url.URL, edge Entry, page int, older bool) string {
+	link := *shelf
+	query := link.Query()
+	query.Set("cursor", fmt.Sprintf("%d:%d", edge.Published, edge.ID))
+	if older {
+		query.Set("direction", "older")
+		page++
+	} else {
+		query.Set("direction", "newer")
+		page--
+	}
+	query.Set("page", strconv.Itoa(page))
+	link.RawQuery = query.Encode()
+	filter, err := parseFilter(&http.Request{URL: &link})
+	if err != nil {
+		return ""
+	}
+	entries, _, err := a.Store.Entries(r.Context(), current(r).User.ID, filter)
+	if err != nil || len(entries) == 0 {
+		return ""
+	}
+	index := 0
+	if !older {
+		index = len(entries) - 1
+	}
+	id := entries[index].ID
+	return storyLocation(id, "", readingReturns(&link, entries)[id])
 }

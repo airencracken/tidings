@@ -4,6 +4,12 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.18.0
+
+Mute phrases for a single source using words in the headline and feed excerpt. Search and Saved keep those stories available.
+
+Search by reading status, move between stories in the same shelf, or connect your Unread and Saved shelves to Overlook.
+
 ## 0.17.0
 
 Owners can set a custom lifetime when creating a single-use invitation. The default is seven days, and a blank expiry or zero means no expiry. Links issued before the upgrade keep their original deadlines.

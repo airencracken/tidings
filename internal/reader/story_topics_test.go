@@ -71,7 +71,7 @@ UPDATE feeds SET etag='v1',modified='last',next_check=1234`); err != nil {
 	t.Cleanup(func() { s.Close() })
 	var version, next int
 	var etag string
-	if err = s.DB.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 13 {
+	if err = s.DB.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != currentSchema {
 		t.Fatalf("topic migration did not run: %d %v", version, err)
 	}
 	if err = s.DB.QueryRow("SELECT etag||modified,next_check FROM feeds WHERE id=?", feed.ID).Scan(&etag, &next); err != nil || etag != "" || next != 1234 {

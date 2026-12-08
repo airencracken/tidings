@@ -80,6 +80,27 @@ func TestStorySearchReadsAcrossShelvesAndKeepsPrivateCopiesPrivate(t *testing.T)
 	if hasEntry(entries(t, s, 2, "unread"), read) {
 		t.Fatal("opening search changed the story's read state")
 	}
+	for _, filter := range []struct {
+		status, title string
+		want          int64
+	}{
+		{"read", "A portable radio scanner", read},
+		{"skipped", "A skipped radio scanner", skip},
+		{"saved", "A saved radio scanner", saved},
+		{"unread", "A saved radio scanner", saved},
+	} {
+		data, more, err := s.Entries(ctx, 2, Filter{View: storySearchView, Query: "radio scanner", SearchStatus: filter.status})
+		if err != nil || more || len(data) != 1 || data[0].ID != filter.want {
+			t.Fatalf("%s search did not keep its expected story: %v %t %v", filter.status, data, more, err)
+		}
+		page := h.request(2, "GET", "/?view=search&q=radio+scanner&status="+filter.status, nil)
+		body := page.Body.String()
+		if page.Code != 200 || !strings.Contains(body, filter.title) ||
+			!strings.Contains(body, `value="`+filter.status+`" selected`) ||
+			!strings.Contains(body, "status%3D"+filter.status) || strings.Contains(body, "Another member's radio scanner") {
+			t.Fatalf("%s search lost its filter or return link: %d", filter.status, page.Code)
+		}
+	}
 }
 
 func TestStorySearchRouteAndQueryBoundaries(t *testing.T) {
@@ -98,6 +119,11 @@ func TestStorySearchRouteAndQueryBoundaries(t *testing.T) {
 	for _, query := range []string{"\x00", "\xff", strings.Repeat("x", 301), strings.Repeat("word ", 17)} {
 		if page := h.request(2, "GET", "/?view=search&q="+url.QueryEscape(query), nil); page.Code != 400 {
 			t.Fatalf("malformed search %q accepted with status %d", query, page.Code)
+		}
+	}
+	for _, status := range []string{"unknown", "read&status=saved", "%00", "%", "%3Cscript%3E"} {
+		if page := h.request(2, "GET", "/?view=search&q=radio&status="+status, nil); page.Code != 400 {
+			t.Fatalf("invalid search status %q returned %d", status, page.Code)
 		}
 	}
 	literal := h.request(2, "GET", "/?view=search&q=%3Cscript%3E", nil)

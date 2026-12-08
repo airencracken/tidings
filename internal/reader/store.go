@@ -52,7 +52,13 @@ var migrationV12 string
 //go:embed migration_v13.sql
 var migrationV13 string
 
-const currentSchema = 13
+//go:embed migration_v14.sql
+var migrationV14 string
+
+//go:embed migration_v15.sql
+var migrationV15 string
+
+const currentSchema = 15
 
 type Store struct {
 	DB        *sql.DB
@@ -86,6 +92,7 @@ type Feed struct {
 }
 type Filter struct {
 	View, Query, Tag          string
+	SearchStatus              string
 	FeedID                    int64
 	Page                      int
 	Before                    int64
@@ -205,6 +212,12 @@ END;`)
 	}
 	if err == nil && version < 13 {
 		_, err = tx.Exec(migrationV13)
+	}
+	if err == nil && version < 14 {
+		_, err = tx.Exec(migrationV14)
+	}
+	if err == nil && version < 15 {
+		_, err = tx.Exec(migrationV15)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
@@ -383,13 +396,14 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 	case storySearchView, "saved", "skipped":
 	default:
 		where += " AND NOT " + storyMuted
-		args = append(args, uid, uid, uid, uid)
+		args = append(args, uid, uid, uid, uid, uid)
 	}
 	if f.View == "group" {
 		where += " AND EXISTS(SELECT 1 FROM group_feeds g WHERE g.feed_id=e.feed_id)"
 	}
 	if f.View == storySearchView {
 		where, args = storyQueryWhere(where, args, f.Query)
+		where += storyStatusClause(f.SearchStatus)
 	} else if f.Query != "" {
 		where += " AND instr(lower(e.title || ' ' || e.body),lower(?))>0"
 		args = append(args, f.Query)
