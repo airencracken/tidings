@@ -18,7 +18,11 @@ import (
 
 var wishShelves = []struct{ id, label string }{
 	{"unread", "Unread"}, {"saved", "Saved"}, {"all", "All stories"}, {interestView, "Interest matches"},
+	{sharedShelfView, "From your people"},
 }
+
+// sharedShelfView is the SSH name for stories other members sent.
+const sharedShelfView = "shared"
 
 type wishModel struct {
 	app                           *App
@@ -66,7 +70,12 @@ func (m wishModel) load(action string, value bool, opened bool) tea.Cmd {
 				if err := m.app.Store.recordStoryVisit(ctx, user.ID, m.storyID, time.Now()); err != nil && ctx.Err() == nil {
 					slog.Warn("could not record a story opening", "error", err)
 				}
+				if err := m.app.Store.markSharesOpened(ctx, user.ID, m.storyID, time.Now()); err != nil && ctx.Err() == nil {
+					slog.Warn("could not record a shared story opening", "error", err)
+				}
 			}
+		} else if wishShelves[m.shelf].id == sharedShelfView {
+			result.entries, result.more, result.err = m.app.Store.sharedEntries(ctx, user.ID, m.page)
 		} else {
 			result.entries, result.more, result.err = m.app.Store.Entries(ctx, user.ID, Filter{View: wishShelves[m.shelf].id, Page: m.page})
 		}
@@ -222,7 +231,11 @@ func (m wishModel) View() tea.View {
 			if i+start == m.selected {
 				marker = "> "
 			}
-			content = append(content, marker+wishText(story.Title, false)+"  -  "+wishText(story.Source, false))
+			line := marker + wishText(story.Title, false) + "  -  " + wishText(story.Source, false)
+			if wishShelves[m.shelf].id == sharedShelfView && story.RecommendationReason != "" {
+				line += "  (" + wishText(story.RecommendationReason, false) + ")"
+			}
+			content = append(content, line)
 		}
 	}
 	lines := []string{header}

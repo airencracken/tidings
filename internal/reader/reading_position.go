@@ -85,10 +85,36 @@ func storyLocation(id int64, action, returnTo string) string {
 	return navigation.Link(path, returnTo)
 }
 
+// shelfPages are the finite pages outside the reading table that a story
+// can return to.
+var shelfPages = map[string]string{"/shared": "From your people", "/shared/sent": "stories you sent"}
+
+func shelfPageBack(raw string) *url.URL {
+	u := navigation.Local(raw)
+	if u == nil || u.RawQuery != "" || u.Fragment != "" || shelfPages[u.Path] == "" {
+		return nil
+	}
+	return u
+}
+
+// backLabel names a story's return destination for its breadcrumb.
+func backLabel(raw string) string {
+	if followingBack(raw) != nil {
+		return "followed story"
+	}
+	if u := shelfPageBack(raw); u != nil {
+		return shelfPages[u.Path]
+	}
+	return "your reading table"
+}
+
 func storyReturn(q url.Values) string {
 	if values := q["return_to"]; len(values) == 1 {
 		if following := followingBack(values[0]); following != nil {
 			return following.String()
+		}
+		if shelf := shelfPageBack(values[0]); shelf != nil {
+			return shelf.String()
 		}
 		if shelf := readingList(values[0]); shelf != nil {
 			return shelf.String()

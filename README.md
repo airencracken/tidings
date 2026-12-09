@@ -127,7 +127,9 @@ and copy it into your private Overlook configuration. Tidings shows the token
 once. Use the same page to replace or revoke it. A password change or account
 suspension also revokes it.
 
-The read-only endpoint accepts a bearer token and returns JSON. Save an
+The read-only endpoint accepts a bearer token and returns JSON. Choose
+`shelf=unread`, `shelf=saved` or `shelf=shared` (From your people, where `read`
+means you have opened the story; notes and senders are not included). Save an
 `Authorization: Bearer tds_…` line in a private file before using curl.
 
 ```sh
@@ -191,7 +193,23 @@ owner's, starts with the household table off. Turn it on under **Your account**
 to add those stories to your reading table and a Household shelf. Read and saved
 markers stay yours. Stories you saved for later are kept when you stop following.
 
-## Your data
+## From your people
+
+To pass a story to someone else in your household, open it and choose **Send
+to someone**. Pick one or more people and add a short note if you like. The
+story waits on their **From your people** shelf with your name, your note and
+when you sent it. They can open that one story even if they do not follow its
+source; nothing else from the source becomes visible to them. A quiet “new”
+appears beside the shelf on the reading table until they open it.
+
+Recipients can dismiss a story from the shelf; a dismissed story is no longer
+readable through the share unless they saved it. **Stories you sent** shows
+what you passed along and whether it has been opened. You can withdraw a story
+until it is opened. Suspended members cannot send or receive stories, and their
+shares are hidden while they are suspended. Removing a member deletes the
+stories they sent and received. Turn off **Let others in my household send me
+stories** under **Your account** if you would rather not receive any.
+
 
 For offline reading, open **Saved for later**, expand **Download a reading
 pack**, and choose up to 30 stories from that page. Tidings builds an EPUB with
@@ -200,8 +218,9 @@ when available and the saved feed excerpt otherwise. You can download another
 pack from the next page of your shelf.
 
 Under **Your account** you can download your subscriptions as OPML or all your
-reading data, including subscriptions, tags, groups, reading markers and text
-from stories you marked. Small downloads are a single JSON file. For a large
+reading data, including subscriptions, tags, groups, reading markers, text
+from stories you marked, and the stories you sent or received with their notes.
+Importing a file never recreates stories passed between members. Small downloads are a single JSON file. For a large
 ZIP download, unzip it and merge the numbered JSON files in order.
 Each import supports up to 16 MiB, 10,000 marked stories, 2,000 sources and 100
 groups.

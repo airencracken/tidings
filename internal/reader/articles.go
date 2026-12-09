@@ -80,8 +80,8 @@ func (f *Fetcher) Article(ctx context.Context, raw string) (string, string, erro
 
 func (s *Store) saveArticle(ctx context.Context, uid, id int64, body, rich string) error {
 	result, err := s.DB.ExecContext(ctx, `INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched)
- SELECT ?,e.id,?,?,? FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND (`+visible+` OR coalesce(st.saved,0)=1)
- ON CONFLICT(user_id,entry_id) DO UPDATE SET body=excluded.body,body_html=excluded.body_html,fetched=excluded.fetched`, uid, body, rich, time.Now().Unix(), uid, id, uid, uid)
+ SELECT ?,e.id,?,?,? FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND `+readableStory+`
+ ON CONFLICT(user_id,entry_id) DO UPDATE SET body=excluded.body,body_html=excluded.body_html,fetched=excluded.fetched`, uid, body, rich, time.Now().Unix(), uid, id, uid, uid, uid)
 	if err != nil {
 		return err
 	}

@@ -103,6 +103,19 @@ func TestSeedAccountsSourcesGroupsAndIndependentState(t *testing.T) {
 	}
 }
 
+func TestSeedPassesOneStoryAlong(t *testing.T) {
+	s := seededStore(t)
+	jules := demoUser(t, s, "jules")
+	var title, note string
+	if err := s.DB.QueryRow(`SELECT e.title,ss.note FROM shared_stories ss JOIN entries e ON e.id=ss.entry_id
+ JOIN users sender ON sender.id=ss.sender_id WHERE ss.recipient_id=? AND sender.username='freya'`, jules.ID).Scan(&title, &note); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(title, "Sample:") || note == "" {
+		t.Fatalf("unexpected demo share %q %q", title, note)
+	}
+}
+
 func TestSampleTransportContractAndAdversarialURLs(t *testing.T) {
 	transport := sampleTransport{}
 	for _, f := range sampleFeeds {

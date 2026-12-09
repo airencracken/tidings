@@ -1118,5 +1118,117 @@
     "after": "keys[cryptossh.FingerprintSHA256(key)] != \"\"",
     "package": "./internal/reader",
     "run": "^TestWishSSHAuthenticatesAndNavigates$"
+  },
+  {
+    "name": "a share grants access to the sent story only",
+    "file": "internal/reader/household_sharing.go",
+    "before": "WHERE ss.recipient_id=? AND ss.entry_id=e.id AND",
+    "after": "WHERE ss.recipient_id=? AND (ss.entry_id=e.id OR 1=1) AND",
+    "package": "./internal/reader",
+    "run": "^TestSendStoryToHouseholdThroughRouter$"
+  },
+  {
+    "name": "a share grants access only to its recipient",
+    "file": "internal/reader/household_sharing.go",
+    "before": "WHERE ss.recipient_id=? AND ss.entry_id=e.id AND",
+    "after": "WHERE (ss.recipient_id=? OR 1=1) AND ss.entry_id=e.id AND",
+    "package": "./internal/reader",
+    "run": "^TestSendStoryToHouseholdThroughRouter$"
+  },
+  {
+    "name": "a dismissed share stops granting access",
+    "file": "internal/reader/household_sharing.go",
+    "before": "ss.entry_id=e.id AND ss.dismissed=0",
+    "after": "ss.entry_id=e.id AND ss.dismissed>=0",
+    "package": "./internal/reader",
+    "run": "^TestSendStoryToHouseholdThroughRouter$"
+  },
+  {
+    "name": "a suspended sender's share stops granting access",
+    "file": "internal/reader/household_sharing.go",
+    "before": "ss.dismissed=0 AND sender.suspended=0)`",
+    "after": "ss.dismissed=0 AND sender.suspended>=0)`",
+    "package": "./internal/reader",
+    "run": "^TestSuspendedOrRemovedMembersAndShares$"
+  },
+  {
+    "name": "members cannot send stories to themselves",
+    "file": "internal/reader/household_sharing.go",
+    "before": "\t\tif id == sender {",
+    "after": "\t\tif id == sender && false {",
+    "package": "./internal/reader",
+    "run": "^TestSendStoryRejectsAdversarialInput$"
+  },
+  {
+    "name": "suspended members cannot receive stories",
+    "file": "internal/reader/household_sharing.go",
+    "before": "WHERE u.id=? AND u.suspended=0 AND coalesce(p.accept,1)=1),",
+    "after": "WHERE u.id=? AND u.suspended>=0 AND coalesce(p.accept,1)=1),",
+    "package": "./internal/reader",
+    "run": "^TestSendStoryRejectsAdversarialInput$"
+  },
+  {
+    "name": "members who opted out cannot receive stories",
+    "file": "internal/reader/household_sharing.go",
+    "before": "WHERE u.id=? AND u.suspended=0 AND coalesce(p.accept,1)=1),",
+    "after": "WHERE u.id=? AND u.suspended=0 AND coalesce(p.accept,1)>=0),",
+    "package": "./internal/reader",
+    "run": "^TestSendStoryRejectsAdversarialInput$"
+  },
+  {
+    "name": "only stories the sender can read can be sent",
+    "file": "internal/reader/household_sharing.go",
+    "before": "\tif !readable {",
+    "after": "\tif false && !readable {",
+    "package": "./internal/reader",
+    "run": "^TestSendStoryRejectsAdversarialInput$"
+  },
+  {
+    "name": "a repeat recipient fails the whole send",
+    "file": "internal/reader/household_sharing.go",
+    "before": "\t\tif repeat {",
+    "after": "\t\tif false && repeat {",
+    "package": "./internal/reader",
+    "run": "^TestSendStoryIsAllOrNothing$"
+  },
+  {
+    "name": "only the sender can withdraw a share",
+    "file": "internal/reader/household_sharing.go",
+    "before": "WHERE id=? AND sender_id=? AND opened IS NULL",
+    "after": "WHERE id=? AND (sender_id=? OR 1=1) AND opened IS NULL",
+    "package": "./internal/reader",
+    "run": "^TestWithdrawAndDismissOwnership$"
+  },
+  {
+    "name": "an opened share cannot be withdrawn",
+    "file": "internal/reader/household_sharing.go",
+    "before": "WHERE id=? AND sender_id=? AND opened IS NULL",
+    "after": "WHERE id=? AND sender_id=? AND (opened IS NULL OR 1=1)",
+    "package": "./internal/reader",
+    "run": "^TestWithdrawAndDismissOwnership$"
+  },
+  {
+    "name": "only the recipient can dismiss a share",
+    "file": "internal/reader/household_sharing.go",
+    "before": "WHERE id=? AND recipient_id=? AND dismissed=0",
+    "after": "WHERE id=? AND (recipient_id=? OR 1=1) AND dismissed=0",
+    "package": "./internal/reader",
+    "run": "^TestWithdrawAndDismissOwnership$"
+  },
+  {
+    "name": "share notes have a length limit",
+    "file": "internal/reader/household_sharing.go",
+    "before": "\tif utf8.RuneCountInString(raw) > maxShareNote {",
+    "after": "\tif utf8.RuneCountInString(raw) > maxShareNote*4 {",
+    "package": "./internal/reader",
+    "run": "^TestSendStoryRejectsAdversarialInput$"
+  },
+  {
+    "name": "sent stories do not offer source-wide follow controls",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{else if not .Story.ViaShare}}",
+    "after": "{{else}}",
+    "package": "./internal/reader",
+    "run": "^TestSendStoryToHouseholdThroughRouter$"
   }
 ]

@@ -436,6 +436,28 @@ db.commit()
   await page.goto(origin+'/?view=group');
   assert.equal(await page.getByRole('button',{name:'Mark read',exact:true}).count(),1);
 
+  // Pass a story along: the recipient reads that story without following its source.
+  await page.goto(origin+'/story/3');
+  await act(page.getByLabel('alice',{exact:true}), 'check');
+  await act(page.getByLabel('A short note (optional)',{exact:true}), 'fill', 'For your Sunday <b>coffee</b>');
+  await act(page.getByRole('button',{name:'Send story',exact:true}), 'click');
+  assert.ok(await page.getByText('Sent. It will wait on their From your people shelf.',{exact:true}).isVisible());
+  await member.goto(origin+'/');
+  await act(member.getByRole('link',{name:'From your people (new)',exact:true}), 'click');
+  const sharedRow=member.locator('.shared-list li').first();
+  assert.ok(await sharedRow.getByText('For your Sunday <b>coffee</b>',{exact:true}).isVisible());
+  assert.match(await sharedRow.locator('.eyebrow').textContent(),/^From host/);
+  await act(sharedRow.getByRole('link',{name:'Test story 02: understanding our tools',exact:true}), 'click');
+  assert.ok(await member.getByRole('heading',{name:'Test story 02: understanding our tools',exact:true}).isVisible());
+  assert.equal(await member.getByRole('button',{name:'Follow updates',exact:true}).count(),0);
+  assert.equal((await member.request.get(origin+'/story/4')).status(),404);
+  await act(member.getByRole('link',{name:'Back to From your people',exact:true}), 'click');
+  await page.goto(origin+'/shared/sent');
+  assert.match(await page.locator('.shared-list li .eyebrow').first().textContent(),/Opened$/);
+  assert.equal(await page.getByRole('button',{name:/^Withdraw/}).count(),0);
+  await act(member.getByRole('button',{name:'Dismiss Test story 02: understanding our tools from this shelf',exact:true}), 'click');
+  assert.ok(await member.getByRole('heading',{name:'Nothing waiting',exact:true}).isVisible());
+
 
   const exported=await context.request.get(origin+'/api/v1/export');
   const data=await exported.json();
@@ -605,7 +627,7 @@ db.commit()
     await act(page.getByLabel('Color theme',{exact:true}), 'selectOption', theme);
     for(const width of [375,768,1024,1440]) {
       await page.setViewportSize({width,height:1000});
-      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1']) {
+      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/shared','/shared/sent']) {
         await page.goto(origin+route);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1),`${route} overflows at ${width} in ${theme}`);
         if(screenshotDir && route==='/account/invitations' && [375,1440].includes(width))await page.screenshot({path:path.join(screenshotDir,`invitations-${theme}-${width}.png`),fullPage:true});
@@ -690,7 +712,7 @@ db.commit()
   await plainContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, both themes, and seven routes at four widths.');
+  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, both themes, and nine routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);

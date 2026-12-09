@@ -41,6 +41,11 @@ func validateExport(data Export) error {
 	if len(data.Feeds)+len(data.GroupFeeds) > 4000 || len(data.StorySources) > 2000 || len(data.Stories) > maxRestoredStories || len(data.Groups) > 100 {
 		return errors.New("reading-data file has too many sources, stories, or groups")
 	}
+	for _, shares := range [][]sharedExport{data.SharedWithYou, data.YouShared} {
+		if err := validateSharedExport(shares); err != nil {
+			return err
+		}
+	}
 	sources := map[int64]string{}
 	urls := map[string]int64{}
 	for _, list := range [][]Feed{data.Feeds, data.GroupFeeds, data.StorySources} {

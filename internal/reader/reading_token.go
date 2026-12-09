@@ -88,6 +88,9 @@ type readingShelf struct {
 	More    bool         `json:"more"`
 }
 
+// sharedShelfAPI is the reading-shelf name for From your people.
+const sharedShelfAPI = "shared"
+
 func readingBearer(r *http.Request) string {
 	headers := r.Header.Values("Authorization")
 	if len(headers) != 1 {
@@ -127,8 +130,8 @@ func readingShelfParameters(raw string) (string, int, error) {
 		}
 	}
 	shelf := query.Get("shelf")
-	if shelf != "unread" && shelf != "saved" {
-		return "", 0, errors.New("choose the unread or saved shelf")
+	if shelf != "unread" && shelf != "saved" && shelf != sharedShelfAPI {
+		return "", 0, errors.New("choose the unread, saved or shared shelf")
 	}
 	limit := 8
 	if query.Has("limit") {
@@ -170,7 +173,14 @@ func (a *App) apiReadingShelf(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	entries, more, err := a.Store.Entries(r.Context(), user, Filter{View: shelf})
+	var entries []Entry
+	var more bool
+	if shelf == sharedShelfAPI {
+		// Read reports whether the reader has opened the shared story.
+		entries, more, err = a.Store.sharedEntries(r.Context(), user, 0)
+	} else {
+		entries, more, err = a.Store.Entries(r.Context(), user, Filter{View: shelf})
+	}
 	if err != nil {
 		http.Error(w, "Reading shelf unavailable.", http.StatusServiceUnavailable)
 		return

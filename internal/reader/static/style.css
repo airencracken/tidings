@@ -385,3 +385,15 @@ html[data-page-width="full"] { --page-width: 100vw; }
 .following-list h2 { margin-block: .2rem; font-size: 1.15rem; overflow-wrap: anywhere; }
 .following-list p { margin-block: .25rem; }
 .following-story-action { margin-block-start: .7rem; }
+
+.share-note { margin: .4rem 0 0; padding: .1rem 0 .1rem .8rem; border-inline-start: 3px solid var(--line); white-space: pre-line; overflow-wrap: anywhere; color: var(--ink); }
+.share-new { font-weight: 600; }
+.story-shares { margin-block-start: 1rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 8px; }
+.story-shares p { margin: 0; }
+.story-shares .share-note + p { margin-block-start: .75rem; }
+.share-story { margin-block-start: .9rem; }
+.share-story fieldset { margin: .6rem 0; border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
+.share-story legend { padding: 0; margin-block-end: .3rem; }
+.share-story .checkbox { margin: 0; }
+.share-story .checkbox input { inline-size: auto; }
+textarea { display: block; inline-size: 100%; min-inline-size: 0; box-sizing: border-box; border: 1px solid var(--comfy-control-border); border-radius: 6px; padding: 10px 12px; color: var(--ink); background: var(--paper); font: inherit; resize: vertical; }

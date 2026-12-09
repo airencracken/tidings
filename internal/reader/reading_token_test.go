@@ -191,13 +191,14 @@ func FuzzReadingShelfParameters(f *testing.F) {
 	f.Add("shelf=unread&limit=12")
 	f.Add("shelf=saved")
 	f.Add("shelf=saved&shelf=all")
+	f.Add("shelf=shared&limit=3")
 	f.Fuzz(func(t *testing.T, raw string) {
 		shelf, limit, err := readingShelfParameters(raw)
 		if err != nil {
 			return
 		}
 		query, err := url.ParseQuery(raw)
-		if err != nil || (shelf != "unread" && shelf != "saved") ||
+		if err != nil || (shelf != "unread" && shelf != "saved" && shelf != "shared") ||
 			len(query["shelf"]) != 1 || limit < 1 || limit > 12 {
 			t.Fatalf("invalid reading scope accepted: %s", fmt.Sprint(shelf, " ", limit))
 		}

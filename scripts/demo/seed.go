@@ -131,7 +131,12 @@ func seed(ctx context.Context, s *reader.Store) error {
 	if err := s.SetState(ctx, users["demo"].ID, storyID, "read", true); err != nil {
 		return err
 	}
-	return nil
+	// Freya passes a story from a source Jules does not follow.
+	var passed int64
+	if err := s.DB.QueryRowContext(ctx, "SELECT id FROM entries WHERE feed_id=? ORDER BY id LIMIT 1", ids[2]).Scan(&passed); err != nil {
+		return err
+	}
+	return s.ShareStory(ctx, users["freya"].ID, passed, []int64{users["jules"].ID}, "A calm one for your evening.")
 }
 
 type sampleTransport struct{}

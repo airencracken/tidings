@@ -85,6 +85,12 @@ type page struct {
 	Followed         followedStory
 	FollowedArticles []followedArticle
 
+	SharedStories   []sharedStory
+	StoryShares     []sharedStory
+	ShareRecipients []User
+	SharedNew       bool
+	ShareAccept     bool
+
 	FactorEnabled                                      bool
 	FactorContent                                      template.HTML
 	TimezoneControl                                    displaytime.Preference
@@ -158,7 +164,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		return nil, err
 	}
 	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 2), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, ctx: ctx, mux: http.NewServeMux()}
-	funcs := template.FuncMap{"isFollowingBack": func(target string) bool { return followingBack(target) != nil }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
+	funcs := template.FuncMap{"backLabel": backLabel, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
 		"themePicker": func() template.HTML { return ui.ThemePicker(true) },
 		"palettes":    ui.Palettes,
 		"uploadLimit": func(name string) string {
@@ -383,6 +389,11 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /following/{id}", a.followingDetail)
 	a.mux.HandleFunc("POST /following/{id}/{action}", a.changeFollowing)
 	a.mux.HandleFunc("POST /story/{id}/state", a.state)
+	a.mux.HandleFunc("POST /story/{id}/send", a.sendStory)
+	a.mux.HandleFunc("GET /shared", a.sharedShelf)
+	a.mux.HandleFunc("GET /shared/sent", a.sentShelf)
+	a.mux.HandleFunc("POST /shared/{id}/{action}", a.changeShare)
+	a.mux.HandleFunc("POST /account/sharing", a.saveSharePreference)
 	a.mux.HandleFunc("POST /read-page", a.readPage)
 	a.mux.HandleFunc("POST /refresh", a.refresh)
 	a.mux.HandleFunc("POST /account/refresh", a.forceRefresh)
@@ -473,6 +484,10 @@ func (a *App) withPageData(r *http.Request, p page) page {
 		for _, story := range follows {
 			p.FollowingNew += story.NewCount
 		}
+		p.SharedNew, err = a.Store.hasNewShares(r.Context(), current(r).User.ID)
+		if err != nil {
+			slog.WarnContext(r.Context(), "read shared story shelf", "error", err)
+		}
 	}
 	if current(r).User.Owner {
 		p.Backup = a.config.Backups.Status()
@@ -553,7 +568,7 @@ func back(r *http.Request) string {
 	return u.RequestURI()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -816,6 +831,9 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 		if err := a.Store.recordStoryVisit(r.Context(), current(r).User.ID, e.ID, time.Now()); err != nil && r.Context().Err() == nil {
 			slog.Warn("could not record a story opening", "error", err)
 		}
+		if err := a.Store.markSharesOpened(r.Context(), current(r).User.ID, e.ID, time.Now()); err != nil && r.Context().Err() == nil {
+			slog.Warn("could not record a shared story opening", "error", err)
+		}
 	}
 	follow, err := storyFollowForEntry(r.Context(), a.Store.DB, current(r).User.ID, id)
 	if err != nil {
@@ -823,6 +841,17 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := page{Title: e.Title, Kind: "story", Story: e, StoryFollowing: follow}
+	if p.StoryShares, err = a.Store.storyShares(r.Context(), current(r).User.ID, e.ID); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if p.ShareRecipients, err = a.Store.shareRecipients(r.Context(), current(r).User.ID); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if r.URL.Query().Get("notice") == "sent" {
+		p.Notice = "Sent. It will wait on their From your people shelf."
+	}
 	if !e.FullStory && (e.articleBlocked || r.URL.Query().Get("notice") == "article-blocked") {
 		p.Notice = articleBlockedNotice
 	} else if r.URL.Query().Get("notice") == "article-feed" && !e.FullStory {
@@ -1114,9 +1143,13 @@ func (a *App) admin(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) accountPage(w http.ResponseWriter, r *http.Request, kind, title string) {
 	p := page{Title: title, Kind: kind, Notice: notice(r)}
+	var err error
+	if p.ShareAccept, err = a.Store.acceptsShares(r.Context(), current(r).User.ID); err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	if current(r).User.Owner {
 		p.InterestSearchEnabled = a.interestSearch != nil
-		var err error
 		p.Members, err = a.Store.Members(r.Context())
 		if err != nil {
 			a.fail(w, r, err)

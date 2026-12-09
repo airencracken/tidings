@@ -110,7 +110,7 @@ Bind a reachable interface and allow the port for remote access.
 The host key is stored in the data directory by default.
 Set TIDINGS_SSH_HOST_KEY to use another private key file.
 
-Use Tab to change shelves, Enter to open a story, and m, s, or x to mark read, save, or skip.
+Use Tab to change shelves, including From your people, Enter to open a story, and m, s, or x to mark read, save, or skip.
 Press q to quit.
 
 @bye

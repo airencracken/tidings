@@ -4,6 +4,12 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## Unreleased
+
+Send a story to someone in your household with a short note. It waits on their From your people shelf, and they can read that story without following its source. Recipients can dismiss it, senders can withdraw it until it is opened, and anyone can turn off receiving stories under Your account. The SSH reader and the reading-shelf API (`shelf=shared`) include the new shelf, and personal exports list the stories you sent and received.
+
+Back up your data directory before upgrading to schema 19.
+
 ## 0.19.0
 
 Follow a developing story for two weeks. The Following shelf groups its original coverage and possible follow-ups and counts unread updates. Download a selection of your saved stories as an EPUB.

@@ -67,7 +67,10 @@ var migrationV17 string
 //go:embed migration_v18.sql
 var migrationV18 string
 
-const currentSchema = 18
+//go:embed migration_v19.sql
+var migrationV19 string
+
+const currentSchema = 19
 
 type Store struct {
 	DB        *sql.DB
@@ -237,6 +240,9 @@ END;`)
 	}
 	if err == nil && version < 18 {
 		_, err = tx.Exec(migrationV18)
+	}
+	if err == nil && version < 19 {
+		_, err = tx.Exec(migrationV19)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
@@ -538,8 +544,10 @@ func (s *Store) Entry(ctx context.Context, uid, id int64) (Entry, error) {
 func readEntry(ctx context.Context, db entryQueryer, uid, id int64) (Entry, error) {
 	var e Entry
 	var topics string
-	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),f.title, ` + entryTopics + ` FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND (` + visible + ` OR coalesce(st.saved,0)=1)`
-	err := db.QueryRowContext(ctx, q, uid, id, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics)
+	// A story sent by another member is readable on its own; ViaShare tells
+	// the story page not to offer controls that reach the rest of its source.
+	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),f.title, ` + entryTopics + `,NOT (` + visible + ` OR coalesce(st.saved,0)=1) FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND ` + readableStory
+	err := db.QueryRowContext(ctx, q, uid, uid, uid, id, uid, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics, &e.ViaShare)
 	if err == nil {
 		e.Topics = decodeTopics(topics)
 		var body, rich string
@@ -576,13 +584,13 @@ func (s *Store) SetState(ctx context.Context, uid, id int64, field string, value
 	if unskip != "" {
 		values = "?,0"
 	}
-	q := `INSERT INTO states(user_id,entry_id,` + field + unskip + `) SELECT ?,e.id,` + values + ` FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND (` + visible + ` OR coalesce(st.saved,0)=1) ON CONFLICT(user_id,entry_id) DO UPDATE SET ` + update
+	q := `INSERT INTO states(user_id,entry_id,` + field + unskip + `) SELECT ?,e.id,` + values + ` FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND ` + readableStory + ` ON CONFLICT(user_id,entry_id) DO UPDATE SET ` + update
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, q, uid, value, uid, id, uid, uid)
+	res, err := tx.ExecContext(ctx, q, uid, value, uid, id, uid, uid, uid)
 	if err != nil {
 		return err
 	}
@@ -693,6 +701,9 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
  )`, id, f.ID, e.Key, e.URL); err != nil {
 				return err
 			}
+			if err = moveRestoredStoryData(ctx, tx, id, f.ID, e.Key, e.URL); err != nil {
+				return err
+			}
 			if _, err = tx.ExecContext(ctx, `DELETE FROM entries WHERE import_owner IS NOT NULL AND feed_id=? AND original_key=? AND url=? AND EXISTS(SELECT 1 FROM entries real WHERE real.feed_id=entries.feed_id AND real.key=entries.original_key AND real.url=entries.url AND real.import_owner IS NULL)`, f.ID, e.Key, e.URL); err != nil {
 				return err
 			}
@@ -765,6 +776,10 @@ type Export struct {
 	GroupFeeds   []Feed      `json:"household_feeds,omitempty"`
 	Stories      []Entry     `json:"stories"`
 	Groups       []FeedGroup `json:"feed_groups"`
+	// Stories passed between members. They name other members, so a personal
+	// import reads them but never recreates them.
+	SharedWithYou []sharedExport `json:"shared_with_you,omitempty"`
+	YouShared     []sharedExport `json:"you_shared,omitempty"`
 }
 
 func (s *Store) Export(ctx context.Context, u User) (Export, error) {
@@ -821,6 +836,9 @@ func (s *Store) Export(ctx context.Context, u User) (Export, error) {
 		return out, err
 	}
 	sourceRows.Close()
+	if out.SharedWithYou, out.YouShared, err = exportShares(ctx, tx, u.ID); err != nil {
+		return out, err
+	}
 	return out, tx.Commit()
 }
 
