@@ -1230,5 +1230,101 @@
     "after": "{{else}}",
     "package": "./internal/reader",
     "run": "^TestSendStoryToHouseholdThroughRouter$"
+  },
+  {
+    "name": "only the owner can change a highlight's note",
+    "file": "internal/reader/highlights.go",
+    "before": "WHERE id=? AND user_id=?`, note, now.Unix(), id, uid))",
+    "after": "WHERE id=? AND (user_id=? OR 1=1)`, note, now.Unix(), id, uid))",
+    "package": "./internal/reader",
+    "run": "^TestHighlightOwnership$"
+  },
+  {
+    "name": "only the owner can delete a highlight",
+    "file": "internal/reader/highlights.go",
+    "before": "`DELETE FROM highlights WHERE id=? AND user_id=?`",
+    "after": "`DELETE FROM highlights WHERE id=? AND (user_id=? OR 1=1)`",
+    "package": "./internal/reader",
+    "run": "^TestHighlightOwnership$"
+  },
+  {
+    "name": "a story shows only the reader's own highlights",
+    "file": "internal/reader/highlights.go",
+    "before": " WHERE user_id=? AND entry_id=? ORDER BY id`, uid, entry)",
+    "after": " WHERE (user_id=? OR 1=1) AND entry_id=? ORDER BY id`, uid, entry)",
+    "package": "./internal/reader",
+    "run": "^TestHighlightOwnership$"
+  },
+  {
+    "name": "highlights require a saved story",
+    "file": "internal/reader/highlights.go",
+    "before": "\tif !story.Saved {\n\t\treturn 0, errHighlightSave",
+    "after": "\tif false && !story.Saved {\n\t\treturn 0, errHighlightSave",
+    "package": "./internal/reader",
+    "run": "^TestHighlightRejectsAdversarialInput$"
+  },
+  {
+    "name": "a highlight must be found in the story text",
+    "file": "internal/reader/highlights.go",
+    "before": "\tif !span.Found {\n\t\treturn 0, errHighlightMissing",
+    "after": "\tif false && !span.Found {\n\t\treturn 0, errHighlightMissing",
+    "package": "./internal/reader",
+    "run": "^TestHighlightRejectsAdversarialInput$"
+  },
+  {
+    "name": "highlight limits hold",
+    "file": "internal/reader/highlights.go",
+    "before": "\tif onStory >= maxHighlightsPerStory || total >= maxHighlightsPerMember {",
+    "after": "\tif onStory > maxHighlightsPerStory || total >= maxHighlightsPerMember {",
+    "package": "./internal/reader",
+    "run": "^TestHighlightLimitsHoldUnderConcurrency$"
+  },
+  {
+    "name": "highlight notes have a length limit",
+    "file": "internal/reader/highlights.go",
+    "before": "\tif utf8.RuneCountInString(raw) > maxHighlightNote {",
+    "after": "\tif utf8.RuneCountInString(raw) > maxHighlightNote*4 {",
+    "package": "./internal/reader",
+    "run": "^TestHighlightRejectsAdversarialInput$"
+  },
+  {
+    "name": "imported highlights are validated",
+    "file": "internal/reader/highlights.go",
+    "before": "\t\tif sources[h.FeedID] == \"\" || h.Key == \"\"",
+    "after": "\t\tif h.Key == \"\"",
+    "package": "./internal/reader",
+    "run": "^TestHighlightsExportAndRestore$"
+  },
+  {
+    "name": "reading packs include only the reader's own highlights",
+    "file": "internal/reader/reading_pack.go",
+    "before": "`SELECT id,quote,prefix,suffix,note FROM highlights WHERE user_id=? AND entry_id=? ORDER BY id`",
+    "after": "`SELECT id,quote,prefix,suffix,note FROM highlights WHERE (user_id=? OR 1=1) AND entry_id=? ORDER BY id`",
+    "package": "./internal/reader",
+    "run": "^TestHighlightsInReadingPack$"
+  },
+  {
+    "name": "anchoring ignores whitespace between renders",
+    "file": "internal/reader/highlight_anchor.go",
+    "before": "\treturn unicode.IsSpace(r) || r == '\\u00ad'",
+    "after": "\treturn r == '\\u00ad'",
+    "package": "./internal/reader",
+    "run": "^(TestOrphanedHighlightsAreListedNotLost|TestHighlightAnchoringRoundTripsProperty)$"
+  },
+  {
+    "name": "marks never land on whitespace-only text",
+    "file": "internal/reader/highlight_anchor.go",
+    "before": "\t\t\tif strings.TrimFunc(segment.Text, ignorable) != \"\" {",
+    "after": "\t\t\tif true {",
+    "package": "./internal/reader",
+    "run": "^TestHighlightAcrossElementsAndEscapedText$"
+  },
+  {
+    "name": "anchors prefer the passage with matching context",
+    "file": "internal/reader/highlight_anchor.go",
+    "before": "\t\t\tif score > bestScore {",
+    "after": "\t\t\tif score >= bestScore {",
+    "package": "./internal/reader",
+    "run": "^TestLocateQuoteEdgeCases$"
   }
 ]

@@ -1,0 +1,32 @@
+{{define "story-highlights"}}{{if or .Highlights .Story.Saved}}<section class="story-highlights" id="highlights" aria-labelledby="highlights-title">
+<h2 id="highlights-title">Your highlights</h2>
+{{if .Highlights}}<ol class="highlight-list">{{range .Highlights}}<li>
+  <blockquote class="highlight-quote">{{.Quote}}</blockquote>
+  {{if .Found}}<p><a href="#highlight-{{.ID}}">Show in story</a></p>{{else}}<p class="field-help highlight-orphan">Not found in the current text of this story. Tidings keeps it here.</p>{{end}}
+  {{if .Note}}<p class="highlight-note">{{.Note}}</p>{{end}}
+  <div class="story-actions">
+    <details class="highlight-edit"><summary>{{if .Note}}Edit note{{else}}Add a note{{end}}</summary><form method="post" action="/highlights/{{.ID}}/note"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="return_to" value="{{$.ReturnTo}}"><label for="highlight-note-{{.ID}}">Private note</label><textarea id="highlight-note-{{.ID}}" name="note" maxlength="1000" rows="3">{{.Note}}</textarea><button class="button secondary" type="submit">Save note</button></form></details>
+    <form method="post" action="/highlights/{{.ID}}/delete"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="return_to" value="{{$.ReturnTo}}"><button class="text-button" type="submit" aria-label="Delete highlight: {{.Quote}}">Delete highlight</button></form>
+  </div>
+</li>{{end}}</ol>{{end}}
+{{if .Story.Saved}}<details class="highlight-form" id="add-highlight" data-highlight-form><summary>Highlight a passage</summary><form method="post" action="/story/{{.Story.ID}}/highlights"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><label for="highlight-quote">Passage</label><textarea id="highlight-quote" name="quote" maxlength="1000" rows="3" required data-highlight-quote></textarea><p class="field-help">Use the exact words from the story. Selecting text in the story fills this in.</p><input type="hidden" name="prefix" value="" data-highlight-prefix><input type="hidden" name="suffix" value="" data-highlight-suffix><label for="highlight-note">A private note (optional)</label><textarea id="highlight-note" name="note" maxlength="1000" rows="3"></textarea><button class="button secondary" type="submit">Save highlight</button></form></details>
+<div class="highlight-bar" role="region" aria-label="Highlight selection" data-highlight-bar hidden><button type="button" class="button" data-highlight-selection>Highlight selection</button></div>{{end}}
+</section>{{else}}<p class="field-help story-highlight-hint">Save this story for later to highlight passages and keep private notes.</p>{{end}}{{end}}
+
+{{define "highlights"}}
+<div class="page-heading"><div><h1>Highlights</h1><p class="lede">Passages you marked in saved stories, with your private notes.</p></div></div>
+{{if .HighlightStories}}<ol class="following-list highlight-stories">
+  {{range $story := .HighlightStories}}<li class="paper"><div class="highlight-story">
+    <h2>{{if .Available}}<a href="{{storyLocation .EntryID "" "/highlights"}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
+    <p>{{.Source}}{{if not .Available}} · No longer on your shelves{{end}}</p>
+    <ul class="highlight-list">{{range .Highlights}}<li>
+      <blockquote class="highlight-quote">{{.Quote}}</blockquote>
+      {{if .Note}}<p class="highlight-note">{{.Note}}</p>{{end}}
+      {{if and $story.Available (not .Found)}}<p class="field-help highlight-orphan">Not found in the current text.</p>{{end}}
+      <div class="story-actions">{{if and $story.Available .Found}}<a href="{{storyLocation $story.EntryID "" "/highlights"}}#highlight-{{.ID}}">Show in story</a>{{end}}<form method="post" action="/highlights/{{.ID}}/delete"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="return_to" value="/highlights"><button class="text-button" type="submit" aria-label="Delete highlight: {{.Quote}}">Delete highlight</button></form></div>
+    </li>{{end}}</ul>
+  </div></li>{{end}}
+</ol>
+{{template "share-pages" .}}
+{{else}}<div class="paper empty-state"><h2>No highlights yet</h2><p>Open a story on your Saved shelf and highlight a passage. It will be listed here with your note.</p></div>{{end}}
+{{end}}

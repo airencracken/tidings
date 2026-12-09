@@ -70,7 +70,10 @@ var migrationV18 string
 //go:embed migration_v19.sql
 var migrationV19 string
 
-const currentSchema = 19
+//go:embed migration_v20.sql
+var migrationV20 string
+
+const currentSchema = 20
 
 type Store struct {
 	DB        *sql.DB
@@ -243,6 +246,9 @@ END;`)
 	}
 	if err == nil && version < 19 {
 		_, err = tx.Exec(migrationV19)
+	}
+	if err == nil && version < 20 {
+		_, err = tx.Exec(migrationV20)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
@@ -780,6 +786,8 @@ type Export struct {
 	// import reads them but never recreates them.
 	SharedWithYou []sharedExport `json:"shared_with_you,omitempty"`
 	YouShared     []sharedExport `json:"you_shared,omitempty"`
+	// Private highlights, tied to stories by source ID and story key.
+	Highlights []highlightExport `json:"highlights,omitempty"`
 }
 
 func (s *Store) Export(ctx context.Context, u User) (Export, error) {
@@ -820,7 +828,7 @@ func (s *Store) Export(ctx context.Context, u User) (Export, error) {
 		return out, err
 	}
 	rows.Close()
-	sourceRows, err := tx.QueryContext(ctx, `SELECT DISTINCT f.id,f.url,f.title FROM feeds f WHERE EXISTS(SELECT 1 FROM entries e JOIN states st ON st.entry_id=e.id WHERE e.feed_id=f.id AND st.user_id=?) OR EXISTS(SELECT 1 FROM feed_group_members gm JOIN feed_groups g ON g.id=gm.group_id WHERE gm.feed_id=f.id AND g.user_id=?) ORDER BY f.id`, u.ID, u.ID)
+	sourceRows, err := tx.QueryContext(ctx, `SELECT DISTINCT f.id,f.url,f.title FROM feeds f WHERE EXISTS(SELECT 1 FROM entries e JOIN states st ON st.entry_id=e.id WHERE e.feed_id=f.id AND st.user_id=?) OR EXISTS(SELECT 1 FROM feed_group_members gm JOIN feed_groups g ON g.id=gm.group_id WHERE gm.feed_id=f.id AND g.user_id=?) OR EXISTS(SELECT 1 FROM entries e JOIN highlights h ON h.entry_id=e.id WHERE e.feed_id=f.id AND h.user_id=?) ORDER BY f.id`, u.ID, u.ID, u.ID)
 	if err != nil {
 		return out, err
 	}
@@ -837,6 +845,9 @@ func (s *Store) Export(ctx context.Context, u User) (Export, error) {
 	}
 	sourceRows.Close()
 	if out.SharedWithYou, out.YouShared, err = exportShares(ctx, tx, u.ID); err != nil {
+		return out, err
+	}
+	if out.Highlights, err = exportHighlights(ctx, tx, u.ID); err != nil {
 		return out, err
 	}
 	return out, tx.Commit()

@@ -8,7 +8,9 @@ upgrade, and keep that copy if you might return to an older version.
 
 Send a story to someone in your household with a short note. It waits on their From your people shelf, and they can read that story without following its source. Recipients can dismiss it, senders can withdraw it until it is opened, and anyone can turn off receiving stories under Your account. The SSH reader and the reading-shelf API (`shelf=shared`) include the new shelf, and personal exports list the stories you sent and received.
 
-Back up your data directory before upgrading to schema 19.
+Highlight passages in saved stories and add private notes. Highlights stay anchored when an article is re-rendered, are listed rather than lost if its text changes, and appear in the Highlights view, in reading-pack EPUBs and in personal exports. Selecting text works with a mouse, touch or keyboard; typing the passage works without JavaScript.
+
+Back up your data directory before upgrading to schema 20.
 
 ## 0.19.0
 

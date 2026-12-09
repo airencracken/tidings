@@ -87,7 +87,7 @@ func storyLocation(id int64, action, returnTo string) string {
 
 // shelfPages are the finite pages outside the reading table that a story
 // can return to.
-var shelfPages = map[string]string{"/shared": "From your people", "/shared/sent": "stories you sent"}
+var shelfPages = map[string]string{"/shared": "From your people", "/shared/sent": "stories you sent", "/highlights": "your highlights"}
 
 func shelfPageBack(raw string) *url.URL {
 	u := navigation.Local(raw)

@@ -67,7 +67,7 @@ func cleanShareNote(raw string) (string, error) {
 		if r == '\t' {
 			return ' '
 		}
-		if unicode.IsControl(r) || r == ' ' || r == ' ' {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
 			return -1
 		}
 		return r
@@ -310,7 +310,10 @@ func (s *Store) setAcceptsShares(ctx context.Context, uid int64, accept bool) er
 // the publisher's canonical entry when it reappears. Existing rows win.
 func moveRestoredStoryData(ctx context.Context, tx *sql.Tx, canonical, feed int64, key, address string) error {
 	const restored = `SELECT id FROM entries WHERE import_owner IS NOT NULL AND feed_id=? AND original_key=? AND url=?`
-	_, err := tx.ExecContext(ctx, `UPDATE OR IGNORE shared_stories SET entry_id=? WHERE entry_id IN (`+restored+`)`, canonical, feed, key, address)
+	if _, err := tx.ExecContext(ctx, `UPDATE OR IGNORE shared_stories SET entry_id=? WHERE entry_id IN (`+restored+`)`, canonical, feed, key, address); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE highlights SET entry_id=? WHERE entry_id IN (`+restored+`)`, canonical, feed, key, address)
 	return err
 }
 

@@ -91,6 +91,10 @@ type page struct {
 	SharedNew       bool
 	ShareAccept     bool
 
+	Highlights       []highlight
+	HighlightStories []highlightStory
+	ArticleHTML      template.HTML
+
 	FactorEnabled                                      bool
 	FactorContent                                      template.HTML
 	TimezoneControl                                    displaytime.Preference
@@ -394,6 +398,9 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /shared/sent", a.sentShelf)
 	a.mux.HandleFunc("POST /shared/{id}/{action}", a.changeShare)
 	a.mux.HandleFunc("POST /account/sharing", a.saveSharePreference)
+	a.mux.HandleFunc("POST /story/{id}/highlights", a.addHighlight)
+	a.mux.HandleFunc("GET /highlights", a.highlightsPage)
+	a.mux.HandleFunc("POST /highlights/{id}/{action}", a.changeHighlight)
 	a.mux.HandleFunc("POST /read-page", a.readPage)
 	a.mux.HandleFunc("POST /refresh", a.refresh)
 	a.mux.HandleFunc("POST /account/refresh", a.forceRefresh)
@@ -849,6 +856,17 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	highlights, err := a.Store.storyHighlights(r.Context(), current(r).User.ID, e.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	images, err := a.Store.ImagesEnabled(r.Context())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	p.ArticleHTML, p.Highlights = markHighlights(string(renderArticle(e, images)), highlights)
 	if r.URL.Query().Get("notice") == "sent" {
 		p.Notice = "Sent. It will wait on their From your people shelf."
 	}

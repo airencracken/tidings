@@ -605,6 +605,64 @@ db.commit()
   assert.equal(await page.locator('details.filter-disclosure').evaluate(disclosure=>disclosure.open),true);
   assert.equal(await page.locator('#tag').inputValue(),'research');
   assert.ok(await page.locator('.story-row').count()>0);
+  // Highlights: select text with a pointer, by touch, or type the passage.
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto(origin+'/story/6');
+  assert.equal(await page.locator('script[src="/static/highlights.js"]').count(),0);
+  assert.ok(await page.getByText('Save this story for later to highlight passages',{exact:false}).isVisible());
+  await act(page.getByRole('button',{name:'Save for later',exact:true}), 'click');
+  await page.goto(origin+'/story/6');
+  const selectWords = async (target, words) => target.evaluate(words => {
+    const body = document.querySelector('[data-highlight-root]');
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.data.indexOf(words);
+      if (at < 0) continue;
+      const range = document.createRange(); range.setStart(node, at); range.setEnd(node, at + words.length);
+      const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
+      return true;
+    }
+    return false;
+  }, words);
+  assert.ok(await selectWords(page, 'the ideas behind them'));
+  const highlightBar = page.getByRole('button',{name:'Highlight selection',exact:true});
+  await highlightBar.waitFor({state:'visible'});
+  await highlightBar.click();
+  assert.equal(await page.getByLabel('Passage',{exact:true}).inputValue(),'the ideas behind them');
+  assert.ok(await page.evaluate(() => document.activeElement?.id === 'highlight-note'));
+  await page.keyboard.type('Ask about this <em>at lunch</em>');
+  await act(page.getByRole('button',{name:'Save highlight',exact:true}), 'click');
+  assert.match(new URL(page.url()).hash,/^#highlight-\d+$/);
+  assert.equal(await page.locator('mark.highlight').textContent(),'the ideas behind them');
+  assert.ok(await page.locator('.story-highlights .highlight-note').getByText('Ask about this <em>at lunch</em>',{exact:true}).isVisible());
+  // Keyboard only: open the form, type the passage, and submit.
+  await page.locator('#add-highlight > summary').focus();
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Passage',{exact:true}).focus();
+  await page.keyboard.type('small discoveries');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Typed by hand');
+  await page.keyboard.press('Tab');
+  const firstHighlight = page.url();
+  await Promise.all([page.waitForURL(url => /#highlight-\d+$/.test(url.hash) && url.href !== firstHighlight), page.keyboard.press('Enter')]);
+  assert.equal(await page.locator('mark.highlight').count(),2);
+  const touchContext = await browser.newContext({storageState:await context.storageState(),hasTouch:true,isMobile:true,viewport:{width:375,height:800}});
+  const touch = await touchContext.newPage();
+  touch.on('pageerror',error=>errors.push(String(error)));
+  await touch.goto(origin+'/story/6');
+  assert.ok(await selectWords(touch, 'everyday work'));
+  const touchBar = touch.getByRole('button',{name:'Highlight selection',exact:true});
+  await touchBar.waitFor({state:'visible'});
+  await touchBar.tap();
+  assert.equal(await touch.getByLabel('Passage',{exact:true}).inputValue(),'everyday work');
+  assert.ok(await touch.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1),'story with highlights overflows on a phone');
+  await touchContext.close();
+  await page.goto(origin+'/highlights');
+  assert.ok(await page.getByRole('link',{name:'Test story 05: understanding our tools',exact:true}).isVisible());
+  assert.equal(await page.locator('.highlight-stories .highlight-quote').count(),2);
+  const highlightPack = await page.request.post(origin+'/account/reading-pack',{form:{csrf:await page.locator('input[name="csrf"]').first().inputValue(),story:'6'}});
+  assert.equal(highlightPack.status(),200);
+  assert.equal(highlightPack.headers()['content-type'],'application/epub+zip');
   const screenshotDir = process.env.TIDINGS_SCREENSHOT_DIR;
   if(screenshotDir) await mkdir(screenshotDir,{recursive:true});
   const welcomeContext=await browser.newContext();
@@ -627,7 +685,7 @@ db.commit()
     await act(page.getByLabel('Color theme',{exact:true}), 'selectOption', theme);
     for(const width of [375,768,1024,1440]) {
       await page.setViewportSize({width,height:1000});
-      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/shared','/shared/sent']) {
+      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights']) {
         await page.goto(origin+route);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1),`${route} overflows at ${width} in ${theme}`);
         if(screenshotDir && route==='/account/invitations' && [375,1440].includes(width))await page.screenshot({path:path.join(screenshotDir,`invitations-${theme}-${width}.png`),fullPage:true});
@@ -661,6 +719,14 @@ db.commit()
   assert.ok(await plain.getByRole('heading',{name:'Cebu Daily News',exact:true}).isVisible());
   assert.equal(await plain.getByRole('heading',{name:'CalMatters',exact:true}).count(),0);
 
+  // Highlights work without JavaScript by typing the passage.
+  await plain.goto(origin+'/story/6');
+  await act(plain.getByLabel('Passage',{exact:true}), 'fill', 'A closer look');
+  await act(plain.getByLabel('A private note (optional)',{exact:true}), 'fill', 'No script needed');
+  await act(plain.getByRole('button',{name:'Save highlight',exact:true}), 'click');
+  assert.equal(await plain.locator('mark.highlight').count(),3);
+  await plain.goto(origin+'/highlights');
+  assert.ok(await plain.getByText('No script needed',{exact:true}).isVisible());
   await plain.goto(origin+'/groups');
   await act(plain.getByLabel('Name',{exact:true}), 'fill', 'Without JavaScript');
   await act(plain.getByRole('button',{name:'Create feed group',exact:true}), 'click');
@@ -712,7 +778,7 @@ db.commit()
   await plainContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, both themes, and nine routes at four widths.');
+  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, highlights by pointer, touch, keyboard and without JavaScript, both themes, and eleven routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);

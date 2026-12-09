@@ -39,7 +39,7 @@ func (a *App) downloadReadingPack(w http.ResponseWriter, r *http.Request) {
 		ids = append(ids, id)
 	}
 
-	entries, err := a.Store.readingPackEntries(r.Context(), current(r).User.ID, ids)
+	entries, notes, err := a.Store.readingPackEntries(r.Context(), current(r).User.ID, ids)
 	if errors.Is(err, sql.ErrNoRows) {
 		a.problem(w, r, http.StatusNotFound, "A selected story is no longer on your saved shelf.", nil)
 		return
@@ -50,7 +50,7 @@ func (a *App) downloadReadingPack(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var book bytes.Buffer
-	if err := writeReadingPack(&book, entries, time.Now()); err != nil {
+	if err := writeReadingPack(&book, entries, notes, time.Now()); err != nil {
 		a.fail(w, r, err)
 		return
 	}
@@ -61,31 +61,106 @@ func (a *App) downloadReadingPack(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(book.Bytes())
 }
 
-func (s *Store) readingPackEntries(ctx context.Context, user int64, ids []int64) ([]Entry, error) {
+// readingPackEntries reads the chosen saved stories and the reader's own
+// highlights on them.
+func (s *Store) readingPackEntries(ctx context.Context, user int64, ids []int64) ([]Entry, map[int64][]highlight, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer tx.Rollback()
 	entries := make([]Entry, 0, len(ids))
+	notes := map[int64][]highlight{}
 	for _, id := range ids {
 		entry, err := readEntry(ctx, tx, user, id)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if !entry.Saved {
-			return nil, sql.ErrNoRows
+			return nil, nil, sql.ErrNoRows
 		}
 		entries = append(entries, entry)
+		rows, err := tx.QueryContext(ctx, `SELECT id,quote,prefix,suffix,note FROM highlights WHERE user_id=? AND entry_id=? ORDER BY id`, user, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		for rows.Next() {
+			h := highlight{EntryID: id}
+			if err := rows.Scan(&h.ID, &h.Quote, &h.Prefix, &h.Suffix, &h.Note); err != nil {
+				rows.Close()
+				return nil, nil, err
+			}
+			notes[id] = append(notes[id], h)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return nil, nil, err
+		}
 	}
-	return entries, tx.Commit()
+	return entries, notes, tx.Commit()
+}
+
+type packSegment struct {
+	Text    string
+	Mark    bool
+	Anchors []int
+}
+
+type packNote struct {
+	Number int
+	Quote  string
+	Note   []string
+	Found  bool
 }
 
 type packChapter struct {
 	Number             int
 	Title, Source, URL string
-	Paragraphs         [][]string
+	Paragraphs         [][][]packSegment
 	FullStory          bool
+	Notes              []packNote
+}
+
+// packHighlights marks a chapter's highlights in its plain-text paragraphs
+// and numbers them for the chapter's notes section.
+func packHighlights(paragraphs [][]string, highlights []highlight) ([][][]packSegment, []packNote) {
+	var pieces []string
+	for _, lines := range paragraphs {
+		pieces = append(pieces, lines...)
+	}
+	var joined strings.Builder
+	for _, piece := range pieces {
+		joined.WriteString(piece)
+	}
+	text := []rune(joined.String())
+	spans := make([]textSpan, len(highlights))
+	notes := make([]packNote, len(highlights))
+	for i, h := range highlights {
+		spans[i] = locateQuote(text, h.anchor())
+		notes[i] = packNote{Number: i + 1, Quote: packText(h.Quote, 8000), Found: spans[i].Found}
+		for _, line := range strings.Split(packText(h.Note, 8000), "\n") {
+			if line = strings.TrimSpace(line); line != "" {
+				notes[i].Note = append(notes[i].Note, line)
+			}
+		}
+	}
+	segments := segmentPieces(pieces, spans)
+	out := make([][][]packSegment, len(paragraphs))
+	next := 0
+	for p, lines := range paragraphs {
+		for range lines {
+			var line []packSegment
+			for _, segment := range segments[next] {
+				part := packSegment{Text: segment.Text, Mark: len(segment.Marks) > 0}
+				for _, start := range segment.Starts {
+					part.Anchors = append(part.Anchors, start+1)
+				}
+				line = append(line, part)
+			}
+			out[p] = append(out[p], line)
+			next++
+		}
+	}
+	return out, notes
 }
 
 func packText(value string, limit int) string {
@@ -112,7 +187,7 @@ func packParagraphs(body string) [][]string {
 	return paragraphs
 }
 
-func writeReadingPack(dst io.Writer, entries []Entry, now time.Time) error {
+func writeReadingPack(dst io.Writer, entries []Entry, highlights map[int64][]highlight, now time.Time) error {
 	id, _ := token.New()
 	book := struct {
 		ID, Modified string
@@ -129,9 +204,10 @@ func writeReadingPack(dst io.Writer, entries []Entry, now time.Time) error {
 		if body == "" {
 			body = packText(readerText(entry.BodyHTML, 64000), 64000)
 		}
+		paragraphs, notes := packHighlights(packParagraphs(body), highlights[entry.ID])
 		book.Chapters = append(book.Chapters, packChapter{
 			Number: i + 1, Title: title, Source: packText(entry.Source, 2048), URL: address,
-			Paragraphs: packParagraphs(body), FullStory: entry.FullStory,
+			Paragraphs: paragraphs, FullStory: entry.FullStory, Notes: notes,
 		})
 	}
 	z := zip.NewWriter(dst)
@@ -175,9 +251,10 @@ var readingPackTemplates = template.Must(template.New("reading-pack").Parse(`
 {{define "EPUB/contents.xhtml"}}<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en"><head><title>Contents</title></head><body><nav epub:type="toc" id="contents"><h1>Contents</h1><ol>{{range .Chapters}}<li><a href="story-{{.Number}}.xhtml">{{.Title}}</a></li>{{end}}</ol></nav></body></html>{{end}}
 {{define "chapter"}}<?xml version="1.0" encoding="UTF-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{{.Title}}</title></head><body>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{{.Title}}</title>{{if .Notes}}<style>mark.highlight { background-color: #fbe8a6; color: inherit; } section.notes { margin-top: 2em; padding-top: 1em; border-top: 1px solid #999; } section.notes blockquote { margin: 0 0 .4em 0; padding-left: .8em; border-left: 3px solid #e2c34d; }</style>{{end}}</head><body>
 <h1>{{.Title}}</h1>{{if .Source}}<p>{{.Source}}</p>{{end}}
 {{if not .FullStory}}<p>Feed excerpt</p>{{end}}
-{{range .Paragraphs}}<p>{{range $line, $text := .}}{{if $line}}<br/>{{end}}{{$text}}{{end}}</p>{{else}}<p>This source did not provide any story text.</p>{{end}}
+{{range .Paragraphs}}<p>{{range $line, $segments := .}}{{if $line}}<br/>{{end}}{{range $segments}}{{range .Anchors}}<span id="highlight-{{.}}"></span>{{end}}{{if .Mark}}<mark class="highlight">{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{end}}</p>{{else}}<p>This source did not provide any story text.</p>{{end}}
+{{if .Notes}}<section class="notes"><h2>Highlights and notes</h2><ol>{{range .Notes}}<li id="note-{{.Number}}"><blockquote>{{if .Found}}<a href="#highlight-{{.Number}}">{{.Quote}}</a>{{else}}{{.Quote}}{{end}}</blockquote>{{if not .Found}}<p><em>Not found in this copy of the story.</em></p>{{end}}{{if .Note}}<p>{{range $i, $line := .Note}}{{if $i}}<br/>{{end}}{{$line}}{{end}}</p>{{end}}</li>{{end}}</ol></section>{{end}}
 {{if .URL}}<p><a href="{{.URL}}">Open original story</a></p>{{end}}</body></html>{{end}}
 `))

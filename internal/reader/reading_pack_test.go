@@ -132,7 +132,7 @@ func TestReadingPackDropsUnsafeLinksAndEmbeds(t *testing.T) {
 	err := writeReadingPack(&book, []Entry{
 		{Title: "Test", URL: "javascript:alert(1)", BodyHTML: `<p>Readable text</p><img src="https://example.org/pixel"><script>alert("tracking")</script>`},
 		{Title: "Nope", URL: "https://user:password@example.org/"},
-	}, time.Unix(20, 0))
+	}, nil, time.Unix(20, 0))
 	if err != nil {
 		t.Fatal(err)
 	}

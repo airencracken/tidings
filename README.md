@@ -193,6 +193,22 @@ owner's, starts with the household table off. Turn it on under **Your account**
 to add those stories to your reading table and a Household shelf. Read and saved
 markers stay yours. Stories you saved for later are kept when you stop following.
 
+## Highlights and notes
+
+On a story you saved for later, select a passage and choose **Highlight
+selection**, or open **Highlight a passage** and type or paste the exact words.
+Add a private note if you like. Highlights show as marks in the reading copy
+and in a list under the story, where you can edit the note or delete the
+highlight. **Highlights** on the reading table lists them story by story.
+Highlights are private to your account.
+
+Tidings remembers each passage by its words and a little of the text around
+it, so it stays in place when the article is re-rendered or rewrapped. If the
+words themselves change, for example after **Get full story** replaces the feed
+excerpt, the highlight is listed as not found in the current text instead of
+being lost. Selecting text needs JavaScript; typing the passage and the
+Highlights list work without it.
+
 ## From your people
 
 To pass a story to someone else in your household, open it and choose **Send
@@ -214,12 +230,14 @@ stories** under **Your account** if you would rather not receive any.
 For offline reading, open **Saved for later**, expand **Download a reading
 pack**, and choose up to 30 stories from that page. Tidings builds an EPUB with
 a table of contents and original story links. It uses your cached full text
-when available and the saved feed excerpt otherwise. You can download another
-pack from the next page of your shelf.
+when available and the saved feed excerpt otherwise. Your highlights appear as
+marks in each chapter, followed by the highlighted passages and your notes. You
+can download another pack from the next page of your shelf.
 
 Under **Your account** you can download your subscriptions as OPML or all your
 reading data, including subscriptions, tags, groups, reading markers, text
-from stories you marked, and the stories you sent or received with their notes.
+from stories you marked, your highlights and notes, and the stories you sent or
+received with their notes.
 Importing a file never recreates stories passed between members. Small downloads are a single JSON file. For a large
 ZIP download, unzip it and merge the numbered JSON files in order.
 Each import supports up to 16 MiB, 10,000 marked stories, 2,000 sources and 100

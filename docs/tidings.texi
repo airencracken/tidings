@@ -60,6 +60,8 @@ Open Following to see possible follow-ups, hide matches, stop following, or rene
 Open Saved for later, expand Download a reading pack, and select up to
 30 stories from the current page. Download EPUB uses your cached full text
 or the feed excerpt.
+Highlights on those stories appear as marks with a notes section at the
+end of each chapter.
 
 @node Restore rehearsal
 @chapter Restore rehearsal

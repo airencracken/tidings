@@ -397,3 +397,18 @@ html[data-page-width="full"] { --page-width: 100vw; }
 .share-story .checkbox { margin: 0; }
 .share-story .checkbox input { inline-size: auto; }
 textarea { display: block; inline-size: 100%; min-inline-size: 0; box-sizing: border-box; border: 1px solid var(--comfy-control-border); border-radius: 6px; padding: 10px 12px; color: var(--ink); background: var(--paper); font: inherit; resize: vertical; }
+
+mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color: inherit; border-radius: 2px; padding: 0 .05em; }
+.highlight-anchor { scroll-margin-block-start: 6rem; }
+.story-highlights { margin-block-start: 2rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--line); }
+.story-highlights h2 { font-size: 1.15rem; }
+.highlight-list { padding-inline-start: 1.2rem; display: grid; gap: 1rem; }
+.highlight-quote { margin: 0; padding: .1rem 0 .1rem .8rem; border-inline-start: 3px solid color-mix(in srgb, #f2d15c 80%, var(--line)); overflow-wrap: anywhere; }
+.highlight-note { margin: .4rem 0; white-space: pre-line; overflow-wrap: anywhere; }
+.highlight-orphan { margin: .3rem 0; }
+.highlight-form { margin-block-start: 1rem; }
+.highlight-edit form { margin-block-start: .5rem; }
+.highlight-bar { position: fixed; inset-inline: 0; inset-block-end: max(1rem, env(safe-area-inset-bottom)); display: flex; justify-content: center; z-index: 4; pointer-events: none; }
+.highlight-bar[hidden] { display: none; }
+.highlight-bar .button { pointer-events: auto; box-shadow: 0 2px 10px rgb(0 0 0 / .2); }
+.highlight-stories .highlight-story { inline-size: 100%; }
