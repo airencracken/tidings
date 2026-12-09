@@ -44,6 +44,11 @@ type Entry struct {
 	// ViaShare marks a story the reader can open only because another
 	// member sent it to them.
 	ViaShare bool `json:"-"`
+	// AudioURL, AudioType and AudioDuration describe a podcast episode the
+	// feed attached. Members' browsers play it from the publisher.
+	AudioURL      string `json:"-"`
+	AudioType     string `json:"-"`
+	AudioDuration int64  `json:"-"`
 
 	OtherVersions []StoryVersion `json:"-"`
 }
@@ -53,11 +58,12 @@ type ParsedFeed struct {
 	Entries []Entry
 }
 type xmlText struct {
-	Text   string `xml:",chardata"`
-	Inner  string `xml:",innerxml"`
-	Type   string `xml:"type,attr"`
-	URL    string `xml:"url,attr"`
-	Medium string `xml:"medium,attr"`
+	Text     string `xml:",chardata"`
+	Inner    string `xml:",innerxml"`
+	Type     string `xml:"type,attr"`
+	URL      string `xml:"url,attr"`
+	Medium   string `xml:"medium,attr"`
+	Duration string `xml:"duration,attr"`
 }
 
 func (t xmlText) value() string {
@@ -110,6 +116,8 @@ type xmlEntry struct {
 	Date       string     `xml:"date"`
 	Categories []xmlTopic `xml:"category"`
 	Subjects   []xmlTopic `xml:"subject"`
+	// Duration is itunes:duration.
+	Duration string `xml:"duration"`
 }
 
 func WebURL(raw string) (string, error) {
@@ -284,5 +292,6 @@ func normalizeEntry(x xmlEntry, base string, now time.Time) (Entry, bool) {
 		key = link
 	}
 	sum := sha256.Sum256([]byte(key))
-	return Entry{Key: hex.EncodeToString(sum[:]), Title: title, URL: CleanArticleURL(link), BodyHTML: articleHTML(body, link, func(address string) string { return address }), Body: readerText(body, 64000), ImageURL: entryImage(x, body, base), Published: stamp.Unix(), Topics: publisherTopics(x)}, true
+	audio := entryEpisode(x, base)
+	return Entry{AudioURL: audio.URL, AudioType: audio.Type, AudioDuration: audio.Duration, Key: hex.EncodeToString(sum[:]), Title: title, URL: CleanArticleURL(link), BodyHTML: articleHTML(body, link, func(address string) string { return address }), Body: readerText(body, 64000), ImageURL: entryImage(x, body, base), Published: stamp.Unix(), Topics: publisherTopics(x)}, true
 }

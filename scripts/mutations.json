@@ -386,8 +386,8 @@
   {
     "name": "stable publication dates",
     "file": "internal/reader/store.go",
-    "before": "body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url WHERE entries.import_owner IS NULL RETURNING id`",
-    "after": "body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url,published=excluded.published WHERE entries.import_owner IS NULL RETURNING id`",
+    "before": "image_url=excluded.image_url,audio_url=excluded.audio_url,audio_type=excluded.audio_type,audio_duration=excluded.audio_duration WHERE entries.import_owner IS NULL RETURNING id`",
+    "after": "image_url=excluded.image_url,audio_url=excluded.audio_url,audio_type=excluded.audio_type,audio_duration=excluded.audio_duration,published=excluded.published WHERE entries.import_owner IS NULL RETURNING id`",
     "package": "./internal/reader",
     "run": "^TestRefreshIdempotentAndDatesStable$"
   },
@@ -1326,5 +1326,125 @@
     "after": "\t\t\tif score >= bestScore {",
     "package": "./internal/reader",
     "run": "^TestLocateQuoteEdgeCases$"
+  },
+  {
+    "name": "episode addresses must be public hosts",
+    "file": "internal/reader/podcasts.go",
+    "before": "\tif ip, err := netip.ParseAddr(host); err == nil && !publicIP(ip) {",
+    "after": "\tif ip, err := netip.ParseAddr(host); err == nil && !publicIP(ip) && false {",
+    "package": "./internal/reader",
+    "run": "^TestEpisodeURLRejectsAdversarialAddresses$"
+  },
+  {
+    "name": "episode addresses refuse localhost names",
+    "file": "internal/reader/podcasts.go",
+    "before": "strings.HasSuffix(host, \".localhost\") || strings.HasSuffix(host, \".local\") || strings.HasSuffix(host, \".internal\") || ",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestEpisodeURLRejectsAdversarialAddresses$"
+  },
+  {
+    "name": "episodes must be audio",
+    "file": "internal/reader/podcasts.go",
+    "before": "\t\tif kind != \"\" && !strings.HasPrefix(kind, \"audio/\") || c.medium != \"\" && c.medium != \"audio\" {",
+    "after": "\t\tif false {",
+    "package": "./internal/reader",
+    "run": "^TestParseFeedFindsEpisodes$"
+  },
+  {
+    "name": "listening positions need a readable story",
+    "file": "internal/reader/podcasts.go",
+    "before": "LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND `+readableStory, uid, entry, uid, uid, uid)",
+    "after": "LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND (1=1 OR `+readableStory+`)`, uid, entry, uid, uid, uid)",
+    "package": "./internal/reader",
+    "run": "^TestEpisodeThroughRouter$"
+  },
+  {
+    "name": "the Listening shelf lists only the member's own positions",
+    "file": "internal/reader/podcasts.go",
+    "before": " WHERE lp.user_id=? AND e.audio_url<>'' AND `+readableStory+`",
+    "after": " WHERE (lp.user_id=? OR 1=1) AND e.audio_url<>'' AND `+readableStory+`",
+    "package": "./internal/reader",
+    "run": "^TestEpisodeThroughRouter$"
+  },
+  {
+    "name": "the Listening shelf hides unreadable episodes",
+    "file": "internal/reader/podcasts.go",
+    "before": " WHERE lp.user_id=? AND e.audio_url<>'' AND `+readableStory+` ORDER BY",
+    "after": " WHERE lp.user_id=? AND e.audio_url<>'' AND (1=1 OR `+readableStory+`) ORDER BY",
+    "package": "./internal/reader",
+    "run": "^TestListeningShelfIsFiniteAndFollowsAccess$"
+  },
+  {
+    "name": "positions are clamped to the episode",
+    "file": "internal/reader/podcasts.go",
+    "before": "\t\tposition = min(position, duration)",
+    "after": "\t\tposition = position + 0*duration",
+    "package": "./internal/reader",
+    "run": "^TestListeningInputParsing$"
+  },
+  {
+    "name": "positions refuse NaN and negatives",
+    "file": "internal/reader/podcasts.go",
+    "before": "\tif err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {\n\t\treturn 0, errListeningPosition",
+    "after": "\tif err != nil {\n\t\treturn 0, errListeningPosition",
+    "package": "./internal/reader",
+    "run": "^TestListeningInputParsing$"
+  },
+  {
+    "name": "playback speed must be listed",
+    "file": "internal/reader/podcasts.go",
+    "before": "\t\tif percent == allowed && math.Abs(value*100-float64(percent)) < 0.001 {",
+    "after": "\t\tif percent > 0 || percent == allowed {",
+    "package": "./internal/reader",
+    "run": "^TestListeningInputParsing$"
+  },
+  {
+    "name": "finished episodes leave the Listening shelf",
+    "file": "internal/reader/podcasts.go",
+    "before": "\tif position < 1 || duration > 0 && position >= duration-finishedSlack {",
+    "after": "\tif position < 1 {",
+    "package": "./internal/reader",
+    "run": "^TestEpisodeThroughRouter$"
+  },
+  {
+    "name": "listening positions stay bounded",
+    "file": "internal/reader/podcasts.go",
+    "before": "LIMIT -1 OFFSET ?)`, uid, uid, maxListening)",
+    "after": "LIMIT -1 OFFSET ?)`, uid, uid, maxListening*2)",
+    "package": "./internal/reader",
+    "run": "^TestListeningSavesAreAtomicAndBounded$"
+  },
+  {
+    "name": "imported listening positions are validated",
+    "file": "internal/reader/podcasts.go",
+    "before": "\t\tif sources[l.FeedID] == \"\" || l.Key == \"\"",
+    "after": "\t\tif l.Key == \"\"",
+    "package": "./internal/reader",
+    "run": "^TestListeningExportAndRestore$"
+  },
+  {
+    "name": "only episode pages allow media",
+    "file": "internal/reader/podcasts.go",
+    "before": "\tif address == \"\" || err != nil {\n\t\treturn policy",
+    "after": "\tif err != nil {\n\t\treturn policy",
+    "package": "./internal/reader",
+    "run": "^TestHTTPEpisodePolicyNamesOneHost$"
+  },
+  {
+    "name": "plain HTTP media names one host",
+    "file": "internal/reader/podcasts.go",
+    "before": "\t\tmedia = \"http://\" + u.Host + \" https:\"",
+    "after": "\t\tmedia = \"http: https:\"",
+    "package": "./internal/reader",
+    "run": "^TestHTTPEpisodePolicyNamesOneHost$"
+  },
+  {
+    "name": "the base policy has no media source",
+    "file": "internal/reader/app.go",
+    "before": "const basePolicy = \"default-src 'none'; style-src",
+    "after": "const basePolicy = \"media-src *; default-src 'none'; style-src",
+    "package": "./internal/reader",
+    "run": "^TestHTTPEpisodePolicyNamesOneHost$"
   }
 ]

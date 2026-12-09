@@ -209,6 +209,31 @@ excerpt, the highlight is listed as not found in the current text instead of
 being lost. Selecting text needs JavaScript; typing the passage and the
 Highlights list work without it.
 
+## Podcasts
+
+When a feed attaches an audio file to a story, the story page shows a player
+and the episode length if the feed gives it. The audio streams from the
+publisher straight to your browser. Tidings never downloads, stores or proxies
+it, and it fetches nothing extra to play it. The player loads nothing until you
+press play.
+
+Tidings saves where you are in each episode while you listen, when you pause and
+when you leave the page, and picks up from there next time. **Listening** on the
+reading table lists the episodes you started and have not finished. Your
+playback speed is saved for your account. Positions and speed belong to you
+alone and are part of your personal export. Playing and resuming need
+JavaScript. Choosing a speed works without it.
+
+Tidings only accepts audio addresses that use `http` or `https` on the standard
+web ports. It rejects addresses with credentials, `localhost`-style names, and
+private or local IP addresses, so a feed cannot point your browser at your own
+network. Story pages with an episode add `media-src https:` to their Content
+Security Policy, plus the publisher's own host when the episode uses plain
+HTTP. Every other page allows no media at all. Podcast hosts often send audio
+through tracking and CDN redirects to other hosts, so a policy naming only the
+first host would stop playback. The SSH reader shows the episode address and
+length below the story.
+
 ## From your people
 
 To pass a story to someone else in your household, open it and choose **Send
@@ -236,8 +261,8 @@ can download another pack from the next page of your shelf.
 
 Under **Your account** you can download your subscriptions as OPML or all your
 reading data, including subscriptions, tags, groups, reading markers, text
-from stories you marked, your highlights and notes, and the stories you sent or
-received with their notes.
+from stories you marked, your highlights and notes, podcast listening positions
+and speed, and the stories you sent or received with their notes.
 Importing a file never recreates stories passed between members. Small downloads are a single JSON file. For a large
 ZIP download, unzip it and merge the numbered JSON files in order.
 Each import supports up to 16 MiB, 10,000 marked stories, 2,000 sources and 100

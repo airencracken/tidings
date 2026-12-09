@@ -73,7 +73,32 @@ var migrationV19 string
 //go:embed migration_v20.sql
 var migrationV20 string
 
-const currentSchema = 20
+//go:embed migration_v21.sql
+var migrationV21 string
+
+const currentSchema = 21
+
+// episodeColumns are the entries columns schema 21 adds for podcast episodes.
+var episodeColumns = []struct{ name, definition string }{
+	{"audio_url", "TEXT NOT NULL DEFAULT '' CHECK(length(audio_url)<=2048)"},
+	{"audio_type", "TEXT NOT NULL DEFAULT '' CHECK(length(audio_type)<=70)"},
+	{"audio_duration", "INTEGER NOT NULL DEFAULT 0 CHECK(audio_duration BETWEEN 0 AND 360000)"},
+}
+
+func addEpisodeColumns(tx *sql.Tx) error {
+	for _, column := range episodeColumns {
+		var present int
+		if err := tx.QueryRow(`SELECT count(*) FROM pragma_table_info('entries') WHERE name=?`, column.name).Scan(&present); err != nil {
+			return err
+		}
+		if present == 0 {
+			if _, err := tx.Exec("ALTER TABLE entries ADD COLUMN " + column.name + " " + column.definition); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 
 type Store struct {
 	DB        *sql.DB
@@ -249,6 +274,12 @@ END;`)
 	}
 	if err == nil && version < 20 {
 		_, err = tx.Exec(migrationV20)
+	}
+	if err == nil && version < 21 {
+		err = addEpisodeColumns(tx)
+	}
+	if err == nil && version < 21 {
+		_, err = tx.Exec(migrationV21)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
@@ -552,8 +583,8 @@ func readEntry(ctx context.Context, db entryQueryer, uid, id int64) (Entry, erro
 	var topics string
 	// A story sent by another member is readable on its own; ViaShare tells
 	// the story page not to offer controls that reach the rest of its source.
-	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),f.title, ` + entryTopics + `,NOT (` + visible + ` OR coalesce(st.saved,0)=1) FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND ` + readableStory
-	err := db.QueryRowContext(ctx, q, uid, uid, uid, id, uid, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics, &e.ViaShare)
+	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),f.title, ` + entryTopics + `,NOT (` + visible + ` OR coalesce(st.saved,0)=1),e.audio_url,e.audio_type,e.audio_duration FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND ` + readableStory
+	err := db.QueryRowContext(ctx, q, uid, uid, uid, id, uid, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics, &e.ViaShare, &e.AudioURL, &e.AudioType, &e.AudioDuration)
 	if err == nil {
 		e.Topics = decodeTopics(topics)
 		var body, rich string
@@ -663,7 +694,7 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 				return err
 			}
 			var id int64
-			err = tx.QueryRowContext(ctx, `INSERT INTO entries(feed_id,key,title,url,body,body_html,image_url,published) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(feed_id,key) DO UPDATE SET title=excluded.title,url=excluded.url,body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url WHERE entries.import_owner IS NULL RETURNING id`, f.ID, e.Key, e.Title, e.URL, e.Body, e.BodyHTML, e.ImageURL, e.Published).Scan(&id)
+			err = tx.QueryRowContext(ctx, `INSERT INTO entries(feed_id,key,title,url,body,body_html,image_url,published,audio_url,audio_type,audio_duration) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(feed_id,key) DO UPDATE SET title=excluded.title,url=excluded.url,body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url,audio_url=excluded.audio_url,audio_type=excluded.audio_type,audio_duration=excluded.audio_duration WHERE entries.import_owner IS NULL RETURNING id`, f.ID, e.Key, e.Title, e.URL, e.Body, e.BodyHTML, e.ImageURL, e.Published, e.AudioURL, e.AudioType, e.AudioDuration).Scan(&id)
 			if err == sql.ErrNoRows {
 				continue
 			}
@@ -788,6 +819,9 @@ type Export struct {
 	YouShared     []sharedExport `json:"you_shared,omitempty"`
 	// Private highlights, tied to stories by source ID and story key.
 	Highlights []highlightExport `json:"highlights,omitempty"`
+	// Podcast listening positions and the chosen playback speed in percent.
+	Listening      []listeningExport `json:"listening,omitempty"`
+	ListeningSpeed int               `json:"listening_speed,omitempty"`
 }
 
 func (s *Store) Export(ctx context.Context, u User) (Export, error) {
@@ -828,7 +862,7 @@ func (s *Store) Export(ctx context.Context, u User) (Export, error) {
 		return out, err
 	}
 	rows.Close()
-	sourceRows, err := tx.QueryContext(ctx, `SELECT DISTINCT f.id,f.url,f.title FROM feeds f WHERE EXISTS(SELECT 1 FROM entries e JOIN states st ON st.entry_id=e.id WHERE e.feed_id=f.id AND st.user_id=?) OR EXISTS(SELECT 1 FROM feed_group_members gm JOIN feed_groups g ON g.id=gm.group_id WHERE gm.feed_id=f.id AND g.user_id=?) OR EXISTS(SELECT 1 FROM entries e JOIN highlights h ON h.entry_id=e.id WHERE e.feed_id=f.id AND h.user_id=?) ORDER BY f.id`, u.ID, u.ID, u.ID)
+	sourceRows, err := tx.QueryContext(ctx, `SELECT DISTINCT f.id,f.url,f.title FROM feeds f WHERE EXISTS(SELECT 1 FROM entries e JOIN states st ON st.entry_id=e.id WHERE e.feed_id=f.id AND st.user_id=?) OR EXISTS(SELECT 1 FROM feed_group_members gm JOIN feed_groups g ON g.id=gm.group_id WHERE gm.feed_id=f.id AND g.user_id=?) OR EXISTS(SELECT 1 FROM entries e JOIN highlights h ON h.entry_id=e.id WHERE e.feed_id=f.id AND h.user_id=?) OR EXISTS(SELECT 1 FROM entries e JOIN listening_positions lp ON lp.entry_id=e.id WHERE e.feed_id=f.id AND lp.user_id=?) ORDER BY f.id`, u.ID, u.ID, u.ID, u.ID)
 	if err != nil {
 		return out, err
 	}
@@ -846,6 +880,9 @@ func (s *Store) Export(ctx context.Context, u User) (Export, error) {
 	sourceRows.Close()
 	if out.SharedWithYou, out.YouShared, err = exportShares(ctx, tx, u.ID); err != nil {
 		return out, err
+	}
+	if out.Listening, out.ListeningSpeed, err = exportListening(ctx, tx, u.ID); err != nil {
+		return Export{}, err
 	}
 	if out.Highlights, err = exportHighlights(ctx, tx, u.ID); err != nil {
 		return out, err

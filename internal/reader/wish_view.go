@@ -219,6 +219,14 @@ func (m wishModel) View() tea.View {
 			state += "  [skipped]"
 		}
 		body = source + state + "\n\n" + body + "\n\n" + wishText(m.story.URL, false)
+		if m.story.AudioURL != "" {
+			// The terminal cannot play audio; show where to find it.
+			episode := "Episode"
+			if m.story.AudioDuration > 0 {
+				episode += " (" + clock(m.story.AudioDuration) + ")"
+			}
+			body += "\n" + episode + ": " + wishText(m.story.AudioURL, false)
+		}
 		lines := strings.Split(ansi.Hardwrap(body, width, true), "\n")
 		start := min(m.offset, max(0, len(lines)-room))
 		content = lines[start:]

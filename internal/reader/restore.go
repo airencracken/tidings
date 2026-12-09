@@ -100,6 +100,9 @@ func validateExport(data Export) error {
 	if err := validateHighlightExport(data.Highlights, sources); err != nil {
 		return err
 	}
+	if err := validateListeningExport(data.Listening, data.ListeningSpeed, sources); err != nil {
+		return err
+	}
 	names := map[string]bool{}
 	for _, g := range data.Groups {
 		if len(g.FeedIDs) > 2000 {
@@ -247,6 +250,9 @@ func (s *Store) RestorePersonal(ctx context.Context, u User, data Export) error 
 		}
 	}
 	if err = restoreHighlights(ctx, tx, u.ID, data.Highlights, ids); err != nil {
+		return err
+	}
+	if err = restoreListening(ctx, tx, u.ID, data.Listening, data.ListeningSpeed, ids); err != nil {
 		return err
 	}
 	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM feed_groups WHERE user_id=?", u.ID).Scan(&n); err != nil {

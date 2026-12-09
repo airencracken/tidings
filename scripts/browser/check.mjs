@@ -663,6 +663,60 @@ db.commit()
   const highlightPack = await page.request.post(origin+'/account/reading-pack',{form:{csrf:await page.locator('input[name="csrf"]').first().inputValue(),story:'6'}});
   assert.equal(highlightPack.status(),200);
   assert.equal(highlightPack.headers()['content-type'],'application/epub+zip');
+  // Podcasts: the episode plays from the publisher in the browser's own
+  // player, in a separate context whose publisher host is simulated.
+  const episode = spawnSync('python3', ['-c', `
+import sqlite3,sys
+db=sqlite3.connect(sys.argv[1],timeout=10)
+db.execute("UPDATE entries SET audio_url='https://media.example.org/episodes/six.wav',audio_type='audio/wav',audio_duration=40 WHERE id=6")
+db.commit()
+`, path.join(env.TIDINGS_DATA_DIR,'reader.db')], { encoding:'utf8' });
+  assert.equal(episode.status, 0, episode.stderr);
+  const silence = (() => {
+    const rate = 8000, seconds = 40, data = rate * seconds, wav = Buffer.alloc(44 + data, 128);
+    wav.write('RIFF',0); wav.writeUInt32LE(36 + data,4); wav.write('WAVEfmt ',8); wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22);
+    wav.writeUInt32LE(rate,24); wav.writeUInt32LE(rate,28); wav.writeUInt16LE(1,32); wav.writeUInt16LE(8,34); wav.write('data',36); wav.writeUInt32LE(data,40);
+    return wav;
+  })();
+  const audioContext = await browser.newContext({storageState:await context.storageState(),viewport:{width:1200,height:900}});
+  const mediaRequests = [];
+  await audioContext.route('https://media.example.org/**', route => {
+    mediaRequests.push(route.request());
+    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers()['range'] || '');
+    if (!range) return route.fulfill({status:200,contentType:'audio/wav',body:silence,headers:{'Accept-Ranges':'bytes'}});
+    const start = Number(range[1]), end = range[2] ? Math.min(Number(range[2]), silence.length-1) : silence.length-1;
+    return route.fulfill({status:206,contentType:'audio/wav',body:silence.subarray(start,end+1),headers:{'Accept-Ranges':'bytes','Content-Range':`bytes ${start}-${end}/${silence.length}`}});
+  });
+  const listener = await audioContext.newPage();
+
+  listener.on('pageerror',error=>errors.push(String(error)));
+  const episodeResponse = await listener.goto(origin+'/story/6');
+  assert.ok(episodeResponse.headers()['content-security-policy'].endsWith("; media-src https:"));
+  assert.equal(mediaRequests.length,0,'episode audio loaded before the member pressed play');
+  assert.ok(await listener.getByRole('heading',{name:'Episode 0:40',exact:true}).isVisible());
+  const player = listener.locator('audio[data-listening]');
+  await Promise.all([listener.waitForResponse(response => response.url().endsWith('/story/6/listening') && response.status()===204),
+    player.evaluate(async audio => { audio.muted = true; await audio.play(); audio.currentTime = 12; await new Promise(done => audio.addEventListener('seeked', done, {once:true})); audio.pause(); })]);
+  assert.ok(mediaRequests.length>0 && mediaRequests.every(request => !request.headers()['referer'] && !request.headers()['cookie']),'episode request carried a referrer or cookie');
+  assert.ok(await listener.getByRole('button',{name:'Set speed',exact:true}).isHidden(),'speed button shown with JavaScript');
+  await Promise.all([listener.waitForResponse(response => response.url().endsWith('/account/listening') && response.status()===204), listener.getByLabel('Playback speed',{exact:true}).selectOption('1.5')]);
+  assert.equal(await player.evaluate(audio => audio.playbackRate),1.5);
+  await listener.goto(origin+'/story/6');
+  assert.ok(await listener.getByText('You stopped at 0:12.',{exact:false}).isVisible());
+  assert.equal(await listener.getByLabel('Playback speed',{exact:true}).inputValue(),'1.5');
+  const resumed = await player.evaluate(async audio => { audio.muted = true; await audio.play(); await new Promise(done => setTimeout(done, 300)); audio.pause(); return {time: audio.currentTime, rate: audio.playbackRate}; });
+  assert.ok(resumed.time >= 12 && resumed.time < 20, `episode resumed at ${resumed.time}`);
+  assert.equal(resumed.rate,1.5);
+  await listener.goto(origin+'/listening');
+  assert.ok(await listener.getByRole('link',{name:'Test story 05: understanding our tools',exact:true}).isVisible());
+  assert.ok(await listener.getByText('0:12 of 0:40',{exact:false}).isVisible());
+  // Listening to the end finishes the episode and empties the shelf.
+  await listener.goto(origin+'/story/6');
+  await Promise.all([listener.waitForResponse(response => response.url().endsWith('/story/6/listening') && response.request().postData().includes('position=40') && response.status()===204),
+    player.evaluate(async audio => { audio.muted = true; await audio.play(); audio.currentTime = 39.5; await new Promise(done => audio.addEventListener('ended', done, {once:true})); })]);
+  await listener.goto(origin+'/listening');
+  assert.ok(await listener.getByText('Nothing in progress.',{exact:false}).isVisible());
+  await audioContext.close();
   const screenshotDir = process.env.TIDINGS_SCREENSHOT_DIR;
   if(screenshotDir) await mkdir(screenshotDir,{recursive:true});
   const welcomeContext=await browser.newContext();
@@ -685,7 +739,7 @@ db.commit()
     await act(page.getByLabel('Color theme',{exact:true}), 'selectOption', theme);
     for(const width of [375,768,1024,1440]) {
       await page.setViewportSize({width,height:1000});
-      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights']) {
+      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights','/listening']) {
         await page.goto(origin+route);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1),`${route} overflows at ${width} in ${theme}`);
         if(screenshotDir && route==='/account/invitations' && [375,1440].includes(width))await page.screenshot({path:path.join(screenshotDir,`invitations-${theme}-${width}.png`),fullPage:true});
@@ -727,6 +781,12 @@ db.commit()
   assert.equal(await plain.locator('mark.highlight').count(),3);
   await plain.goto(origin+'/highlights');
   assert.ok(await plain.getByText('No script needed',{exact:true}).isVisible());
+  // Playback speed works without JavaScript.
+  await plain.goto(origin+'/story/6');
+  await act(plain.getByLabel('Playback speed',{exact:true}), 'selectOption', '0.75');
+  await act(plain.getByRole('button',{name:'Set speed',exact:true}), 'click');
+  assert.equal(new URL(plain.url()).pathname,'/story/6');
+  assert.equal(await plain.getByLabel('Playback speed',{exact:true}).inputValue(),'0.75');
   await plain.goto(origin+'/groups');
   await act(plain.getByLabel('Name',{exact:true}), 'fill', 'Without JavaScript');
   await act(plain.getByRole('button',{name:'Create feed group',exact:true}), 'click');
@@ -778,7 +838,7 @@ db.commit()
   await plainContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, highlights by pointer, touch, keyboard and without JavaScript, both themes, and eleven routes at four widths.');
+  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, both themes, and twelve routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);

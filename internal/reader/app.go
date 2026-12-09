@@ -94,6 +94,11 @@ type page struct {
 	Highlights       []highlight
 	HighlightStories []highlightStory
 	ArticleHTML      template.HTML
+	// Podcast listening: the Listening shelf, and on a story page the
+	// member's saved position and playback speed in percent.
+	Listening         []listeningEpisode
+	ListeningPosition int64
+	ListeningSpeed    int
 
 	FactorEnabled                                      bool
 	FactorContent                                      template.HTML
@@ -168,7 +173,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		return nil, err
 	}
 	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 2), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, ctx: ctx, mux: http.NewServeMux()}
-	funcs := template.FuncMap{"backLabel": backLabel, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
+	funcs := template.FuncMap{"backLabel": backLabel, "episodeClock": clock, "speeds": func() []int { return listeningSpeeds }, "speedLabel": speedLabel, "speedValue": func(percent int) string { return strings.TrimSuffix(speedLabel(percent), "x") }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
 		"themePicker": func() template.HTML { return ui.ThemePicker(true) },
 		"palettes":    ui.Palettes,
 		"uploadLimit": func(name string) string {
@@ -272,8 +277,12 @@ func (a *App) cookie(w http.ResponseWriter, name, value string, age int) {
 	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: age, HttpOnly: true, Secure: a.config.SecureCookies, SameSite: http.SameSiteLaxMode})
 }
 
+// basePolicy is the Content-Security-Policy for every response. Story pages
+// with a podcast episode extend it with media-src; see storyPolicy.
+const basePolicy = "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", basePolicy)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Cache-Control", "no-store")
@@ -401,6 +410,9 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /story/{id}/highlights", a.addHighlight)
 	a.mux.HandleFunc("GET /highlights", a.highlightsPage)
 	a.mux.HandleFunc("POST /highlights/{id}/{action}", a.changeHighlight)
+	a.mux.HandleFunc("POST /story/{id}/listening", a.saveListeningPosition)
+	a.mux.HandleFunc("GET /listening", a.listeningPage)
+	a.mux.HandleFunc("POST /account/listening", a.saveListeningSpeed)
 	a.mux.HandleFunc("POST /read-page", a.readPage)
 	a.mux.HandleFunc("POST /refresh", a.refresh)
 	a.mux.HandleFunc("POST /account/refresh", a.forceRefresh)
@@ -867,6 +879,17 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.ArticleHTML, p.Highlights = markHighlights(string(renderArticle(e, images)), highlights)
+	if e.AudioURL != "" {
+		if p.ListeningPosition, err = a.Store.listeningPosition(r.Context(), current(r).User.ID, e.ID); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		if p.ListeningSpeed, err = a.Store.listeningSpeed(r.Context(), current(r).User.ID); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		w.Header().Set("Content-Security-Policy", storyPolicy(e.AudioURL))
+	}
 	if r.URL.Query().Get("notice") == "sent" {
 		p.Notice = "Sent. It will wait on their From your people shelf."
 	}

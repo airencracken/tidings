@@ -1,0 +1,18 @@
+{{define "story-audio"}}{{if .Story.AudioURL}}<section class="story-audio" aria-labelledby="episode-heading">
+  <h2 id="episode-heading" class="story-audio-heading">Episode{{if .Story.AudioDuration}} <span class="story-audio-length">{{episodeClock .Story.AudioDuration}}</span>{{end}}</h2>
+  <audio controls preload="none" data-listening="/story/{{.Story.ID}}/listening" data-position="{{.ListeningPosition}}" data-speed="{{.ListeningSpeed}}" data-csrf="{{.CSRF}}"><source src="{{.Story.AudioURL}}" type="{{.Story.AudioType}}"><a href="{{.Story.AudioURL}}" rel="noreferrer">Open the episode audio</a></audio>
+  <p class="story-audio-meta">{{if .ListeningPosition}}You stopped at {{episodeClock .ListeningPosition}}. Press play to carry on. {{end}}Plays from the publisher. <a href="{{.Story.AudioURL}}" rel="noreferrer">Open the audio file</a></p>
+  <form method="post" action="/account/listening" class="story-audio-speed" data-listening-speed>
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}">
+    <label for="listening-speed">Playback speed</label>
+    <select id="listening-speed" name="speed">{{range speeds}}<option value="{{speedValue .}}"{{if eq . $.ListeningSpeed}} selected{{end}}>{{speedLabel .}}</option>{{end}}</select>
+    <button type="submit" class="secondary">Set speed</button>
+  </form>
+</section>{{end}}{{end}}
+
+{{define "listening"}}<div class="page-heading"><div><h1>Listening</h1><p class="lede">Episodes you started and have not finished.</p></div></div>
+{{if .Listening}}<ol class="listening-list">{{range .Listening}}<li class="listening-row">
+  <a href="/story/{{.EntryID}}?return_to=%2Flistening">{{.Title}}</a>
+  <p class="listening-meta">{{.Source}} &middot; {{episodeClock .Position}}{{if .Duration}} of {{episodeClock .Duration}}{{end}}</p>
+  {{if .Duration}}<progress max="{{.Duration}}" value="{{.Position}}" aria-label="Listened {{episodeClock .Position}} of {{episodeClock .Duration}}"></progress>{{end}}
+</li>{{end}}</ol>{{template "share-pages" .}}{{else}}<p class="empty">Nothing in progress. Episodes you pause part way through appear here.</p>{{end}}{{end}}
