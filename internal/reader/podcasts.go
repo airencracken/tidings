@@ -252,7 +252,7 @@ func (s *Store) saveListening(ctx context.Context, uid, entry, position, reporte
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var known int64
 	var address string
 	err = tx.QueryRowContext(ctx, `SELECT e.audio_url,e.audio_duration FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND `+readableStory, uid, entry, uid, uid, uid).Scan(&address, &known)
@@ -298,7 +298,7 @@ func (s *Store) listeningShelf(ctx context.Context, uid int64, page int) ([]list
 	if err != nil {
 		return nil, false, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []listeningEpisode
 	for rows.Next() {
 		var e listeningEpisode
@@ -336,7 +336,7 @@ func exportListening(ctx context.Context, tx *sql.Tx, uid int64) ([]listeningExp
 	if err != nil {
 		return nil, 0, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []listeningExport
 	for rows.Next() {
 		var l listeningExport

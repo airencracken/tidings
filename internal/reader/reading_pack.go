@@ -87,8 +87,7 @@ func (s *Store) readingPackEntries(ctx context.Context, user int64, ids []int64)
 		for rows.Next() {
 			h := highlight{EntryID: id}
 			if err := rows.Scan(&h.ID, &h.Quote, &h.Prefix, &h.Suffix, &h.Note); err != nil {
-				rows.Close()
-				return nil, nil, err
+				return nil, nil, errors.Join(err, rows.Close())
 			}
 			notes[id] = append(notes[id], h)
 		}

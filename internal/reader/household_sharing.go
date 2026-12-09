@@ -90,7 +90,7 @@ func (s *Store) shareRecipients(ctx context.Context, uid int64) ([]User, error) 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []User
 	for rows.Next() {
 		var u User
@@ -128,7 +128,7 @@ func (s *Store) shareStory(ctx context.Context, sender, entry int64, recipients 
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var readable bool
 	err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
  WHERE e.id=? AND `+readableStory+`) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0)`,
@@ -202,7 +202,7 @@ func (s *Store) shareList(ctx context.Context, q string, uid int64, page int) ([
 	if err != nil {
 		return nil, false, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []sharedStory{}
 	for rows.Next() {
 		var item sharedStory
@@ -228,7 +228,7 @@ func (s *Store) storyShares(ctx context.Context, uid, entry int64) ([]sharedStor
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []sharedStory
 	for rows.Next() {
 		item := sharedStory{EntryID: entry}
@@ -339,7 +339,7 @@ func exportShares(ctx context.Context, tx *sql.Tx, uid int64) (received, sent []
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		var out []sharedExport
 		for rows.Next() {
 			var item sharedExport

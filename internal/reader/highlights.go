@@ -98,7 +98,7 @@ func (s *Store) createHighlight(ctx context.Context, uid, entry int64, raw textA
 	if err != nil {
 		return 0, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	story, err := readEntry(ctx, tx, uid, entry)
 	if err != nil {
 		return 0, err
@@ -136,7 +136,7 @@ func (s *Store) storyHighlights(ctx context.Context, uid, entry int64) ([]highli
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []highlight
 	for rows.Next() {
 		var h highlight
@@ -200,8 +200,7 @@ func (s *Store) highlightStories(ctx context.Context, uid int64, page int) ([]hi
 	for rows.Next() {
 		var story highlightStory
 		if err := rows.Scan(&story.EntryID, &story.Title, &story.Source); err != nil {
-			rows.Close()
-			return nil, false, err
+			return nil, false, errors.Join(err, rows.Close())
 		}
 		stories = append(stories, story)
 	}
@@ -251,7 +250,7 @@ func exportHighlights(ctx context.Context, tx *sql.Tx, uid int64) ([]highlightEx
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []highlightExport
 	for rows.Next() {
 		var h highlightExport
