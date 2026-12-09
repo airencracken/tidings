@@ -126,7 +126,7 @@
 
 {{define "catalog-follow"}}
 {{if .FollowedID}}
-<a href="/sources{{if .GroupScope}}?scope=household{{end}}#source-{{.FollowedID}}">Following <span class="sr-only">{{.Title}}</span></a>
+<a href="/source/{{.FollowedID}}{{if .GroupScope}}?scope=household{{end}}">Following <span class="sr-only">{{.Title}}</span></a>
 {{else}}
 <form action="/sources" method="post">
   {{template "catalog-source-inputs" .}}

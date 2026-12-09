@@ -149,5 +149,8 @@ func (a *App) sourceTags(w http.ResponseWriter, r *http.Request) {
 	if household {
 		to += "?scope=household"
 	}
+	if r.PostForm.Get("from") == "source" {
+		to = sourceLocation(id, household, "")
+	}
 	http.Redirect(w, r, to, 303)
 }

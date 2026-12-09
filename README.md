@@ -145,7 +145,17 @@ Choose your timezone under **Your account → Times and dates**. UTC is the
 default. The Account menu sets System, Light or Dark and a colour palette for
 this browser.
 
+Open **Layout** on the reading table to choose Standard, Wide or Full width.
+Page width follows your account. Story spacing stays with this browser,
+and open articles keep their own reading width.
+
 ## Feed groups and tags
+
+Open a source by name from a story or the Sources list to see its feed address,
+fetch status and follow controls. Choose **View stories** to read that source.
+For sources you follow, the same page links to phrase mutes and lets you edit tags.
+
+Open **Source rules** from a source page to preview or save keep and mute phrases. A story matches a keep phrase in its headline, publisher topics, or feed excerpt. Mutes take priority. Choose **Review unclear stories** to see items that matched neither rule when keep phrases are configured.
 
 From **Sources**, open **Mute phrases** on a source you follow. Add phrases
 such as `automatic transmission` or `dual clutch`, one per line. Tidings
@@ -165,6 +175,15 @@ source's folder in OPML exports.
 
 Groups only organise. They never share a source or its stories with anyone.
 
+## Followed stories
+
+Open a story and choose **Follow updates** to watch it for two weeks. The
+**Following** page keeps the original story, other versions, and possible
+follow-ups from sources you can open. Tidings looks for shared headline and
+article details as feeds refresh. Other versions can appear in the timeline
+without increasing the new-article count. You can hide a false match without
+skipping it elsewhere, stop following, or renew an ended follow.
+
 ## The household table
 
 The owner can keep a set of **Household sources**. Every account, including the
@@ -173,6 +192,12 @@ to add those stories to your reading table and a Household shelf. Read and saved
 markers stay yours. Stories you saved for later are kept when you stop following.
 
 ## Your data
+
+For offline reading, open **Saved for later**, expand **Download a reading
+pack**, and choose up to 30 stories from that page. Tidings builds an EPUB with
+a table of contents and original story links. It uses your cached full text
+when available and the saved feed excerpt otherwise. You can download another
+pack from the next page of your shelf.
 
 Under **Your account** you can download your subscriptions as OPML or all your
 reading data, including subscriptions, tags, groups, reading markers and text

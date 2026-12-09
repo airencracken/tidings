@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 )
 
 var (
@@ -13,7 +14,20 @@ var (
 	errArticleTooLarge = errors.New("article exceeds the size limit")
 	errArticleEmpty    = errors.New("no readable story found")
 	errArticleParse    = errors.New("article could not be extracted")
+	errArticleBlocked  = errors.New("publisher returned an access-denied page")
 )
+
+const articleBlockedNotice = "The publisher blocked full-story fetching. Read the feed excerpt below or open the original on the publisher’s site."
+
+// Require the shape of a denial page so stories discussing access errors
+// still go through extraction normally.
+func isArticleDenial(text string) bool {
+	text = strings.ToLower(strings.Join(strings.Fields(text[:min(len(text), 2048)]), " "))
+	text = strings.TrimPrefix(strings.TrimPrefix(text, "access denied "), "access denied ")
+	return (strings.HasPrefix(text, "you don't have permission to access ") ||
+		strings.HasPrefix(text, "you don't have permissions to access ")) &&
+		(strings.Contains(text, "reference #") || strings.Contains(text, "errors.edgesuite.net/"))
+}
 
 // Return only controlled text and structured log fields. Raw network errors may
 // contain article URLs, signed query values, or publisher-supplied text.
@@ -26,7 +40,7 @@ func articleFailure(err error) (message, reason string, status int) {
 		case http.StatusUnauthorized:
 			return "The publisher requires sign-in for this article (HTTP 401).", reason, status
 		case http.StatusForbidden:
-			return "The publisher refused this fetch (HTTP 403).", reason, status
+			return "The publisher refused this fetch (HTTP 403). Read the feed excerpt below or open the original on the publisher’s site.", reason, status
 		case http.StatusNotFound:
 			return "The publisher could not find this article (HTTP 404).", reason, status
 		case http.StatusTooManyRequests:
@@ -37,6 +51,8 @@ func articleFailure(err error) (message, reason string, status int) {
 	}
 	var network net.Error
 	switch {
+	case errors.Is(err, errArticleBlocked):
+		return articleBlockedNotice, "publisher-blocked", 0
 	case errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) && network.Timeout():
 		return "The publisher took too long to respond. Try again later.", "timeout", 0
 	case errors.Is(err, errArticleType):

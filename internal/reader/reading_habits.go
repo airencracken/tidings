@@ -69,10 +69,11 @@ FROM signals visit JOIN entries e ON e.id=visit.entry_id
 LEFT JOIN states st ON st.user_id=? AND st.entry_id=e.id
 LEFT JOIN story_variants v ON v.entry_id=e.id
 WHERE coalesce(st.skipped,0)=0 AND `+visible+` AND NOT `+storyMuted+`
+  AND NOT `+outsideSourceKeeps+`
   AND NOT `+storyVersionHasState("marker.skipped=1")+`
 ORDER BY strength DESC,visit.opened DESC,e.id DESC LIMIT 200`,
 		uid, since, now.Unix(), uid, since, now.Unix(), uid, uid, uid,
-		uid, uid, uid, uid, uid, uid, uid, uid)
+		uid, uid, uid, uid, uid, uid, uid, uid, uid)
 	if err != nil {
 		return nil, err
 	}

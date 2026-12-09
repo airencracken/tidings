@@ -52,7 +52,7 @@ func TestSourceMutesStayPrivateAndKeepSearchAndSaved(t *testing.T) {
 			t.Fatal("invalid rule accepted", w.Code)
 		}
 	}
-	if _, phrases, err := h.store.sourceMutes(t.Context(), 2, feed.ID); err != nil || !slices.Equal(phrases, []string{"Dual clutch"}) {
+	if _, phrases, _, err := h.store.sourceRules(t.Context(), 2, feed.ID); err != nil || !slices.Equal(phrases, []string{"Dual clutch"}) {
 		t.Fatal("failed replacement changed the saved rule", phrases, err)
 	}
 	if err := h.store.SetState(t.Context(), 2, muted, "saved", true); err != nil {

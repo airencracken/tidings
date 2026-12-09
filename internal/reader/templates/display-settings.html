@@ -1,0 +1,17 @@
+{{define "display-settings"}}
+<form class="display-width" action="/account/layout" method="post">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  {{if eq .Kind "home"}}<input type="hidden" name="return_to" value="{{.ReturnTo}}">{{end}}
+  <label for="page-width">Page width</label>
+  <select id="page-width" name="page_width">
+    <option value="standard"{{if eq .User.LayoutWidth "standard"}} selected{{end}}>Standard</option>
+    <option value="wide"{{if eq .User.LayoutWidth "wide"}} selected{{end}}>Wide</option>
+    <option value="full"{{if eq .User.LayoutWidth "full"}} selected{{end}}>Full width</option>
+  </select>
+  <button class="button secondary" type="submit">Save page width</button>
+</form>
+<div class="comfy-density" data-density-controls hidden role="group" aria-label="Story spacing in this browser">
+  <span>Story spacing</span><button type="button" data-density-choice="comfortable" aria-pressed="true">Comfortable</button>
+  <button type="button" data-density-choice="compact" aria-pressed="false">Compact</button>
+</div>
+{{end}}

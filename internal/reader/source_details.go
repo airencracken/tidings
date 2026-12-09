@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package reader
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"strconv"
+)
+
+type sourceDetail struct {
+	Feed
+	Following bool
+	Household bool
+}
+
+const sourceFollowing = `EXISTS(SELECT 1 FROM subscriptions s WHERE s.user_id=viewer.id AND s.feed_id=f.id)`
+const sourceHousehold = `EXISTS(SELECT 1 FROM group_feeds h WHERE h.feed_id=f.id)`
+const visibleSource = `(` + sourceFollowing + ` OR ` + sourceHousehold + ` OR EXISTS(
+ SELECT 1 FROM entries e JOIN states st ON st.entry_id=e.id
+ WHERE e.feed_id=f.id AND st.user_id=viewer.id AND st.saved=1))`
+
+func (s *Store) sourceDetails(ctx context.Context, user, id int64, household bool) (sourceDetail, error) {
+	var detail sourceDetail
+	var tags string
+	err := s.DB.QueryRowContext(ctx, `WITH viewer(id) AS (VALUES (?))
+SELECT f.id,f.url,f.title,f.checked,f.next_check,f.error,`+sourceFollowing+`,`+sourceHousehold+`,
+ CASE WHEN ? THEN (SELECT json_group_array(tag) FROM (
+   SELECT tag FROM household_tags t WHERE t.feed_id=f.id ORDER BY t.position,t.tag
+ )) ELSE (SELECT json_group_array(tag) FROM (
+   SELECT tag FROM subscription_tags t WHERE t.user_id=viewer.id AND t.feed_id=f.id ORDER BY t.position,t.tag
+ )) END
+FROM feeds f CROSS JOIN viewer WHERE f.id=? AND `+visibleSource, user, household, id).
+		Scan(&detail.ID, &detail.URL, &detail.Title, &detail.Checked, &detail.NextCheck, &detail.Error,
+			&detail.Following, &detail.Household, &tags)
+	if err != nil {
+		return sourceDetail{}, err
+	}
+	return detail, json.Unmarshal([]byte(tags), &detail.Tags)
+}
+
+func (s *Store) followSource(ctx context.Context, user, id int64) error {
+	var feed int64
+	return s.DB.QueryRowContext(ctx, `WITH viewer(id) AS (VALUES (?))
+INSERT INTO subscriptions(user_id,feed_id)
+SELECT viewer.id,f.id FROM feeds f CROSS JOIN viewer WHERE f.id=? AND `+visibleSource+`
+ON CONFLICT(user_id,feed_id) DO UPDATE SET feed_id=excluded.feed_id RETURNING feed_id`, user, id).Scan(&feed)
+}
+
+func sourceLocation(id int64, household bool, notice string) string {
+	q := url.Values{}
+	if household {
+		q.Set("scope", "household")
+	}
+	if notice != "" {
+		q.Set("notice", notice)
+	}
+	return (&url.URL{Path: "/source/" + strconv.FormatInt(id, 10), RawQuery: q.Encode()}).String()
+}
+
+func (a *App) showSource(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		a.problem(w, r, http.StatusNotFound, "", nil)
+		return
+	}
+	household := scope(r)
+	detail, err := a.Store.sourceDetails(r.Context(), current(r).User.ID, id, household)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && household && !detail.Household) {
+		a.problem(w, r, http.StatusNotFound, "", nil)
+		return
+	}
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.render(w, r, page{
+		Title: detail.Title, Kind: "source-detail", SourceDetail: detail, GroupScope: household, Notice: notice(r),
+	}, http.StatusOK)
+}
+
+func (a *App) followKnownSource(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		a.problem(w, r, http.StatusNotFound, "", nil)
+		return
+	}
+	uid := current(r).User.ID
+	err = a.Store.followSource(r.Context(), uid, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		a.problem(w, r, http.StatusNotFound, "", nil)
+		return
+	}
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.StartRefresh(uid, false)
+	http.Redirect(w, r, sourceLocation(id, false, "subscribed"), http.StatusSeeOther)
+}

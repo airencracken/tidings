@@ -12,11 +12,76 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 )
+
+func TestArticleDenialFallsBackToExcerpt(t *testing.T) {
+	const denial = `<html><head><title>Access Denied</title></head><body>
+<h1>Access Denied</h1><p>You don't have permission to access this resource.</p>
+<p>Reference #private-fixture</p></body></html>`
+	h := webHarness(t)
+	id := entryID(t, h.store, testSource(t, h.store, 2, "blocked-source", false))
+	path := fmt.Sprintf("/story/%d", id)
+	upstream := denial
+	h.app.Fetcher = &Fetcher{Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/html"}}, Body: io.NopCloser(strings.NewReader(upstream)), Request: r}, nil
+	})}}
+	checkExcerpt := func(w *httptest.ResponseRecorder, status int) {
+		t.Helper()
+		body := w.Body.String()
+		if w.Code != status || !strings.Contains(body, articleBlockedNotice) || !strings.Contains(body, "Read on example.org") ||
+			!strings.Contains(body, "Hello") || strings.Contains(body, "private-fixture") {
+			t.Fatalf("wanted safe feed fallback with status %d, got %d: %s", status, w.Code, body)
+		}
+	}
+	checkExcerpt(h.request(2, "POST", path+"/fetch", nil), http.StatusBadGateway)
+	if w := h.request(2, "POST", "/account/auto-fetch", url.Values{"enabled": {"true"}}); w.Code != http.StatusSeeOther {
+		t.Fatalf("could not enable automatic fetching: %d", w.Code)
+	}
+	raw := h.request(2, "POST", path+"/read?return_to=%2F%3Fview%3Dall", nil)
+	target, err := url.Parse(raw.Header().Get("Location"))
+	if raw.Code != http.StatusSeeOther || err != nil || target.Path != path || target.Query().Get("notice") != "article-blocked" || target.Query().Get("return_to") != "/?view=all" {
+		t.Fatalf("automatic fetch lost its fallback or return path: %d %v %v", raw.Code, target, err)
+	}
+	checkExcerpt(h.request(2, "GET", target.String(), nil), http.StatusOK)
+	var copies int
+	if err := h.store.DB.QueryRow("SELECT count(*) FROM article_copies").Scan(&copies); err != nil || copies != 0 {
+		t.Fatalf("denial page cached: %d copies, %v", copies, err)
+	}
+	// Upgrading from an earlier version should also recover the feed excerpt.
+	if err := h.store.saveArticle(t.Context(), 2, id, "You don't have permission to access this resource. Reference #private-fixture", denial); err != nil {
+		t.Fatal(err)
+	}
+	checkExcerpt(h.request(2, "GET", path, nil), http.StatusOK)
+	upstream = fullArticleFixture()
+	if w := h.request(2, "POST", path+"/fetch", nil); w.Code != http.StatusSeeOther {
+		t.Fatalf("could not replace a cached denial with the original article: %d", w.Code)
+	}
+	if w := h.request(2, "GET", path, nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "This is the original article") || strings.Contains(w.Body.String(), articleBlockedNotice) {
+		t.Fatalf("original article failed to render: %d", w.Code)
+	}
+}
+
+func TestArticleDenialRequiresDistinctivePublisherResponse(t *testing.T) {
+	for _, tc := range []struct {
+		text    string
+		blocked bool
+	}{
+		{"Access Denied\nAccess Denied\nYou don't have permissions to access this resource.\nReference #20", true},
+		{"You don't have permission to access this resource. https://errors.edgesuite.net/example", true},
+		{"You don't have permission to access this resource.", false},
+		{"Access Denied\nAn explainer about web errors including the phrase “You don't have permission to access this resource.” Reference #20", false},
+		{"A daily news story\nYou don't have permission to access this resource. Reference #20", false},
+	} {
+		if got := isArticleDenial(tc.text); got != tc.blocked {
+			t.Errorf("isArticleDenial(%q) = %t, want %t", tc.text, got, tc.blocked)
+		}
+	}
+}
 
 func TestArticleTLSCompatibilityAndVerification(t *testing.T) {
 	var mu sync.Mutex

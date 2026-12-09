@@ -1,5 +1,77 @@
 [
   {
+    "name": "expired followed stories stop gathering new coverage",
+    "file": "internal/reader/story_follow_matches.go",
+    "before": "WHERE f.ends>? AND",
+    "after": "WHERE (f.ends>? OR f.ends>0) AND",
+    "package": "./internal/reader",
+    "run": "^TestFollowedStoryEndsAndCanBeRenewed$"
+  },
+  {
+    "name": "following a story still honors source phrase mutes",
+    "file": "internal/reader/story_follow_matches.go",
+    "before": "AND NOT `+followerMuted+` AND NOT",
+    "after": "AND (`+followerMuted+` OR 1=1) AND NOT",
+    "package": "./internal/reader",
+    "run": "^TestStoryFollowingIsAtomicAndHonorsSourceMutes$"
+  },
+  {
+    "name": "follow-up matching requires specific shared evidence",
+    "file": "internal/reader/story_follow_matches.go",
+    "before": "(shared >= 5 && shared*5 >= shorter*4) ||",
+    "after": "(shared >= 5 && shared*5 >= shorter*4) || shorter >= 0 ||",
+    "package": "./internal/reader",
+    "run": "^TestStoryFollowingTracksVisibleCoverageAcrossPublishers$"
+  },
+  {
+    "name": "reading packs include only the current reader's saved stories",
+    "file": "internal/reader/reading_pack.go",
+    "before": "if !entry.Saved {",
+    "after": "if !entry.Saved && len(ids) == 0 {",
+    "package": "./internal/reader",
+    "run": "^TestReadingPackUsesOnlyCurrentReadersSavedCopies$"
+  },
+  {
+    "name": "EPUB media type is stored uncompressed",
+    "file": "internal/reader/reading_pack.go",
+    "before": "Name: \"mimetype\", Method: zip.Store",
+    "after": "Name: \"mimetype\", Method: zip.Deflate",
+    "package": "./internal/reader",
+    "run": "^TestReadingPackUsesOnlyCurrentReadersSavedCopies$"
+  },
+  {
+    "name": "required source phrases separate unclear stories",
+    "file": "internal/reader/source_mutes.go",
+    "before": "AND NOT tidings_story_muted(e.title,` + sourceKeepFields",
+    "after": "AND tidings_story_muted(e.title,` + sourceKeepFields",
+    "package": "./internal/reader",
+    "run": "^TestSourceKeepRulesPreviewAndUnclearShelf$"
+  },
+  {
+    "name": "publisher denial pages are rejected before article extraction",
+    "file": "internal/reader/articles.go",
+    "before": "if isArticleDenial(readerText(string(data), 1024)) {",
+    "after": "if false && isArticleDenial(readerText(string(data), 1024)) {",
+    "package": "./internal/reader",
+    "run": "^TestArticleDenialFallsBackToExcerpt$"
+  },
+  {
+    "name": "source details require a source visible to the reader",
+    "file": "internal/reader/source_details.go",
+    "before": "FROM feeds f CROSS JOIN viewer WHERE f.id=? AND `+visibleSource, user, household, id).",
+    "after": "FROM feeds f CROSS JOIN viewer WHERE f.id=?`, user, household, id).",
+    "package": "./internal/reader",
+    "run": "^TestSourceDetailsRespectVisibilityAndAllowFollowing$"
+  },
+  {
+    "name": "the session uses the account's saved page width",
+    "file": "internal/reader/auth.go",
+    "before": "coalesce(l.page_width,'standard')",
+    "after": "'standard'",
+    "package": "./internal/reader",
+    "run": "^TestReadingLayoutPersistsForOnlyTheCurrentReader$"
+  },
+  {
     "name": "phrase mutes stay specific to a source",
     "file": "internal/reader/story_topics.go",
     "before": "AND rule.feed_id=e.feed_id",

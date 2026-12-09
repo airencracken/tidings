@@ -21,18 +21,19 @@ const MaxFeedBytes = 4 << 20
 const MaxEntries = 1000
 
 type Entry struct {
-	ID        int64  `json:"id"`
-	FeedID    int64  `json:"feed_id"`
-	Key       string `json:"key"`
-	Title     string `json:"title"`
-	URL       string `json:"url"`
-	Body      string `json:"body"`
-	BodyHTML  string `json:"body_html,omitempty"`
-	FullStory bool   `json:"full_story,omitempty"`
-	ImageURL  string `json:"image_url,omitempty"`
-	Published int64  `json:"published"`
-	Read      bool   `json:"read"`
-	Saved     bool   `json:"saved"`
+	ID             int64  `json:"id"`
+	FeedID         int64  `json:"feed_id"`
+	Key            string `json:"key"`
+	Title          string `json:"title"`
+	URL            string `json:"url"`
+	Body           string `json:"body"`
+	BodyHTML       string `json:"body_html,omitempty"`
+	FullStory      bool   `json:"full_story,omitempty"`
+	articleBlocked bool
+	ImageURL       string `json:"image_url,omitempty"`
+	Published      int64  `json:"published"`
+	Read           bool   `json:"read"`
+	Saved          bool   `json:"saved"`
 	// Skipped is omitted when false, so exports without skips still import
 	// into earlier Tidings versions, and older exports import here.
 	Skipped              bool     `json:"skipped,omitempty"`

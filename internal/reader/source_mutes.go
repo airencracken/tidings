@@ -36,35 +36,92 @@ func parseSourceMutes(raw string) ([]string, error) {
 		}
 	}
 	if len(phrases) > 12 {
-		return nil, errors.New("Mute up to 12 phrases per source")
+		return nil, errors.New("Use up to 12 phrases per field")
 	}
 	return phrases, nil
 }
 
-func (s *Store) sourceMutes(ctx context.Context, user, feed int64) (string, []string, error) {
-	var title, phrases string
-	err := s.DB.QueryRowContext(ctx, `SELECT f.title,coalesce(m.phrases,'[]') FROM subscriptions sub
- JOIN feeds f ON f.id=sub.feed_id LEFT JOIN source_mutes m ON m.user_id=sub.user_id AND m.feed_id=sub.feed_id
- WHERE sub.user_id=? AND sub.feed_id=?`, user, feed).Scan(&title, &phrases)
-	return title, decodeTopics(phrases), err
+const sourceReviewView = "unclear"
+
+const outsideSourceKeeps = `EXISTS (SELECT 1 FROM source_keeps rule
+ WHERE rule.user_id=? AND rule.feed_id=e.feed_id AND rule.phrases<>'[]'
+ AND NOT tidings_story_muted(e.title,` + sourceKeepFields + `,rule.phrases))`
+
+const sourceKeepFields = `json_insert(` + entryTopics + `,'$[#]',e.body)`
+
+type sourceRulePreview struct {
+	ID            int64
+	Title, Result string
 }
 
-func (s *Store) saveSourceMutes(ctx context.Context, user, feed int64, phrases []string) error {
-	value, err := json.Marshal(phrases)
+func (s *Store) sourceRules(ctx context.Context, user, feed int64) (string, []string, []string, error) {
+	var title, mutes, keeps string
+	err := s.DB.QueryRowContext(ctx, `SELECT f.title,coalesce(m.phrases,'[]'),coalesce(k.phrases,'[]') FROM subscriptions sub
+ JOIN feeds f ON f.id=sub.feed_id LEFT JOIN source_mutes m ON m.user_id=sub.user_id AND m.feed_id=sub.feed_id
+ LEFT JOIN source_keeps k ON k.user_id=sub.user_id AND k.feed_id=sub.feed_id
+ WHERE sub.user_id=? AND sub.feed_id=?`, user, feed).Scan(&title, &mutes, &keeps)
+	return title, decodeTopics(mutes), decodeTopics(keeps), err
+}
+
+func (s *Store) saveSourceRules(ctx context.Context, user, feed int64, mutes, keeps []string) error {
+	hidden, err := json.Marshal(mutes)
 	if err != nil {
 		return err
 	}
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO source_mutes(user_id,feed_id,phrases)
+	wanted, err := json.Marshal(keeps)
+	if err != nil {
+		return err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT INTO source_mutes(user_id,feed_id,phrases)
  SELECT user_id,feed_id,? FROM subscriptions WHERE user_id=? AND feed_id=?
- ON CONFLICT(user_id,feed_id) DO UPDATE SET phrases=excluded.phrases`, string(value), user, feed)
+ ON CONFLICT(user_id,feed_id) DO UPDATE SET phrases=excluded.phrases`, string(hidden), user, feed)
 	if err != nil {
 		return err
 	}
 	n, err := res.RowsAffected()
-	if n == 0 && err == nil {
+	if err != nil {
+		return err
+	}
+	if n == 0 {
 		return sql.ErrNoRows
 	}
-	return err
+	if keeps != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO source_keeps(user_id,feed_id,phrases) VALUES(?,?,?)
+ ON CONFLICT(user_id,feed_id) DO UPDATE SET phrases=excluded.phrases`, user, feed, string(wanted)); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) previewSourceRules(ctx context.Context, user, feed int64, mutes, keeps []string) ([]sourceRulePreview, error) {
+	hidden, _ := json.Marshal(mutes)
+	wanted, _ := json.Marshal(keeps)
+	rows, err := s.DB.QueryContext(ctx, `SELECT e.id,e.title,CASE
+   WHEN tidings_story_muted(e.title,json_array(e.body),?) THEN 'Hidden'
+   WHEN ? AND NOT tidings_story_muted(e.title,`+sourceKeepFields+`,?) THEN 'Unclear'
+   ELSE 'Shown' END
+ FROM entries e JOIN subscriptions sub ON sub.feed_id=e.feed_id AND sub.user_id=?
+ WHERE e.feed_id=? AND (e.import_owner IS NULL OR e.import_owner=?)
+ ORDER BY e.published DESC,e.id DESC LIMIT 12`, string(hidden), len(keeps) > 0, string(wanted), user, feed, user)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	previews := make([]sourceRulePreview, 0, 12)
+	for rows.Next() {
+		var row sourceRulePreview
+		if err := rows.Scan(&row.ID, &row.Title, &row.Result); err != nil {
+			return nil, err
+		}
+		previews = append(previews, row)
+	}
+	return previews, rows.Err()
 }
 
 func (a *App) sourceMutePage(w http.ResponseWriter, r *http.Request) {
@@ -74,7 +131,7 @@ func (a *App) sourceMutePage(w http.ResponseWriter, r *http.Request) {
 		a.problem(w, r, http.StatusNotFound, "Source not found", nil)
 		return
 	}
-	title, phrases, err := a.Store.sourceMutes(r.Context(), uid, id)
+	title, mutes, keeps, err := a.Store.sourceRules(r.Context(), uid, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		a.problem(w, r, http.StatusNotFound, "Source not found", nil)
 		return
@@ -83,25 +140,47 @@ func (a *App) sourceMutePage(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	p := page{Title: "Mute phrases", Kind: "source-mutes", MuteSource: Feed{ID: id, Title: title}, MutePhrases: strings.Join(phrases, "\n")}
+	p := page{Title: "Source rules", Kind: "source-mutes", MuteSource: Feed{ID: id, Title: title},
+		MutePhrases: strings.Join(mutes, "\n"), KeepPhrases: strings.Join(keeps, "\n")}
 	if r.URL.Query().Get("saved") == "1" {
 		p.Notice = "Muted phrases saved."
+		if len(keeps) != 0 {
+			p.Notice = "Source rules saved."
+		}
 	}
 	if r.Method == http.MethodGet {
 		a.render(w, r, p, http.StatusOK)
 		return
 	}
-	if len(r.PostForm["phrases"]) != 1 {
-		a.bad(w, r, "Enter the phrases in a single field")
+	if len(r.PostForm["phrases"]) != 1 || len(r.PostForm["keep"]) > 1 {
+		a.bad(w, r, "Enter the phrases in their respective fields")
 		return
 	}
-	phrases, err = parseSourceMutes(r.PostForm.Get("phrases"))
+	p.MutePhrases = r.PostForm.Get("phrases")
+	mutes, err = parseSourceMutes(p.MutePhrases)
+	if err == nil {
+		if r.PostForm.Has("keep") {
+			p.KeepPhrases = r.PostForm.Get("keep")
+			keeps, err = parseSourceMutes(p.KeepPhrases)
+		} else if r.PostForm.Get("action") != "preview" {
+			keeps = nil
+		}
+	}
 	if err != nil {
-		p.Error, p.MutePhrases = err.Error(), r.PostForm.Get("phrases")
+		p.Error = err.Error()
 		a.render(w, r, p, http.StatusBadRequest)
 		return
 	}
-	if err := a.Store.saveSourceMutes(r.Context(), uid, id, phrases); errors.Is(err, sql.ErrNoRows) {
+	if r.PostForm.Get("action") == "preview" {
+		p.RulePreview, err = a.Store.previewSourceRules(r.Context(), uid, id, mutes, keeps)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		a.render(w, r, p, http.StatusOK)
+		return
+	}
+	if err := a.Store.saveSourceRules(r.Context(), uid, id, mutes, keeps); errors.Is(err, sql.ErrNoRows) {
 		a.problem(w, r, http.StatusNotFound, "Source not found", nil)
 		return
 	} else if err != nil {

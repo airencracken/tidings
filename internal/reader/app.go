@@ -79,6 +79,12 @@ type requestContext struct {
 }
 type contextKey struct{}
 type page struct {
+	FollowingNew     int64
+	StoryFollowing   int64
+	Following        []followedStory
+	Followed         followedStory
+	FollowedArticles []followedArticle
+
 	FactorEnabled                                      bool
 	FactorContent                                      template.HTML
 	TimezoneControl                                    displaytime.Preference
@@ -97,6 +103,9 @@ type page struct {
 	ReadingTokenActive                                 bool
 	MuteSource                                         Feed
 	MutePhrases                                        string
+	KeepPhrases                                        string
+	RulePreview                                        []sourceRulePreview
+	SourceDetail                                       sourceDetail
 	PreviousStory, NextStory                           string
 	ReadingReturns                                     map[int64]string
 	ResumeStory                                        int64
@@ -149,7 +158,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		return nil, err
 	}
 	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 2), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, ctx: ctx, mux: http.NewServeMux()}
-	funcs := template.FuncMap{"timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
+	funcs := template.FuncMap{"isFollowingBack": func(target string) bool { return followingBack(target) != nil }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
 		"themePicker": func() template.HTML { return ui.ThemePicker(true) },
 		"palettes":    ui.Palettes,
 		"uploadLimit": func(name string) string {
@@ -319,6 +328,8 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		formLimit := int64(2 << 20)
 		if r.URL.Path == "/account/restore" {
 			formLimit = MaxRestoreBytes + (64 << 10)
+		} else if r.URL.Path == "/account/reading-pack" {
+			formLimit = 4096
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, formLimit)
 		if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
@@ -351,6 +362,7 @@ func withRequest(r *http.Request, rc requestContext) *http.Request {
 func (a *App) routes() {
 	a.mux.HandleFunc("POST /account/keyboard", a.saveKeyboard)
 	a.mux.HandleFunc("POST /account/auto-fetch", a.saveAutoFetch)
+	a.mux.HandleFunc("POST /account/layout", a.saveLayout)
 	a.mux.HandleFunc("POST /story/{id}/fetch", a.fetchArticle)
 	a.mux.HandleFunc("POST /story/{id}/read", a.readArticle)
 	a.mux.HandleFunc("GET /story/{id}/image/{key}", a.storyImage)
@@ -366,12 +378,18 @@ func (a *App) routes() {
 	a.mux.Handle("GET /static/", http.FileServerFS(assets))
 	a.mux.HandleFunc("GET /{$}", a.home)
 	a.mux.HandleFunc("GET /story/{id}", a.story)
+	a.mux.HandleFunc("POST /story/{id}/follow", a.follow)
+	a.mux.HandleFunc("GET /following", a.followingIndex)
+	a.mux.HandleFunc("GET /following/{id}", a.followingDetail)
+	a.mux.HandleFunc("POST /following/{id}/{action}", a.changeFollowing)
 	a.mux.HandleFunc("POST /story/{id}/state", a.state)
 	a.mux.HandleFunc("POST /read-page", a.readPage)
 	a.mux.HandleFunc("POST /refresh", a.refresh)
 	a.mux.HandleFunc("POST /account/refresh", a.forceRefresh)
 	a.mux.HandleFunc("POST /account/suggestions", a.saveSuggestions)
 	a.mux.HandleFunc("GET /sources", a.sources)
+	a.mux.HandleFunc("GET /source/{id}", a.showSource)
+	a.mux.HandleFunc("POST /source/{id}/follow", a.followKnownSource)
 	a.mux.HandleFunc("POST /sources", a.subscribe)
 	a.mux.HandleFunc("POST /sources/discover", a.discover)
 	a.mux.HandleFunc("POST /sources/search", a.searchInterest)
@@ -398,6 +416,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /subscriptions.opml", a.exportOPML)
 	a.mux.HandleFunc("GET /api/v1/export", a.export)
 	a.mux.HandleFunc("GET /account/export", a.downloadReadingData)
+	a.mux.HandleFunc("POST /account/reading-pack", a.downloadReadingPack)
 	a.mux.HandleFunc("GET /account", a.account)
 	a.mux.HandleFunc("GET /account/reading-token", a.readingTokenSettings)
 	a.mux.HandleFunc("POST /account/reading-token", a.readingTokenSettings)
@@ -445,6 +464,15 @@ func (a *App) withPageData(r *http.Request, p page) page {
 			p.Fetch = fetchOverview{State: "unavailable", Message: "Fetch status is unavailable."}
 		}
 		p.ShowFetch = showFetch(r, p.Kind, p.Fetch, p.Refresh)
+	}
+	if p.Kind == "home" {
+		follows, err := a.Store.followings(r.Context(), current(r).User.ID, 0, time.Now())
+		if err != nil {
+			slog.WarnContext(r.Context(), "read followed story counts", "error", err)
+		}
+		for _, story := range follows {
+			p.FollowingNew += story.NewCount
+		}
 	}
 	if current(r).User.Owner {
 		p.Backup = a.config.Backups.Status()
@@ -525,7 +553,7 @@ func back(r *http.Request) string {
 	return u.RequestURI()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -542,7 +570,7 @@ func parseFilter(r *http.Request) (Filter, error) {
 		f.View = interestView
 	}
 	switch f.View {
-	case "unread", "all", "saved", "group", "skipped", interestView, storySearchView:
+	case "unread", "all", "saved", "group", "skipped", interestView, storySearchView, sourceReviewView:
 	default:
 		return f, errors.New("unknown reading shelf")
 	}
@@ -673,6 +701,9 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	if f.View == "skipped" {
 		p.Title = "Skipped"
 	}
+	if f.View == sourceReviewView {
+		p.Title = "Unclear stories"
+	}
 	if f.View == "all" {
 		p.Title = "All stories"
 	}
@@ -786,8 +817,15 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 			slog.Warn("could not record a story opening", "error", err)
 		}
 	}
-	p := page{Title: e.Title, Kind: "story", Story: e}
-	if r.URL.Query().Get("notice") == "article-feed" && !e.FullStory {
+	follow, err := storyFollowForEntry(r.Context(), a.Store.DB, current(r).User.ID, id)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	p := page{Title: e.Title, Kind: "story", Story: e, StoryFollowing: follow}
+	if !e.FullStory && (e.articleBlocked || r.URL.Query().Get("notice") == "article-blocked") {
+		p.Notice = articleBlockedNotice
+	} else if r.URL.Query().Get("notice") == "article-feed" && !e.FullStory {
 		p.Notice = "The full story could not load. You can read the feed’s copy or try Fetch full story."
 	}
 	a.render(w, r, p, 200)
@@ -976,6 +1014,11 @@ func (a *App) unsubscribe(w http.ResponseWriter, r *http.Request) {
 	to := "/sources?notice=removed"
 	if group {
 		to += "&scope=household"
+	}
+	if r.PostForm.Get("from") == "source" {
+		if _, err := a.Store.sourceDetails(r.Context(), u.ID, id, false); err == nil {
+			to = sourceLocation(id, false, "removed")
+		}
 	}
 	http.Redirect(w, r, to, 303)
 }

@@ -22,6 +22,16 @@ tidings backup --destination /var/lib/tidings/manual-backups
 
 The command prints the backup directory. Tidings never deletes manual backups.
 
+## Rehearse a restore
+
+```sh
+tidings rehearse-restore --archive /private/tidings-backup
+```
+
+Tidings verifies the archive, applies migrations to a disposable private
+database, checks it again and removes the copy. The command opens no listeners.
+Use `--scratch-dir` if your temporary filesystem has little free space.
+
 ## Restore
 
 Restore into a new, empty private directory:

@@ -105,7 +105,7 @@
         </ul>
       </details>
       {{if .FollowedID}}
-      <a href="/sources{{if $.GroupScope}}?scope=household{{end}}#source-{{.FollowedID}}">Following <span class="sr-only">{{.Title}}</span></a>
+      <a href="/source/{{.FollowedID}}{{if $.GroupScope}}?scope=household{{end}}">Following <span class="sr-only">{{.Title}}</span></a>
       {{else}}
       <label class="check"><input type="checkbox" name="url" value="{{.URL}}"> Select <span class="sr-only">{{.Title}}</span></label>
       {{end}}

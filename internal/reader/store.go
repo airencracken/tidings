@@ -58,7 +58,16 @@ var migrationV14 string
 //go:embed migration_v15.sql
 var migrationV15 string
 
-const currentSchema = 15
+//go:embed migration_v16.sql
+var migrationV16 string
+
+//go:embed migration_v17.sql
+var migrationV17 string
+
+//go:embed migration_v18.sql
+var migrationV18 string
+
+const currentSchema = 18
 
 type Store struct {
 	DB        *sql.DB
@@ -70,6 +79,7 @@ func (s *Store) Close() error { return errors.Join(s.DB.Close(), s.lock.Close())
 
 type User struct {
 	Timezone          string `json:"-"`
+	LayoutWidth       string `json:"-"`
 	ID                int64
 	Username          string
 	Owner, GroupOptin bool
@@ -218,6 +228,15 @@ END;`)
 	}
 	if err == nil && version < 15 {
 		_, err = tx.Exec(migrationV15)
+	}
+	if err == nil && version < 16 {
+		_, err = tx.Exec(migrationV16)
+	}
+	if err == nil && version < 17 {
+		_, err = tx.Exec(migrationV17)
+	}
+	if err == nil && version < 18 {
+		_, err = tx.Exec(migrationV18)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
@@ -385,6 +404,8 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 		args = nil
 	case "skipped":
 		where += " AND coalesce(st.skipped,0)=1"
+	case sourceReviewView:
+		where += " AND coalesce(st.skipped,0)=0"
 	case "unread", "", interestView:
 		where += " AND coalesce(st.read,0)=0 AND coalesce(st.skipped,0)=0"
 		where, args = withoutHandledStoryVersions(where, args, uid, true)
@@ -397,6 +418,12 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 	default:
 		where += " AND NOT " + storyMuted
 		args = append(args, uid, uid, uid, uid, uid)
+		if f.View == sourceReviewView {
+			where += " AND " + outsideSourceKeeps
+		} else {
+			where += " AND NOT " + outsideSourceKeeps
+		}
+		args = append(args, uid)
 	}
 	if f.View == "group" {
 		where += " AND EXISTS(SELECT 1 FROM group_feeds g WHERE g.feed_id=e.feed_id)"
@@ -454,7 +481,7 @@ func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool
 	}
 	cte, versions, versionJoin := "", "'[]'", ""
 	var params []any
-	if f.View != "saved" && f.View != "skipped" {
+	if f.View != "saved" && f.View != "skipped" && f.View != sourceReviewView {
 		cte, params = storyVersionCTE(uid, f)
 		versions, versionJoin = otherStoryVersions, " LEFT JOIN story_versions sv ON sv.id=e.id"
 		where += " AND coalesce(sv.position,1)=1"
@@ -500,17 +527,28 @@ func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool
 	return out, more, rows.Err()
 }
 
+type entryQueryer interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
 func (s *Store) Entry(ctx context.Context, uid, id int64) (Entry, error) {
+	return readEntry(ctx, s.DB, uid, id)
+}
+
+func readEntry(ctx context.Context, db entryQueryer, uid, id int64) (Entry, error) {
 	var e Entry
 	var topics string
 	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),f.title, ` + entryTopics + ` FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND (` + visible + ` OR coalesce(st.saved,0)=1)`
-	err := s.DB.QueryRowContext(ctx, q, uid, id, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics)
+	err := db.QueryRowContext(ctx, q, uid, id, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics)
 	if err == nil {
 		e.Topics = decodeTopics(topics)
 		var body, rich string
-		copyErr := s.DB.QueryRowContext(ctx, "SELECT body,body_html FROM article_copies WHERE user_id=? AND entry_id=?", uid, id).Scan(&body, &rich)
+		copyErr := db.QueryRowContext(ctx, "SELECT body,body_html FROM article_copies WHERE user_id=? AND entry_id=?", uid, id).Scan(&body, &rich)
 		if copyErr == nil {
-			e.Body, e.BodyHTML, e.FullStory = body, rich, true
+			e.articleBlocked = isArticleDenial(body)
+			if !e.articleBlocked {
+				e.Body, e.BodyHTML, e.FullStory = body, rich, true
+			}
 		} else if copyErr != sql.ErrNoRows {
 			return Entry{}, copyErr
 		}
@@ -603,15 +641,12 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 		return err
 	}
 	defer tx.Rollback()
-	added := 0
+	var newStories []followCandidate
 	if !r.Unchanged {
 		for _, e := range r.Feed.Entries {
 			var exists int
 			if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM entries WHERE feed_id=? AND key=?", f.ID, e.Key).Scan(&exists); err != nil {
 				return err
-			}
-			if exists == 0 {
-				added++
 			}
 			var id int64
 			err = tx.QueryRowContext(ctx, `INSERT INTO entries(feed_id,key,title,url,body,body_html,image_url,published) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(feed_id,key) DO UPDATE SET title=excluded.title,url=excluded.url,body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url WHERE entries.import_owner IS NULL RETURNING id`, f.ID, e.Key, e.Title, e.URL, e.Body, e.BodyHTML, e.ImageURL, e.Published).Scan(&id)
@@ -620,6 +655,13 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 			}
 			if err != nil {
 				return err
+			}
+			if exists == 0 {
+				body := e.Body
+				if len(body) > 2000 {
+					body = body[:2000]
+				}
+				newStories = append(newStories, followCandidate{id: id, published: e.Published, url: e.URL, title: e.Title, body: body})
 			}
 			if exists != 0 || len(e.Topics) != 0 {
 				if err = saveStoryTopics(ctx, tx, id, e.Topics); err != nil {
@@ -646,6 +688,11 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
               ON CONFLICT(user_id,entry_id) DO NOTHING`, f.ID, e.Key, e.URL); err != nil {
 				return err
 			}
+			if _, err = tx.ExecContext(ctx, `UPDATE OR IGNORE followed_stories SET seed_id=? WHERE seed_id IN (
+ SELECT id FROM entries WHERE import_owner IS NOT NULL AND feed_id=? AND original_key=? AND url=?
+ )`, id, f.ID, e.Key, e.URL); err != nil {
+				return err
+			}
 			if _, err = tx.ExecContext(ctx, `DELETE FROM entries WHERE import_owner IS NOT NULL AND feed_id=? AND original_key=? AND url=? AND EXISTS(SELECT 1 FROM entries real WHERE real.feed_id=entries.feed_id AND real.key=entries.original_key AND real.url=entries.url AND real.import_owner IS NULL)`, f.ID, e.Key, e.URL); err != nil {
 				return err
 			}
@@ -655,12 +702,15 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 				return err
 			}
 		}
+		if err := recordStoryFollowUpdates(ctx, tx, f.ID, newStories, time.Now()); err != nil {
+			return err
+		}
 		_, err = tx.ExecContext(ctx, `UPDATE feeds SET title=?,etag=?,modified=? WHERE id=?`, r.Feed.Title, r.ETag, r.Modified, f.ID)
 		if err != nil {
 			return err
 		}
 	}
-	err = saveSchedule(ctx, tx, f.ID, added, r.NotBefore)
+	err = saveSchedule(ctx, tx, f.ID, len(newStories), r.NotBefore)
 	if err != nil {
 		return err
 	}

@@ -60,6 +60,7 @@ Usage:
   tidings set-password --username NAME [--password-prompt | --password-stdin | --password-file PATH]
   tidings backup --destination PRIVATE_DIRECTORY
   tidings restore --archive BACKUP_DIRECTORY --destination NEW_DATA_DIRECTORY
+  tidings rehearse-restore --archive BACKUP_DIRECTORY [--scratch-dir DIRECTORY] [--max-bytes BYTES]
   tidings proxy-config caddy|nginx|apache --domain YOUR_DOMAIN
   tidings --version
 
@@ -86,6 +87,11 @@ Restore into a new directory, then point the service at it.
 `
 
 func run() error {
+	if len(os.Args) > 1 && os.Args[1] == "rehearse-restore" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return rehearseRestore(ctx, os.Args[2:], os.Stdout)
+	}
 	if len(os.Args) > 1 && (os.Args[1] == "setup" || os.Args[1] == "create-owner" || os.Args[1] == "set-password") {
 		return accountCommand(os.Args[1], os.Args[2:], os.Stdin, os.Stdout, svcconfig.Detect("tidings", "/var/lib/tidings"))
 	}

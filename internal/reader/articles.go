@@ -50,6 +50,9 @@ func (f *Fetcher) Article(ctx context.Context, raw string) (string, string, erro
 	if len(data) > maxArticleBytes {
 		return "", "", errArticleTooLarge
 	}
+	if isArticleDenial(readerText(string(data), 1024)) {
+		return "", "", errArticleBlocked
+	}
 	reader, err := charset.NewReader(bytes.NewReader(data), res.Header.Get("Content-Type"))
 	if err != nil {
 		return "", "", err
@@ -132,7 +135,7 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 		defer func() { <-a.articleSlots }()
 	case <-ctx.Done():
 		if auto {
-			redirectToExcerpt(w, r, location)
+			redirectToExcerpt(w, r, location, "article-feed")
 			return
 		}
 		a.render(w, r, page{Title: entry.Title, Kind: "story", Story: entry, Error: "Could not fetch the full story. Try again later."}, http.StatusServiceUnavailable)
@@ -144,7 +147,11 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 		publisher, _ := url.Parse(entry.URL)
 		slog.Warn("full-story fetch failed", "story_id", id, "publisher", publisher.Hostname(), "reason", reason, "upstream_status", upstreamStatus)
 		if auto {
-			redirectToExcerpt(w, r, location)
+			notice := "article-feed"
+			if reason == "publisher-blocked" || upstreamStatus == http.StatusForbidden {
+				notice = "article-blocked"
+			}
+			redirectToExcerpt(w, r, location, notice)
 			return
 		}
 		a.render(w, r, page{Title: entry.Title, Kind: "story", Story: entry, Error: message}, http.StatusBadGateway)
@@ -160,10 +167,10 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 	http.Redirect(w, r, location, http.StatusSeeOther)
 }
 
-func redirectToExcerpt(w http.ResponseWriter, r *http.Request, location string) {
+func redirectToExcerpt(w http.ResponseWriter, r *http.Request, location, notice string) {
 	target, _ := url.Parse(location)
 	q := target.Query()
-	q.Set("notice", "article-feed")
+	q.Set("notice", notice)
 	target.RawQuery = q.Encode()
 	http.Redirect(w, r, target.String(), http.StatusSeeOther)
 }

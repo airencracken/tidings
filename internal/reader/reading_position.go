@@ -87,6 +87,9 @@ func storyLocation(id int64, action, returnTo string) string {
 
 func storyReturn(q url.Values) string {
 	if values := q["return_to"]; len(values) == 1 {
+		if following := followingBack(values[0]); following != nil {
+			return following.String()
+		}
 		if shelf := readingList(values[0]); shelf != nil {
 			return shelf.String()
 		}

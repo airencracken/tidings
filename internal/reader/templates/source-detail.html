@@ -1,0 +1,44 @@
+{{define "source-detail"}}
+{{$source := .SourceDetail}}
+<section class="paper narrow account-page">
+  <a href="/sources{{if .GroupScope}}?scope=household{{end}}">Back to sources</a>
+  <h1>{{.Title}}</h1>
+  <p class="feed-url"><a href="{{$source.URL}}" rel="noreferrer" hx-boost="false">{{$source.URL}}</a></p>
+  <p class="field-help">{{if $source.Checked}}Last checked {{end}}{{checked $source.Checked}}{{if $source.NextCheck}} · Next check {{checked $source.NextCheck}}{{end}}</p>
+  {{if $source.Error}}<p class="feed-error">Last check failed: {{$source.Error}}</p>{{end}}
+  <div class="source-navigation">
+    {{if or $source.Following (and $source.Household .User.GroupOptin)}}
+    <a class="button secondary" href="/?view=all&amp;feed={{$source.ID}}">View stories</a>
+    {{end}}
+    {{if $source.Following}}
+    <form method="post" action="/sources/{{$source.ID}}/remove">
+      <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="from" value="source">
+      <button class="button secondary" type="submit">Unfollow source</button>
+    </form>
+    {{else}}
+    <form method="post" action="/source/{{$source.ID}}/follow">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit">Follow source</button>
+    </form>
+    {{end}}
+  </div>
+  {{if $source.Household}}<p>{{if .User.GroupOptin}}This source also appears on your household table.{{else}}This source is shared to the household table.{{end}}</p>{{end}}
+  {{if or (and .GroupScope .User.Owner) (and (not .GroupScope) $source.Following)}}
+  <h2>{{if .GroupScope}}Household tags{{else}}Your tags{{end}}</h2>
+  <form method="post" action="/sources/{{$source.ID}}/tags">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="from" value="source">
+    {{if .GroupScope}}<input type="hidden" name="scope" value="household">{{end}}
+    <label for="source-page-tags">Tags, separated by commas</label>
+    <input id="source-page-tags" name="tags" value="{{joinTags $source.Tags}}" maxlength="2092">
+    <button class="button secondary" type="submit">Save tags</button>
+  </form>
+  {{end}}
+  {{if and .GroupScope .User.Owner}}
+  <form method="post" action="/sources/{{$source.ID}}/remove">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="scope" value="household"><input type="hidden" name="from" value="source">
+    <button class="button secondary" type="submit">Remove from household</button>
+  </form>
+  {{end}}
+  {{if $source.Following}}<p><a href="/sources/{{$source.ID}}/mutes">Source rules</a></p>{{end}}
+</section>
+{{end}}

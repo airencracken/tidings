@@ -1,0 +1,37 @@
+{{define "following"}}
+<section class="page-heading"><h1>Followed stories</h1></section>
+{{if .Following}}<ul class="following-list">
+  {{range .Following}}<li class="paper">
+    <div>{{if .Available}}<h2><a href="/following/{{.ID}}">{{.Title}}</a></h2>
+    <p>{{if .NewCount}}{{.NewCount}} new {{if eq .NewCount 1}}article{{else}}articles{{end}}{{else}}No new articles{{end}} · {{if .Active}}Following until {{date .Ends}}{{else}}Ended {{date .Ends}}{{end}}</p>
+    {{else}}<h2>{{.Title}}</h2><p>The original story is outside your current sources.</p>{{end}}</div>
+    {{if not .Available}}<form method="post" action="/following/{{.ID}}/remove"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="button secondary" type="submit">Remove</button></form>{{end}}
+  </li>{{end}}
+</ul>{{else}}<p class="paper empty-state">Open a story and choose <strong>Follow updates</strong> to keep watching it for two weeks.</p>{{end}}
+{{end}}
+
+{{define "following-detail"}}
+<p><a href="/following">All followed stories</a></p>
+<section class="page-heading following-heading">
+  <div><h1>{{.Title}}</h1>
+  <p>{{if .Followed.NewCount}}{{.Followed.NewCount}} new {{if eq .Followed.NewCount 1}}article{{else}}articles{{end}} · {{end}}{{if .Followed.Active}}Following until {{date .Followed.Ends}}{{else}}Ended {{date .Followed.Ends}}{{end}}</p></div>
+  <div class="story-actions">
+    {{if not .Followed.Active}}<form method="post" action="/following/{{.Followed.ID}}/renew"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="button secondary">Follow for another two weeks</button></form>{{end}}
+    <form method="post" action="/following/{{.Followed.ID}}/remove"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="button secondary">{{if .Followed.Active}}Stop following{{else}}Remove followed story{{end}}</button></form>
+  </div>
+</section>
+{{$return := printf "/following/%d" .Followed.ID}}
+<ol class="following-list">
+  {{range .FollowedArticles}}<li class="paper">
+    <div>
+      <p class="eyebrow">{{if eq .Kind "seed"}}Original story{{else if eq .Kind "version"}}Other version{{else if .New}}New follow-up{{else}}Possible follow-up{{end}}</p>
+      <h2><a href="{{storyLocation .ID "" $return}}">{{.Title}}</a></h2>
+      <p>{{.Source}} · {{date .Published}}</p>
+    </div>
+    {{if ne .Kind "seed"}}<div class="story-actions">
+      {{if .New}}<form method="post" action="/story/{{.ID}}/state"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="return_to" value="{{$return}}"><input type="hidden" name="field" value="read"><input type="hidden" name="value" value="true"><button class="text-button" type="submit">Mark read</button></form>{{end}}
+      <form method="post" action="/following/{{$.Followed.ID}}/hide"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="entry" value="{{.ID}}"><button class="text-button" type="submit" aria-label="Hide {{.Title}} from this followed story">Hide</button></form>
+    </div>{{end}}
+  </li>{{end}}
+</ol>
+{{end}}

@@ -1,7 +1,7 @@
 {{define "source-mutes"}}
 <section class="paper narrow account-page">
-  <a href="/sources#source-{{.MuteSource.ID}}">Back to sources</a>
-  <h1>Mute phrases</h1>
+  <a href="/source/{{.MuteSource.ID}}">Back to source</a>
+  <h1>Source rules</h1>
   <p>{{.MuteSource.Title}}</p>
   {{if .Error}}<p class="error comfy-notice comfy-notice-error" role="alert">{{.Error}}</p>{{end}}
   <form action="/sources/{{.MuteSource.ID}}/mutes" method="post">
@@ -9,7 +9,16 @@
     <label for="phrases">Phrases to mute, one per line</label>
     <textarea id="phrases" name="phrases" rows="6" maxlength="4096" aria-describedby="phrase-help">{{.MutePhrases}}</textarea>
     <p id="phrase-help" class="field-help">Hide stories from this source when a phrase appears in the headline or feed excerpt. You can still find them through Search or Saved. Clear the field to remove your mutes.</p>
-    <button type="submit">Save muted phrases</button>
+    <label for="keep">Phrases to keep, one per line</label>
+    <textarea id="keep" name="keep" rows="6" maxlength="4096" aria-describedby="keep-help">{{.KeepPhrases}}</textarea>
+    <p id="keep-help" class="field-help">One match in a headline, publisher topic, or feed excerpt is enough. Stories without a match go to Unclear. Mutes take precedence. Leave this blank to show all stories that pass your mutes.</p>
+    <button type="submit">Save source rules</button>
+    <button class="button secondary" type="submit" name="action" value="preview">Preview rules</button>
   </form>
+  <p><a href="/?view=unclear&amp;feed={{.MuteSource.ID}}">Review unclear stories</a></p>
+  {{if .RulePreview}}<section aria-labelledby="rule-preview">
+    <h2 id="rule-preview">Preview of recent stories</h2>
+    <ul>{{range .RulePreview}}<li><strong>{{.Result}}</strong> · <a href="/story/{{.ID}}">{{.Title}}</a></li>{{end}}</ul>
+  </section>{{end}}
 </section>
 {{end}}

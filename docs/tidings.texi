@@ -14,6 +14,10 @@ Read feeds and manage your subscriptions from the web or SSH.
 
 @menu
 * Start the service::
+* Reading preferences::
+* Followed stories::
+* Reading packs::
+* Restore rehearsal::
 * Reading shelf access::
 * SSH::
 @end menu
@@ -30,6 +34,43 @@ tidings set-password --username alice
 @end example
 
 The password command prompts for a new local account password without echoing it.
+
+@node Reading preferences
+@chapter Reading preferences
+
+Open Layout on the reading table or Display settings under Account.
+Choose Standard, Wide, or Full width. The page width follows your account.
+Story spacing is saved in your browser.
+
+Select a source name to see its feed address, follow or unfollow it, or change its tags and phrase mutes.
+Choose View stories to browse the feed's stories.
+
+To fetch full stories automatically, enable Fetch the full story when I choose Read here under Account, Reading preferences.
+It is off by default for each account. If the publisher blocks the fetch, you can still read the feed excerpt or open the original.
+
+@node Followed stories
+@chapter Followed stories
+
+Open a story and choose Follow updates to watch for related coverage for two weeks.
+Open Following to see possible follow-ups, hide matches, stop following, or renew.
+
+@node Reading packs
+@chapter Reading packs
+
+Open Saved for later, expand Download a reading pack, and select up to
+30 stories from the current page. Download EPUB uses your cached full text
+or the feed excerpt.
+
+@node Restore rehearsal
+@chapter Restore rehearsal
+
+@example
+tidings rehearse-restore --archive BACKUP
+@end example
+
+Tidings verifies the archive, applies migrations to a temporary copy, checks
+the database, and removes the copy. Use @option{--scratch-dir DIRECTORY} to
+choose where the temporary copy goes.
 
 @node Reading shelf access
 @chapter Reading shelf access
