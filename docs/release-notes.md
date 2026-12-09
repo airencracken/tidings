@@ -4,6 +4,16 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.19.0
+
+Follow a developing story for two weeks. The Following shelf groups its original coverage and possible follow-ups and counts unread updates. Download a selection of your saved stories as an EPUB.
+
+Source pages let you follow or unfollow a feed and set tags and phrase rules. Choose a wider reading layout, and read the feed excerpt when a publisher blocks the full-story fetch.
+
+Run `tidings rehearse-restore` to check a backup through the restore and upgrade process. Back up your data directory before upgrading to schema 18.
+
+This release uses Comfylib 0.13.0.
+
 ## 0.18.0
 
 Mute phrases for a single source using words in the headline and feed excerpt. Search and Saved keep those stories available.
