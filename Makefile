@@ -1,5 +1,3 @@
-GOCACHE ?= /tmp/tidings-go-cache
-export GOCACHE
 PORT ?= 8085
 .DEFAULT_GOAL := help
 

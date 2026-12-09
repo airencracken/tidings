@@ -61,7 +61,30 @@ def release_errors(root, name, text):
     return problems
 
 
+BUILD_CACHES = re.compile(r"^\s*(?:export\s+)?(GOCACHE|GOMODCACHE|GOTMPDIR|GOPATH)\s*[:?+]?=\s*(\S+)", re.M)
+
+
+def build_cache_errors(makefile):
+    """Report Go caches the Makefile points at /tmp.
+
+    /tmp is often a small tmpfs, and a Go build cache there once filled it and
+    stopped other work on the machine. Go's own default lives on disk.
+    """
+    return [f"{name} must not default to {value}" for name, value in BUILD_CACHES.findall(makefile)
+            if value.strip("\"'").startswith(("/tmp", "$(TMPDIR)", "${TMPDIR}", "$$TMPDIR"))]
+
+
 class ProjectTests(unittest.TestCase):
+    def test_build_caches_stay_off_tmp(self):
+        self.assertEqual(build_cache_errors((ROOT / "Makefile").read_text()), [])
+        for bad in ["GOCACHE ?= /tmp/tidings-go-cache\nexport GOCACHE\n", "export GOCACHE := /tmp/x\n",
+                    "GOMODCACHE = /tmp/mod\n", "  GOTMPDIR ?= \"/tmp/t\"\n", "GOCACHE ?= $(TMPDIR)/go\n"]:
+            with self.subTest(bad=bad):
+                self.assertTrue(build_cache_errors(bad))
+        for fine in ["", "PORT ?= 8085\n", "GOCACHE ?= $(HOME)/.cache/go-build\n", "# GOCACHE ?= /tmp/old\n"]:
+            with self.subTest(fine=fine):
+                self.assertEqual(build_cache_errors(fine), [])
+
     def test_public_project_contract(self):
         self.assertEqual(errors(ROOT, NAME), [])
 
