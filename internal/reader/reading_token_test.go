@@ -158,7 +158,7 @@ func TestReadingTokenUpgradeAndAtomicReplacement(t *testing.T) {
 		user   int
 		digest string
 	}{{2, "short"}, {2, strings.Repeat("z", 64)}, {99999, strings.Repeat("1", 64)}} {
-		if _, err := upgraded.DB.Exec("INSERT INTO reading_tokens VALUES(?,?)", fixture.user, fixture.digest); err == nil {
+		if _, err := upgraded.DB.Exec("INSERT INTO reading_tokens(user_id,digest) VALUES(?,?)", fixture.user, fixture.digest); err == nil {
 			t.Fatal("credential table accepted an invalid digest or account")
 		}
 	}
@@ -166,7 +166,7 @@ func TestReadingTokenUpgradeAndAtomicReplacement(t *testing.T) {
 	var group sync.WaitGroup
 	for index := range issued {
 		group.Go(func() {
-			raw, err := upgraded.replaceReadingToken(t.Context(), 2)
+			raw, err := upgraded.replaceReadingToken(t.Context(), 2, newReadingTokenGrant())
 			if err != nil {
 				t.Error(err)
 			}

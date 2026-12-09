@@ -143,6 +143,14 @@ and copy it into your private Overlook configuration. Tidings shows the token
 once. Use the same page to replace or revoke it. A password change or account
 suspension also revokes it.
 
+A reading token holds permissions, called scopes, and the connection page
+lists them. Today there is one, **Read shelves** (`read`), and every reading
+token holds it, including tokens created before scopes existed. Without a
+token the endpoint answers 401 with `WWW-Authenticate: Bearer realm="Tidings
+reading shelf"`; a token Tidings does not recognise adds
+`error="invalid_token"`, and a token lacking a route's scope gets 403 with
+`error="insufficient_scope"` and the scope it needs.
+
 The read-only endpoint accepts a bearer token and returns JSON. Choose
 `shelf=unread`, `shelf=saved` or `shelf=shared` (From your people, where `read`
 means you have opened the story; notes and senders are not included). Save an

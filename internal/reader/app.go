@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/airencracken/comfylib/admin"
 	"github.com/airencracken/comfylib/analytics"
+	"github.com/airencracken/comfylib/apiscope"
 	"github.com/airencracken/comfylib/displaytime"
 	"github.com/airencracken/comfylib/problem"
 	"github.com/airencracken/comfylib/suite"
@@ -59,6 +60,8 @@ type App struct {
 	config              Config
 	templates           *displaytime.Templates
 	mux                 *http.ServeMux
+	api                 *apiscope.Router
+	tokenPaths          *http.ServeMux
 	limit               limiter
 	refreshMu           sync.Mutex
 	refreshRunning      bool
@@ -128,6 +131,7 @@ type page struct {
 	ReadingBack                                        string
 	ReadingToken                                       string
 	ReadingTokenActive                                 bool
+	ReadingTokenScopes                                 []apiscope.Scope
 	MuteSource                                         Feed
 	MutePhrases                                        string
 	KeepPhrases                                        string
@@ -264,6 +268,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		return nil, err
 	}
 	a.routes()
+	a.api = a.apiRoutes()
 	// Site health: requests, status classes and latency per route pattern.
 	a.monitor = analytics.NewMonitor(a.Store.DB)
 	a.activityHandler = analytics.Maintenance(a.Store.DB, a.monitor.Middleware(a.mux))
@@ -320,8 +325,9 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.mux.ServeHTTP(w, r)
 		return
 	}
-	if r.URL.Path == "/api/v1/reading-shelf" {
-		a.apiReadingShelf(w, r)
+	// Token-authenticated API routes never see the session cookie.
+	if a.isTokenRoute(r) {
+		a.serveTokenAPI(w, r)
 		return
 	}
 	var rc requestContext

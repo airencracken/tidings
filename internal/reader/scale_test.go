@@ -143,7 +143,7 @@ SELECT user_id,entry_id,printf('A passage about the %s',json_extract(?,printf('$
 			}
 			f.groups[uid] = append(f.groups[uid], id)
 		}
-		raw, err := s.replaceReadingToken(context.Background(), uid)
+		raw, err := s.replaceReadingToken(context.Background(), uid, newReadingTokenGrant())
 		if err != nil {
 			t.Fatal(err)
 		}

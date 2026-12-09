@@ -12,6 +12,14 @@
   {{else if .ReadingTokenActive}}
   <p>One reading token is active. Replacing it disconnects clients using the current token.</p>
   {{end}}
+  {{if .ReadingTokenScopes}}
+  <h2 id="reading-token-scopes">{{if .ReadingTokenActive}}This token can{{else}}A new token can{{end}}</h2>
+  <ul class="token-scopes" aria-labelledby="reading-token-scopes">
+    {{range .ReadingTokenScopes}}<li data-scope="{{.Name}}"><strong>{{.Label}}</strong>: {{.Description}}</li>{{end}}
+  </ul>
+  {{else if .ReadingTokenActive}}
+  <p class="field-help">This version of Tidings cannot read this token's permissions, so it is refused. Replace it to reconnect.</p>
+  {{end}}
   <div class="story-actions">
     <form action="/account/reading-token" method="post">
       <input type="hidden" name="csrf" value="{{.CSRF}}">

@@ -24,7 +24,11 @@ Turn on a morning edition under Your account: a short daily page of what arrived
 
 Mute words and phrases. Stories whose headline, and optionally summary, contains a muted word leave your reading pages, groups, household table, followed-story updates and morning edition, everywhere or only in the sources and groups you choose. Matching ignores case and works on whole words in any script. Each shelf says how many stories it hid and links to them. Up to 50 per member.
 
-Back up your data directory before upgrading to schema 23. Schema 23 adds indexes for the Saved and Skipped shelves, fetch-politeness columns to sources, a full-text index of each member's saved stories, highlights and notes, built during the upgrade, morning edition settings, and muted words.
+The reading shelf connection page lists what a reading token can do. Reading tokens now hold scopes, using Comfylib's shared API scopes: every existing and new token holds Read shelves (`read`), so Overlook and scripts keep working with the tokens they have. A request with an unrecognised token now gets `error="invalid_token"` in its 401 challenge, a token lacking a route's scope gets 403 with `error="insufficient_scope"`, and the reading-shelf endpoint answers `HEAD` as well as `GET`.
+
+Back up your data directory before upgrading to schema 23. Schema 22 gives existing reading tokens the `read` scope. Schema 23 adds indexes for the Saved and Skipped shelves, fetch-politeness columns to sources, a full-text index of each member's saved stories, highlights and notes, built during the upgrade, morning edition settings, and muted words.
+
+This release uses Comfylib 0.15.0.
 
 ## 0.19.0
 

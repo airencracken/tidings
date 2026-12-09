@@ -2310,5 +2310,61 @@
     "after": "\t\t\tif _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO muted_keyword_scopes(keyword_id,group_id) VALUES(?,?)`, id, group); err != nil {\n\t\t\t\treturn tx.Commit()",
     "package": "./internal/reader",
     "run": "^TestMutedWordsSchemaAndAtomicity$"
+  },
+  {
+    "name": "token API routes are dispatched to the scoped router",
+    "file": "internal/reader/app.go",
+    "before": "if a.isTokenRoute(r) {",
+    "after": "if false && a.isTokenRoute(r) {",
+    "package": "./internal/reader",
+    "run": "^TestEveryTokenRouteDeclaresAScope$"
+  },
+  {
+    "name": "reading tokens issued before scopes keep the read scope",
+    "file": "internal/reader/store.go",
+    "before": "TEXT NOT NULL DEFAULT 'read' CHECK(length(scopes)",
+    "after": "TEXT NOT NULL DEFAULT 'write' CHECK(length(scopes)",
+    "package": "./internal/reader",
+    "run": "^TestReadingTokenUpgradeKeepsExistingTokensReading$"
+  },
+  {
+    "name": "a reading token with unreadable scopes fails closed",
+    "file": "internal/reader/token_api.go",
+    "before": "\"user\", user, \"error\", err)\n\t\treturn 0, apiscope.Grant{}, nil",
+    "after": "\"user\", user, \"error\", err)\n\t\treturn user, TokenScopes.All(), nil",
+    "package": "./internal/reader",
+    "run": "^TestReadingTokenWithUnreadableScopesIsRefused$"
+  },
+  {
+    "name": "reading token shape requires exactly 64 hex digits",
+    "file": "internal/reader/token_api.go",
+    "before": "if !prefixed || len(digits) != 64 {",
+    "after": "if !prefixed || len(digits) < 64 {",
+    "package": "./internal/reader",
+    "run": "^TestReadingTokenShapeMatchesIssuedFormat$"
+  },
+  {
+    "name": "reading shelf refusals keep the Tidings realm",
+    "file": "internal/reader/token_api.go",
+    "before": "const readingRealm = \"Tidings reading shelf\"",
+    "after": "const readingRealm = \"tidings\"",
+    "package": "./internal/reader",
+    "run": "^TestReadingShelfRefusalsKeepTidingsWording$"
+  },
+  {
+    "name": "replacing a reading token replaces its scopes",
+    "file": "internal/reader/reading_token.go",
+    "before": "digest=excluded.digest,scopes=excluded.scopes",
+    "after": "digest=excluded.digest",
+    "package": "./internal/reader",
+    "run": "^TestReplacingAReadingTokenReplacesItsScopes$"
+  },
+  {
+    "name": "the connection page lists a token's scopes by label",
+    "file": "internal/reader/templates/reading-token.html",
+    "before": "<strong>{{.Label}}</strong>",
+    "after": "<strong>{{.Name}}</strong>",
+    "package": "./internal/reader",
+    "run": "^TestReadingTokenPageListsScopes$"
   }
 ]

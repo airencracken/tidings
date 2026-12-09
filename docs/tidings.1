@@ -39,6 +39,8 @@ Use \-\-scratch\-dir DIRECTORY to choose where the temporary copy goes.
 In Account, open Reading preferences and Connect your reading shelf to Overlook.
 Create a read-only token and share it with your private Overlook configuration.
 The token is shown once. Use the same page to replace or revoke it.
+The page lists what the token can do: Read shelves (scope read), the only scope, held by every reading token including older ones.
+A missing or unrecognised token gets 401, and a token without the scope a route needs gets 403 with error="insufficient_scope".
 .PP
 For scripts, keep the Authorization header in a private file where your user can read it.
 .nf

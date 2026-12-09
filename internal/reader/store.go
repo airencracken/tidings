@@ -79,15 +79,22 @@ var migrationV21 string
 //go:embed migration_v23.sql
 var migrationV23 string
 
-// currentSchema skips 22, which the reading-token scopes change adds; that
-// change merges before this one and runs its own step below 23.
 const currentSchema = 23
 
+type addedColumn struct{ name, definition string }
+
 // episodeColumns are the entries columns schema 21 adds for podcast episodes.
-var episodeColumns = []struct{ name, definition string }{
+var episodeColumns = []addedColumn{
 	{"audio_url", "TEXT NOT NULL DEFAULT '' CHECK(length(audio_url)<=2048)"},
 	{"audio_type", "TEXT NOT NULL DEFAULT '' CHECK(length(audio_type)<=70)"},
 	{"audio_duration", "INTEGER NOT NULL DEFAULT 0 CHECK(audio_duration BETWEEN 0 AND 360000)"},
+}
+
+// readingTokenColumns are the reading_tokens columns schema 22 adds. Every
+// token issued before scopes existed could read the reading shelf and nothing
+// else, so existing rows hold the read scope.
+var readingTokenColumns = []addedColumn{
+	{"scopes", "TEXT NOT NULL DEFAULT 'read' CHECK(length(scopes) BETWEEN 1 AND 512)"},
 }
 
 // feedFetchColumns are the feeds columns schema 23 adds for polite
@@ -95,7 +102,7 @@ var episodeColumns = []struct{ name, definition string }{
 // honours; gone marks a feed that answered 410 Gone; moved_to and
 // moved_count track a permanent redirect until it has held for several
 // fetches in a row.
-var feedFetchColumns = []struct{ name, definition string }{
+var feedFetchColumns = []addedColumn{
 	{"retry_after", "INTEGER NOT NULL DEFAULT 0 CHECK(retry_after>=0)"},
 	{"gone", "INTEGER NOT NULL DEFAULT 0 CHECK(gone IN(0,1))"},
 	{"moved_to", "TEXT NOT NULL DEFAULT '' CHECK(length(moved_to)<=2048)"},
@@ -108,7 +115,7 @@ func addEpisodeColumns(tx *sql.Tx) error {
 
 // addMissingColumns adds each column the table does not have yet, so a
 // migration can run again after a partial upgrade or a downgraded version.
-func addMissingColumns(tx *sql.Tx, table string, columns []struct{ name, definition string }) error {
+func addMissingColumns(tx *sql.Tx, table string, columns []addedColumn) error {
 	for _, column := range columns {
 		var present int
 		if err := tx.QueryRow(`SELECT count(*) FROM pragma_table_info(?) WHERE name=?`, table, column.name).Scan(&present); err != nil {
@@ -310,6 +317,9 @@ END;`)
 	}
 	if err == nil && version < 21 {
 		_, err = tx.Exec(migrationV21)
+	}
+	if err == nil && version < 22 {
+		err = addMissingColumns(tx, "reading_tokens", readingTokenColumns)
 	}
 	if err == nil && version < 23 {
 		err = addMissingColumns(tx, "feeds", feedFetchColumns)

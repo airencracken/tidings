@@ -5,7 +5,6 @@ package reader
 import (
 	"context"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net"
@@ -16,15 +15,21 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/airencracken/comfylib/apiscope"
 	"github.com/airencracken/comfylib/token"
 )
 
-func (s *Store) replaceReadingToken(ctx context.Context, user int64) (string, error) {
+// replaceReadingToken issues a new reading token holding grant, replacing
+// the member's current token and its scopes in one statement.
+func (s *Store) replaceReadingToken(ctx context.Context, user int64, grant apiscope.Grant) (string, error) {
+	if !grant.Valid() || grant.Empty() {
+		return "", apiscope.ErrNoScopes
+	}
 	raw, _ := token.New()
-	raw = "tds_" + raw
-	report, err := s.DB.ExecContext(ctx, `INSERT INTO reading_tokens(user_id,digest)
- SELECT id,? FROM users WHERE id=? AND suspended=0
- ON CONFLICT(user_id) DO UPDATE SET digest=excluded.digest`, token.Hash(raw), user)
+	raw = readingTokenPrefix + raw
+	report, err := s.DB.ExecContext(ctx, `INSERT INTO reading_tokens(user_id,digest,scopes)
+ SELECT id,?,? FROM users WHERE id=? AND suspended=0
+ ON CONFLICT(user_id) DO UPDATE SET digest=excluded.digest,scopes=excluded.scopes`, token.Hash(raw), grant.String(), user)
 	if err != nil {
 		return "", err
 	}
@@ -37,6 +42,11 @@ func (s *Store) replaceReadingToken(ctx context.Context, user int64) (string, er
 	}
 	return raw, nil
 }
+
+// newReadingTokenGrant is what a token created on the connection page holds.
+// Overlook only reads, so it is the read scope and nothing a later release
+// might declare.
+func newReadingTokenGrant() apiscope.Grant { return TokenScopes.MustGrant(ScopeRead) }
 
 func (a *App) readingTokenSettings(w http.ResponseWriter, r *http.Request) {
 	if a.config.Demo {
@@ -54,7 +64,7 @@ func (a *App) readingTokenSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		switch action[0] {
 		case "create":
-			p.ReadingToken, err = a.Store.replaceReadingToken(r.Context(), user)
+			p.ReadingToken, err = a.Store.replaceReadingToken(r.Context(), user, newReadingTokenGrant())
 		case "revoke":
 			_, err = a.Store.DB.ExecContext(r.Context(), "DELETE FROM reading_tokens WHERE user_id=?", user)
 			p.Notice = "Reading token revoked."
@@ -67,10 +77,22 @@ func (a *App) readingTokenSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := a.Store.DB.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM reading_tokens WHERE user_id=?)", user).Scan(&p.ReadingTokenActive); err != nil {
+	var scopes string
+	err := a.Store.DB.QueryRowContext(r.Context(), "SELECT scopes FROM reading_tokens WHERE user_id=?", user).Scan(&scopes)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		a.fail(w, r, err)
 		return
 	}
+	p.ReadingTokenActive = err == nil
+	switch grant, parseErr := TokenScopes.Parse(scopes); {
+	case !p.ReadingTokenActive:
+		// Without a token, the page says what a new one will be able to do.
+		p.ReadingTokenScopes = newReadingTokenGrant().Scopes()
+	case parseErr == nil:
+		p.ReadingTokenScopes = grant.Scopes()
+	}
+	// Otherwise the stored list names a scope this release does not know:
+	// the page shows no permissions and the token is refused until replaced.
 	a.render(w, r, p, http.StatusOK)
 }
 
@@ -90,22 +112,6 @@ type readingShelf struct {
 
 // sharedShelfAPI is the reading-shelf name for From your people.
 const sharedShelfAPI = "shared"
-
-func readingBearer(r *http.Request) string {
-	headers := r.Header.Values("Authorization")
-	if len(headers) != 1 {
-		return ""
-	}
-	scheme, raw, ok := strings.Cut(headers[0], " ")
-	digits, prefixed := strings.CutPrefix(raw, "tds_")
-	if !ok || !strings.EqualFold(scheme, "Bearer") || !prefixed || len(digits) != 64 {
-		return ""
-	}
-	if _, err := hex.DecodeString(digits); err != nil {
-		return ""
-	}
-	return raw
-}
 
 func canReadOverTransport(r *http.Request) bool {
 	if r.TLS != nil {
@@ -143,28 +149,14 @@ func readingShelfParameters(raw string) (string, int, error) {
 	return shelf, limit, nil
 }
 
+// apiReadingShelf serves one shelf to a reading token holding the read
+// scope. serveTokenAPI and the scoped router have already checked the
+// transport, the token and its scope.
 func (a *App) apiReadingShelf(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", http.MethodGet)
-		http.Error(w, "Method not allowed.", http.StatusMethodNotAllowed)
-		return
-	}
-	if !canReadOverTransport(r) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
-		http.Error(w, "Use a secure connection for the reading shelf.", http.StatusForbidden)
-		return
-	}
-	raw := readingBearer(r)
-	var user int64
-	if raw != "" {
-		err := a.Store.DB.QueryRowContext(r.Context(), `SELECT u.id FROM reading_tokens t JOIN users u ON u.id=t.user_id
- WHERE t.digest=? AND u.suspended=0`, token.Hash(raw)).Scan(&user)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			http.Error(w, "Reading shelf unavailable.", http.StatusServiceUnavailable)
-			return
-		}
-	}
-	if user == 0 || a.config.Demo {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="Tidings reading shelf"`)
+	user := tokenUser(r.Context())
+	if user == 0 {
+		// Unreachable through the router, which refuses requests without a
+		// token; kept so the handler can never serve an anonymous shelf.
 		http.Error(w, "A reading token is required.", http.StatusUnauthorized)
 		return
 	}
