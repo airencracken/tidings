@@ -315,10 +315,10 @@ func TestListeningSpeedIsPerMember(t *testing.T) {
 }
 
 func TestHTTPEpisodePolicyNamesOneHost(t *testing.T) {
-	if got := storyPolicy("http://audio.example.org/a.mp3"); got != basePolicy+"; media-src http://audio.example.org https:" {
+	if got, ok := storyPolicy("http://audio.example.org/a.mp3"); !ok || got != basePolicy+"; media-src http://audio.example.org https:" {
 		t.Fatal(got)
 	}
-	if storyPolicy("") != basePolicy || strings.Contains(basePolicy, "media-src") {
+	if got, ok := storyPolicy(""); ok || got != basePolicy || strings.Contains(basePolicy, "media-src") {
 		t.Fatal("pages without episodes allow media")
 	}
 	h, feed, episodeID, _ := podcastFixture(t)

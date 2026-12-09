@@ -879,6 +879,12 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.ArticleHTML, p.Highlights = markHighlights(string(renderArticle(e, images)), highlights)
+	policy, playable := storyPolicy(e.AudioURL)
+	if !playable {
+		// An episode whose address cannot be named safely in the policy
+		// gets no player and no link.
+		e.AudioURL, p.Story.AudioURL = "", ""
+	}
 	if e.AudioURL != "" {
 		if p.ListeningPosition, err = a.Store.listeningPosition(r.Context(), current(r).User.ID, e.ID); err != nil {
 			a.fail(w, r, err)
@@ -888,7 +894,7 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 			a.fail(w, r, err)
 			return
 		}
-		w.Header().Set("Content-Security-Policy", storyPolicy(e.AudioURL))
+		w.Header().Set("Content-Security-Policy", policy)
 	}
 	if r.URL.Query().Get("notice") == "sent" {
 		p.Notice = "Sent. It will wait on their From your people shelf."

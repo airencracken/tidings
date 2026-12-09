@@ -10,7 +10,7 @@ Send a story to someone in your household with a short note. It waits on their F
 
 Highlight passages in saved stories and add private notes. Highlights stay anchored when an article is re-rendered, are listed rather than lost if its text changes, and appear in the Highlights view, in reading-pack EPUBs and in personal exports. Selecting text works with a mouse, touch or keyboard; typing the passage works without JavaScript.
 
-Play podcast episodes from audio enclosures in the browser's own player, streamed directly from the publisher; Tidings never downloads or proxies media. Story pages show the episode length when the feed gives it, remember where you stopped and your playback speed, and a Listening shelf lists episodes in progress. Only public `http` and `https` audio addresses are accepted, and only story pages with an episode allow media in their Content Security Policy. The SSH reader shows the episode address and length.
+Play podcast episodes from audio enclosures in the browser's own player, streamed directly from the publisher; Tidings never downloads or proxies media. Story pages show the episode length when the feed gives it, remember where you stopped and your playback speed, and a Listening shelf lists episodes in progress. Only public `http` and `https` audio addresses are accepted, and only story pages with an episode allow media in their Content Security Policy. An episode whose address host is anything other than a plain host name or IP address, with an optional port, gets no player, so a feed cannot add its own directives to that policy. The SSH reader shows the episode address and length.
 
 Back up your data directory before upgrading to schema 21.
 
