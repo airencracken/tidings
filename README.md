@@ -36,8 +36,9 @@ settings. Press Ctrl-C to stop it and delete everything.
 
 ## Build from source
 
-You need Go 1.26.11 or newer. There is no JavaScript build step and no database
-server.
+You need Go 1.26.12 or later on 1.26, or 1.27.5 or later on 1.27; earlier
+releases have standard library vulnerabilities. There is no JavaScript build
+step and no database server.
 
 ```sh
 make build

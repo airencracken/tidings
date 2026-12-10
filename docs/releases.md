@@ -40,8 +40,9 @@ with `rc-service tidings start` and add it to a runlevel with
 
 ## Containers and source
 
-See the [container guide](containers.md). Source builds need Go 1.26.11 or
-newer and use only the modules pinned in `go.mod`.
+See the [container guide](containers.md). Source builds need Go 1.26.12 or
+later on 1.26, or 1.27.5 or later on 1.27, and use only the modules pinned in
+`go.mod`.
 
 ## Upgrades
 
