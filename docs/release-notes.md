@@ -4,11 +4,11 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
-## Unreleased
+## 0.20.0
 
 Send a story to someone in your household with a short note. It waits on their From your people shelf, and they can read that story without following its source. Recipients can dismiss it, senders can withdraw it until it is opened, and anyone can turn off receiving stories under Your account. The SSH reader and the reading-shelf API (`shelf=shared`) include the new shelf, and personal exports list the stories you sent and received.
 
-Highlight passages in saved stories and add private notes. Highlights stay anchored when an article is re-rendered, are listed rather than lost if its text changes, and appear in the Highlights view, in reading-pack EPUBs and in personal exports. Selecting text works with a mouse, touch or keyboard; typing the passage works without JavaScript.
+Highlight passages in saved stories and add private notes. Highlights stay anchored when an article is re-rendered, are listed rather than lost if its text changes, and appear in the Highlights view, in reading-pack EPUBs and in personal exports. Selecting text works with a mouse, touch or keyboard; typing the passage works without JavaScript. Highlight notes and notes on shared stories are cleaned by the same rules as other Comfyware apps: trailing spaces on each line and runs of more than one blank line are removed, and a lone carriage return becomes a line break.
 
 Play podcast episodes from audio enclosures in the browser's own player, streamed directly from the publisher; Tidings never downloads or proxies media. Story pages show the episode length when the feed gives it, remember where you stopped and your playback speed, and a Listening shelf lists episodes in progress. Only public `http` and `https` audio addresses are accepted, and only story pages with an episode allow media in their Content Security Policy. An episode whose address host is anything other than a plain host name or IP address, with an optional port, gets no player, so a feed cannot add its own directives to that policy. The SSH reader shows the episode address and length.
 
@@ -24,13 +24,13 @@ Turn on a morning edition under Your account: a short daily page of what arrived
 
 Mute words and phrases. Stories whose headline, and optionally summary, contains a muted word leave your reading pages, groups, household table, followed-story updates and morning edition, everywhere or only in the sources and groups you choose. Matching ignores case and works on whole words in any script. Each shelf says how many stories it hid and links to them. Up to 50 per member.
 
-The reading shelf connection page lists what a reading token can do. Reading tokens now hold scopes, using Comfylib's shared API scopes: every existing and new token holds Read shelves (`read`), so Overlook and scripts keep working with the tokens they have. A request with an unrecognised token now gets `error="invalid_token"` in its 401 challenge, a token lacking a route's scope gets 403 with `error="insufficient_scope"`, and the reading-shelf endpoint answers `HEAD` as well as `GET`. Creating or replacing a reading token now asks for your current password, and a password reset with `tidings set-password` ends the member's token, as a password change and suspension already did.
+The reading shelf connection page lists what a reading token can do. Reading tokens now hold scopes, using Comfylib's shared API scopes: every existing and new token holds Read shelves (`read`), so Overlook and scripts keep working with the tokens they have. A request with an unrecognised token now gets `error="invalid_token"` in its 401 challenge, a token lacking a route's scope gets 403 with `error="insufficient_scope"`, and the reading-shelf endpoint answers `HEAD` as well as `GET`. Creating or replacing a reading token now asks for your current password. As before, changing or resetting a password, including with `tidings set-password`, or suspending an account revokes that member's token.
 
-Web addresses are now checked by the same rules in every Comfyware app. Tidings now also refuses addresses on the reserved .test, .example, .invalid and .onion names and numeric host forms that some resolvers read as IP addresses, and a source that redirects into a private network is no longer followed there. A source or link on an internationalized domain name is stored in its punycode form.
+Web addresses are now checked by the same rules in every Comfyware app. Tidings now also refuses addresses on the reserved .test, .example, .invalid and .onion names and numeric host forms that some resolvers read as IP addresses, and a source that redirects into a private network is no longer followed there. A source or link on an internationalized domain name is stored in its punycode form. A source already at one of the refused addresses shows a fetch error after the upgrade; remove it or move it to a public address.
 
-Back up your data directory before upgrading to schema 23. Schema 22 gives existing reading tokens the `read` scope. Schema 23 adds indexes for the Saved and Skipped shelves, fetch-politeness columns to sources, a full-text index of each member's saved stories, highlights and notes, built during the upgrade, morning edition settings, and muted words.
+Back up your data directory before upgrading. The upgrade takes the database from schema 18 to schema 23 in one step. Schemas 19 to 21 add shared stories, highlights and notes, and podcast episodes with listening positions. Schema 22 gives existing reading tokens the `read` scope. Schema 23 adds indexes for the Saved and Skipped shelves, fetch-politeness columns to sources, a full-text index of each member's saved stories, highlights and notes, built during the upgrade, morning edition settings, and muted words.
 
-This release uses Comfylib 0.15.0.
+This release uses Comfylib 0.15.0 and updates golang.org/x/net to 0.64.0 and go-jose to 4.1.6 for reported vulnerabilities, including ones reachable through ComfySSO sign-in.
 
 ## 0.19.0
 
