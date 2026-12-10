@@ -267,6 +267,10 @@ WHERE st.user_id=? AND st.skipped=1 AND e.published BETWEEN ? AND ? AND `+visibl
 	return rows.Err()
 }
 
+// rankedStoryVersions lists the other ranked versions of a recommendation.
+const rankedStoryVersions = `(SELECT json_group_array(json_object('id',v.id,'title',v.title,'source',v.source) ORDER BY v.position)
+  FROM story_versions v WHERE v.anchor_id=sv.anchor_id AND v.id<>e.id)`
+
 func (s *Store) recommendations(ctx context.Context, uid int64, filter Filter, now time.Time) ([]Entry, error) {
 	phrases, err := s.savedInterests(ctx, uid)
 	if err != nil {
@@ -332,7 +336,7 @@ SELECT e.id, e.feed_id, e.title, e.url,
        coalesce((SELECT t.tag FROM subscription_tags t WHERE t.user_id=? AND t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),
                 (SELECT t.tag FROM household_tags t WHERE t.feed_id=e.feed_id
                    AND EXISTS(SELECT 1 FROM users WHERE id=? AND group_optin=1) ORDER BY t.position,t.tag LIMIT 1),''),
-       ranked.match,` + otherStoryVersions + `
+       ranked.match,` + rankedStoryVersions + `
 FROM ranked JOIN entries e ON e.id=ranked.id JOIN feeds f ON f.id=e.feed_id
 JOIN story_versions sv ON sv.id=e.id
 ORDER BY ranked.priority - (min(3,ranked.source_rank-1)*86400 + min(3,ranked.topic_rank-1)*21600) DESC,

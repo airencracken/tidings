@@ -188,7 +188,7 @@ func TestSkipMigrationAddsColumnAndKeepsState(t *testing.T) {
 	INSERT INTO feeds(id,url,title) VALUES(1,'https://example.org/f','F');
 	INSERT INTO entries(id,feed_id,key,title,url,body,published) VALUES(1,1,'k','T','https://example.org/s','B',1);
 	INSERT INTO states(user_id,entry_id,read,saved) VALUES(1,1,1,1);
-	ALTER TABLE states DROP COLUMN skipped;ALTER TABLE subscription_tags DROP COLUMN position;ALTER TABLE household_tags DROP COLUMN position; PRAGMA user_version=5`); err != nil {
+	DROP INDEX states_skipped;ALTER TABLE states DROP COLUMN skipped;ALTER TABLE subscription_tags DROP COLUMN position;ALTER TABLE household_tags DROP COLUMN position; PRAGMA user_version=5`); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.Close(); err != nil {
@@ -227,7 +227,7 @@ func TestSkipMigrationIsAtomic(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A conflicting column makes the migration fail and roll back.
-	if _, err = s.DB.Exec("ALTER TABLE states DROP COLUMN skipped;ALTER TABLE subscription_tags DROP COLUMN position;ALTER TABLE household_tags DROP COLUMN position; ALTER TABLE states ADD COLUMN skipped TEXT; PRAGMA user_version=5"); err != nil {
+	if _, err = s.DB.Exec("DROP INDEX states_skipped;ALTER TABLE states DROP COLUMN skipped;ALTER TABLE subscription_tags DROP COLUMN position;ALTER TABLE household_tags DROP COLUMN position; ALTER TABLE states ADD COLUMN skipped TEXT; PRAGMA user_version=5"); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()

@@ -1478,5 +1478,77 @@
     "after": "if _, ok := mediaHost(u.Host); ok && !ok {",
     "package": "./internal/reader",
     "run": "^TestEpisodeURLRefusesHostsThatCannotBeNamedInPolicy$"
+  },
+  {
+    "name": "shelves show the newest version that passes the filters",
+    "file": "internal/reader/story_groups.go",
+    "before": " AND (e.published,e.id)>(cand.published,cand.id)`",
+    "after": "`",
+    "package": "./internal/reader",
+    "run": "^TestShelfQueriesMatchReference$"
+  },
+  {
+    "name": "a story is not its own newer version",
+    "file": "internal/reader/story_groups.go",
+    "before": "WHERE e.id<>cand.id AND",
+    "after": "WHERE",
+    "package": "./internal/reader",
+    "run": "^TestShelfQueriesMatchReference$"
+  },
+  {
+    "name": "household tag groups read their tagged sources",
+    "file": "internal/reader/groups.go",
+    "before": " UNION ALL SELECT t.feed_id FROM feed_groups fg JOIN household_tags t",
+    "after": " UNION ALL SELECT t.feed_id FROM feed_groups fg JOIN household_tags t ON 0 JOIN household_tags",
+    "package": "./internal/reader",
+    "run": "^TestShelfQueriesMatchReference$"
+  },
+  {
+    "name": "imported private copies stay with their owner",
+    "file": "internal/reader/store.go",
+    "before": "where := `((e.import_owner IS NULL OR e.import_owner=st.user_id) AND",
+    "after": "where := `((1) AND",
+    "package": "./internal/reader",
+    "run": "^TestShelfQueriesMatchReference$"
+  },
+  {
+    "name": "tag filters include household tags",
+    "file": "internal/reader/store.go",
+    "before": " UNION ALL SELECT feed_id FROM household_tags WHERE tag=?)`",
+    "after": " UNION ALL SELECT feed_id FROM household_tags WHERE tag=? AND 0)`",
+    "package": "./internal/reader",
+    "run": "^TestShelfQueriesMatchReference$"
+  },
+  {
+    "name": "unread shelves reject read stories before mute rules",
+    "file": "internal/reader/store.go",
+    "before": "notMarked(\"read=1 OR own.skipped=1\")",
+    "after": "\"1\"",
+    "package": "./internal/reader",
+    "run": "^TestStoryRulesSkipStoriesAlreadyRead$"
+  },
+  {
+    "name": "saved shelf starts from the saved-state index",
+    "file": "internal/reader/store.go",
+    "before": "where = \"e.id IN (\" + storiesMarked(\"saved\") + \")\"",
+    "after": "where = \"coalesce(st.saved,0)=1 AND ?>0\"",
+    "package": "./internal/reader",
+    "run": "^TestShelfPlansUseIndexes$"
+  },
+  {
+    "name": "schema 23 adds the shelf indexes",
+    "file": "internal/reader/store.go",
+    "before": "_, err = tx.Exec(migrationV23)",
+    "after": "_ = migrationV23",
+    "package": "./internal/reader",
+    "run": "^TestSchema23AddsShelfIndexesAtomically$"
+  },
+  {
+    "name": "unclear shelf reads sources with keep phrases",
+    "file": "internal/reader/store.go",
+    "before": "SELECT feed_id FROM source_keeps WHERE user_id=? AND phrases<>'[]')",
+    "after": "SELECT feed_id FROM source_keeps WHERE user_id=? AND phrases<>'[]' AND 0)",
+    "package": "./internal/reader",
+    "run": "^TestShelfQueriesMatchReference$"
   }
 ]

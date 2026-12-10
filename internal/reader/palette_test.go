@@ -102,7 +102,7 @@ func TestSitePaletteReachesUpgradedDatabases(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = s.DB.Exec(`DROP TABLE site_palette;
-	ALTER TABLE states DROP COLUMN skipped;
+	DROP INDEX states_skipped;ALTER TABLE states DROP COLUMN skipped;
 	ALTER TABLE subscription_tags DROP COLUMN position; ALTER TABLE household_tags DROP COLUMN position;
 	INSERT INTO users(id,username,password,owner) VALUES(1,'host','x',1);
 	PRAGMA user_version=5`); err != nil {

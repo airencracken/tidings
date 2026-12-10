@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"unicode"
 
 	"modernc.org/sqlite"
@@ -83,9 +84,14 @@ ON CONFLICT(entry_id) DO UPDATE SET labels=excluded.labels`, id, string(labels))
 	return err
 }
 
+// storyRuleChecks counts calls to tidings_story_muted, so tests can see
+// which stories paid for the mute rules.
+var storyRuleChecks atomic.Int64
+
 func init() {
 	sqlite.MustRegisterDeterministicScalarFunction("tidings_story_muted", 3,
 		func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+			storyRuleChecks.Add(1)
 			mutes := args[2].(string)
 			if mutes == "[]" {
 				return false, nil

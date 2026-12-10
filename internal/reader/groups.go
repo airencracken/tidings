@@ -275,4 +275,10 @@ func (s *Store) DeleteGroup(ctx context.Context, u User, id int64) error {
 	return err
 }
 
+// groupFeedCandidates lists every source a group could name, so a group's
+// shelf reads only those sources' stories. groupMatch still decides access.
+const groupFeedCandidates = `SELECT fm.feed_id FROM feed_group_members fm JOIN feed_groups fg ON fg.id=fm.group_id WHERE fm.group_id=? AND fg.tag=''
+ UNION ALL SELECT t.feed_id FROM feed_groups fg JOIN subscription_tags t ON t.user_id=fg.user_id AND t.tag=fg.tag WHERE fg.id=? AND fg.tag<>''
+ UNION ALL SELECT t.feed_id FROM feed_groups fg JOIN household_tags t ON t.tag=fg.tag WHERE fg.id=? AND fg.user_id IS NULL AND fg.tag<>''`
+
 const groupMatch = `EXISTS(SELECT 1 FROM feed_groups fg WHERE fg.id=? AND (fg.user_id=? OR (fg.user_id IS NULL AND EXISTS(SELECT 1 FROM users gu WHERE gu.id=? AND gu.group_optin=1))) AND ((fg.tag='' AND EXISTS(SELECT 1 FROM feed_group_members fm WHERE fm.group_id=fg.id AND fm.feed_id=e.feed_id)) OR (fg.tag<>'' AND ((fg.user_id IS NOT NULL AND EXISTS(SELECT 1 FROM subscription_tags t WHERE t.user_id=fg.user_id AND t.feed_id=e.feed_id AND t.tag=fg.tag)) OR (fg.user_id IS NULL AND EXISTS(SELECT 1 FROM household_tags t WHERE t.feed_id=e.feed_id AND t.tag=fg.tag))))))`

@@ -1,9 +1,9 @@
 PORT ?= 8085
 .DEFAULT_GOAL := help
 
-.PHONY: help demo build run test check test-mutations test-browser fuzz-smoke
+.PHONY: help demo build run test check test-mutations test-browser fuzz-smoke scale
 help:
-	@printf 'Tidings\n\n  make demo [PORT=9000]  Disposable demo with sample stories and logins\n  make build             Build the standalone server\n  make run               Run your instance using TIDINGS_* settings\n  make check             Formatting, vet, race tests, and mutations\n  make test-browser      Browser checks\n  make fuzz-smoke        Feed and OPML parser fuzzing\n'
+	@printf 'Tidings\n\n  make demo [PORT=9000]  Disposable demo with sample stories and logins\n  make build             Build the standalone server\n  make run               Run your instance using TIDINGS_* settings\n  make check             Formatting, vet, race tests, and mutations\n  make test-browser      Browser checks\n  make fuzz-smoke        Feed and OPML parser fuzzing\n  make scale             Time reading pages on a 200,000-story household\n'
 demo:
 	go run -buildvcs=false ./scripts/demo -port "$(PORT)"
 build:
@@ -24,6 +24,8 @@ test-mutations:
 	python3 scripts/comfy.py mutate scripts/mutations.json scripts/audit-mutations.json
 test-browser: build
 	node scripts/browser/check.mjs
+scale:
+	TIDINGS_SCALE=1 go test ./internal/reader -run '^TestScale' -count=1 -v -timeout 30m
 fuzz-smoke:
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzParseFeed$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzOPML$$' -fuzztime 3s -parallel 2

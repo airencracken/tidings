@@ -12,7 +12,9 @@ Highlight passages in saved stories and add private notes. Highlights stay ancho
 
 Play podcast episodes from audio enclosures in the browser's own player, streamed directly from the publisher; Tidings never downloads or proxies media. Story pages show the episode length when the feed gives it, remember where you stopped and your playback speed, and a Listening shelf lists episodes in progress. Only public `http` and `https` audio addresses are accepted, and only story pages with an episode allow media in their Content Security Policy. An episode whose address host is anything other than a plain host name or IP address, with an optional port, gets no player, so a feed cannot add its own directives to that policy. The SSH reader shows the episode address and length.
 
-Back up your data directory before upgrading to schema 21.
+Reading pages stay quick on a long history. On a test household of 10 members, 500 sources and 200,000 stories, the reading table, household table, groups, tags and the reading-shelf API went from 0.6 to 0.8 seconds to under 5 milliseconds; Saved, Skipped and Unclear stories no longer read every story; and a fully read Unread shelf went from about 0.5 seconds to about 0.1. Run `make scale` to repeat the measurement.
+
+Back up your data directory before upgrading to schema 23. Schema 23 adds indexes for the Saved and Skipped shelves.
 
 ## 0.19.0
 

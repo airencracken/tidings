@@ -76,7 +76,12 @@ var migrationV20 string
 //go:embed migration_v21.sql
 var migrationV21 string
 
-const currentSchema = 21
+//go:embed migration_v23.sql
+var migrationV23 string
+
+// currentSchema skips 22, which the reading-token scopes change adds; that
+// change merges before this one and runs its own step below 23.
+const currentSchema = 23
 
 // episodeColumns are the entries columns schema 21 adds for podcast episodes.
 var episodeColumns = []struct{ name, definition string }{
@@ -281,6 +286,9 @@ END;`)
 	if err == nil && version < 21 {
 		_, err = tx.Exec(migrationV21)
 	}
+	if err == nil && version < 23 {
+		_, err = tx.Exec(migrationV23)
+	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
 	}
@@ -435,25 +443,52 @@ func feedList(ctx context.Context, db queryer, uid int64, group bool) ([]Feed, e
 
 const visible = `((e.import_owner IS NULL OR e.import_owner=st.user_id) AND (EXISTS(SELECT 1 FROM subscriptions sub WHERE sub.user_id=? AND sub.feed_id=e.feed_id) OR EXISTS(SELECT 1 FROM group_feeds g JOIN users u ON u.id=? WHERE u.group_optin=1 AND g.feed_id=e.feed_id)))`
 
+// storiesMarked selects the stories one member saved or skipped, using the
+// partial indexes schema 23 adds. mark is "saved" or "skipped".
+func storiesMarked(mark string) string {
+	return "SELECT entry_id FROM states WHERE user_id=? AND " + mark + "=1"
+}
+
+// notMarked repeats a states check in a form SQLite tests before the costly
+// story-version and mute rules. Terms on the LEFT JOINed states row run only
+// after the rules that read just the story, so without this every visible
+// story paid for those rules even when the member had already read it.
+func notMarked(condition string) string {
+	return "NOT EXISTS (SELECT 1 FROM states own WHERE own.user_id=? AND own.entry_id=e.id AND (own." + condition + "))"
+}
+
+// visibleFeeds lists the sources whose stories a member can read: their own
+// subscriptions and, if they joined the household table, its sources. It is
+// a prefilter; visible still decides.
+const visibleFeeds = `SELECT feed_id FROM subscriptions WHERE user_id=? UNION ALL SELECT g.feed_id FROM group_feeds g JOIN users u ON u.id=? WHERE u.group_optin=1`
+
 func entryWhere(uid int64, f Filter) (string, []any) {
-	where := visible
+	// visibleByFeeds says what visible says, but tests the member's sources
+	// as one list computed once per query instead of two lookups per story;
+	// on a long history most stories fail here, before the states lookup and
+	// rule checks run. The unary plus keeps the planner reading by date.
+	where := `((e.import_owner IS NULL OR e.import_owner=st.user_id) AND +e.feed_id IN (` + visibleFeeds + `))`
 	args := []any{uid, uid}
 	// Search includes any story that the reader can open.
 	switch f.View {
 	case storySearchView:
 		where = "(" + where + " OR coalesce(st.saved,0)=1)"
 	case "saved":
-		where = "(coalesce(st.saved,0)=1)"
-		args = nil
+		// Start from the member's saved states, not every story by date.
+		where = "e.id IN (" + storiesMarked("saved") + ")"
+		args = []any{uid}
 	case "skipped":
-		where += " AND coalesce(st.skipped,0)=1"
+		where += " AND e.id IN (" + storiesMarked("skipped") + ")"
+		args = append(args, uid)
 	case sourceReviewView:
 		where += " AND coalesce(st.skipped,0)=0"
 	case "unread", "", interestView:
-		where += " AND coalesce(st.read,0)=0 AND coalesce(st.skipped,0)=0"
+		where += " AND coalesce(st.read,0)=0 AND coalesce(st.skipped,0)=0 AND " + notMarked("read=1 OR own.skipped=1")
+		args = append(args, uid)
 		where, args = withoutHandledStoryVersions(where, args, uid, true)
 	default:
-		where += " AND coalesce(st.skipped,0)=0"
+		where += " AND coalesce(st.skipped,0)=0 AND " + notMarked("skipped=1")
+		args = append(args, uid)
 		where, args = withoutHandledStoryVersions(where, args, uid, false)
 	}
 	switch f.View {
@@ -462,7 +497,9 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 		where += " AND NOT " + storyMuted
 		args = append(args, uid, uid, uid, uid, uid)
 		if f.View == sourceReviewView {
-			where += " AND " + outsideSourceKeeps
+			// Only sources with keep phrases can have unclear stories.
+			where += " AND e.feed_id IN (SELECT feed_id FROM source_keeps WHERE user_id=? AND phrases<>'[]') AND " + outsideSourceKeeps
+			args = append(args, uid)
 		} else {
 			where += " AND NOT " + outsideSourceKeeps
 		}
@@ -474,6 +511,10 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 	if f.View == storySearchView {
 		where, args = storyQueryWhere(where, args, f.Query)
 		where += storyStatusClause(f.SearchStatus)
+		if f.SearchStatus == "saved" || f.SearchStatus == "skipped" {
+			where += " AND e.id IN (" + storiesMarked(f.SearchStatus) + ")"
+			args = append(args, uid)
+		}
 	} else if f.Query != "" {
 		where += " AND instr(lower(e.title || ' ' || e.body),lower(?))>0"
 		args = append(args, f.Query)
@@ -483,12 +524,14 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 		args = append(args, f.FeedID)
 	}
 	if f.Tag != "" {
+		where += ` AND +e.feed_id IN (SELECT feed_id FROM subscription_tags WHERE user_id=? AND tag=? UNION ALL SELECT feed_id FROM household_tags WHERE tag=?)`
+		args = append(args, uid, f.Tag, f.Tag)
 		where += ` AND (EXISTS(SELECT 1 FROM subscription_tags t WHERE t.user_id=? AND t.feed_id=e.feed_id AND t.tag=?) OR EXISTS(SELECT 1 FROM household_tags t JOIN users u ON u.id=? WHERE u.group_optin=1 AND t.feed_id=e.feed_id AND t.tag=?))`
 		args = append(args, uid, f.Tag, uid, f.Tag)
 	}
 	if f.GroupID > 0 {
-		where += " AND " + groupMatch
-		args = append(args, f.GroupID, uid, uid)
+		where += " AND +e.feed_id IN (" + groupFeedCandidates + ") AND " + groupMatch
+		args = append(args, f.GroupID, f.GroupID, f.GroupID, f.GroupID, uid, uid)
 	}
 	if f.Before > 0 {
 		where += " AND e.id<=?"
@@ -513,31 +556,7 @@ func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool
 		entries, err := s.recommendations(ctx, uid, f, time.Now())
 		return entries, false, err
 	}
-	where, args := entryWhere(uid, f)
-	order := "DESC"
-	offset := f.Page * 30
-	if f.CursorID > 0 {
-		offset = 0
-		if f.Reverse {
-			order = "ASC"
-		}
-	}
-	cte, versions, versionJoin := "", "'[]'", ""
-	var params []any
-	if f.View != "saved" && f.View != "skipped" && f.View != sourceReviewView {
-		cte, params = storyVersionCTE(uid, f)
-		versions, versionJoin = otherStoryVersions, " LEFT JOIN story_versions sv ON sv.id=e.id"
-		where += " AND coalesce(sv.position,1)=1"
-	}
-	read := `coalesce(st.read,0)`
-	if f.View == "all" || f.View == "group" {
-		read = `(` + read + ` OR (sv.anchor_id IS NOT NULL AND ` + storyVersionHasState("marker.read=1") + `))`
-		params = append(params, uid, uid, uid)
-	}
-	q := cte + ` SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,` + read + `,coalesce(st.saved,0),coalesce(st.skipped,0),f.title,coalesce((SELECT t.tag FROM subscription_tags t WHERE t.user_id=? AND t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),(SELECT t.tag FROM household_tags t WHERE t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),''),
-	  ` + versions + ` FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?` + versionJoin + ` WHERE ` + where + ` ORDER BY e.published ` + order + `,e.id ` + order + ` LIMIT 31 OFFSET ?`
-	params = append(append(params, uid, uid), args...)
-	params = append(params, offset)
+	q, params := entriesQuery(uid, f)
 	rows, err := s.DB.QueryContext(ctx, q, params...)
 	if err != nil {
 		return nil, false, err
@@ -568,6 +587,43 @@ func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool
 		more = len(out) > 0
 	}
 	return out, more, rows.Err()
+}
+
+// entriesQuery builds the query for one page of a reading shelf. It is
+// separate from Entries so the scale test can explain its plan.
+func entriesQuery(uid int64, f Filter) (string, []any) {
+	where, args := entryWhere(uid, f)
+	order := "DESC"
+	offset := f.Page * 30
+	if f.CursorID > 0 {
+		offset = 0
+		if f.Reverse {
+			order = "ASC"
+		}
+	}
+	versions, versionJoin := "'[]'", ""
+	var params, versionArgs []any
+	if f.View != "saved" && f.View != "skipped" && f.View != sourceReviewView {
+		var peers string
+		peers, versionArgs = storyVersionPeers(uid, f)
+		versions, versionJoin = otherStoryVersions(peers), " JOIN entries cand ON cand.id=e.id"
+		where += " AND NOT EXISTS (" + newerStoryVersion(peers) + ")"
+		args = append(args, versionArgs...)
+	}
+	read := `coalesce(st.read,0)`
+	if f.View == "all" || f.View == "group" {
+		read = `(` + read + ` OR ` + storyVersionHasState("marker.read=1") + `)`
+		params = append(params, uid, uid, uid)
+	}
+	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,` + read + `,coalesce(st.saved,0),coalesce(st.skipped,0),f.title,coalesce((SELECT t.tag FROM subscription_tags t WHERE t.user_id=? AND t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),(SELECT t.tag FROM household_tags t WHERE t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),''),
+	  ` + versions + ` FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?` + versionJoin + ` WHERE ` + where + ` ORDER BY e.published ` + order + `,e.id ` + order + ` LIMIT 31 OFFSET ?`
+	// Placeholders run: read, first tag, other versions, states join, filters.
+	params = append(params, uid)
+	params = append(params, versionArgs...)
+	params = append(params, uid)
+	params = append(params, args...)
+	params = append(params, offset)
+	return q, params
 }
 
 type entryQueryer interface {

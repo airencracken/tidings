@@ -245,26 +245,33 @@ func recentStoryGroups(ctx context.Context, tx *sql.Tx, feedID int64) error {
 		feedID, recentSourceStories, feedID, storyRepeatWindow, storyRepeatWindow, recentPublisherStories)
 }
 
-// Rank only grouped entries and apply the shelf's filters before choosing a
-// representative. Pagination cursors belong to representatives, so they do
-// not participate in this ranking.
-func storyVersionCTE(uid int64, f Filter) (string, []any) {
+// storyVersionPeers selects the other versions of the candidate story
+// (alias cand) that pass the shelf's filters. It names its own tables e, f
+// and st so the shelf's WHERE clause applies to the peers unchanged; inside
+// it those aliases shadow the outer query's. Pagination cursors belong to
+// representatives, so they do not apply to peers. Only stories that have
+// versions do any work here, so the cost no longer grows with every story
+// group the household has collected.
+func storyVersionPeers(uid int64, f Filter) (string, []any) {
 	f.CursorID = 0
 	where, args := entryWhere(uid, f)
-	return `WITH grouped_entries AS (
-  SELECT entry_id,anchor_id FROM story_variants
-  UNION SELECT anchor_id,anchor_id FROM story_variants
-), story_versions AS (
-  SELECT e.id,e.title,f.title AS source,g.anchor_id,
-    row_number() OVER (PARTITION BY g.anchor_id ORDER BY e.published DESC,e.id DESC) AS position
-  FROM grouped_entries g JOIN entries e ON e.id=g.entry_id JOIN feeds f ON f.id=e.feed_id
-  LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
-  WHERE ` + where + `
-)`, append([]any{uid}, args...)
+	return ` FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
+  WHERE e.id<>cand.id AND e.id IN (` + candidateVersionIDs + `) AND ` + where, append([]any{uid}, args...)
 }
 
-const otherStoryVersions = `(SELECT json_group_array(json_object('id',v.id,'title',v.title,'source',v.source) ORDER BY v.position)
-  FROM story_versions v WHERE v.anchor_id=sv.anchor_id AND v.id<>e.id)`
+// newerStoryVersion finds a peer that would represent the story instead:
+// the newest version that passes the filters leads its group.
+func newerStoryVersion(peers string) string {
+	return `SELECT 1` + peers + ` AND (e.published,e.id)>(cand.published,cand.id)`
+}
+
+// otherStoryVersions lists the peers, newest first.
+func otherStoryVersions(peers string) string {
+	return `(SELECT json_group_array(json_object('id',e.id,'title',e.title,'source',f.title) ORDER BY e.published DESC,e.id DESC)` + peers + `)`
+}
+
+const candidateAnchor = `coalesce((SELECT anchor_id FROM story_variants v WHERE v.entry_id=cand.id),cand.id)`
+const candidateVersionIDs = `SELECT ` + candidateAnchor + ` UNION ALL SELECT entry_id FROM story_variants WHERE anchor_id=` + candidateAnchor
 
 const storyAnchor = `coalesce((SELECT anchor_id FROM story_variants v WHERE v.entry_id=e.id),e.id)`
 const relatedStoryIDs = `SELECT ` + storyAnchor + ` UNION ALL SELECT entry_id FROM story_variants WHERE anchor_id=` + storyAnchor
