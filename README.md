@@ -77,9 +77,15 @@ publisher at a time, and spreads checks out so sources added together do not
 stay in step. A source that keeps failing is tried less often, from a few
 minutes up to every six hours, and its error says how long Tidings is waiting.
 When a publisher answers `Retry-After`, no refresh checks before that time.
-`410 Gone` stops checks until your host refreshes all sources. After three
+`410 Gone` stops checks until your host refreshes all sources. When three
 fetches in a row end at the same public address through permanent redirects
-only, the source's address changes to it.
+only, Tidings switches to that address itself only if it is on the same site:
+the same host, `http` upgraded to `https`, or a `www.` prefix added or dropped.
+For any other address it keeps checking the old one and shows the new address
+on the source, with **Use the new address**. A subscriber accepts it for their
+own subscription, and an owner for the household table. A new address starts
+fresh, without the old title or validators, and joins an existing source with
+that address rather than making a second one.
 
 The reading table shows a finite page of stories, newest first. There are no
 unread counts. Open **Search** in the main navigation to find stories by title,

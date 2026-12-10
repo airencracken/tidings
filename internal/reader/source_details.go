@@ -28,14 +28,14 @@ func (s *Store) sourceDetails(ctx context.Context, user, id int64, household boo
 	var detail sourceDetail
 	var tags string
 	err := s.DB.QueryRowContext(ctx, `WITH viewer(id) AS (VALUES (?))
-SELECT f.id,f.url,f.title,f.checked,f.next_check,f.error,`+sourceFollowing+`,`+sourceHousehold+`,
+SELECT f.id,f.url,f.title,f.checked,f.next_check,f.error,`+movedSuggestion+`,`+sourceFollowing+`,`+sourceHousehold+`,
  CASE WHEN ? THEN (SELECT json_group_array(tag) FROM (
    SELECT tag FROM household_tags t WHERE t.feed_id=f.id ORDER BY t.position,t.tag
  )) ELSE (SELECT json_group_array(tag) FROM (
    SELECT tag FROM subscription_tags t WHERE t.user_id=viewer.id AND t.feed_id=f.id ORDER BY t.position,t.tag
  )) END
 FROM feeds f CROSS JOIN viewer WHERE f.id=? AND `+visibleSource, user, household, id).
-		Scan(&detail.ID, &detail.URL, &detail.Title, &detail.Checked, &detail.NextCheck, &detail.Error,
+		Scan(&detail.ID, &detail.URL, &detail.Title, &detail.Checked, &detail.NextCheck, &detail.Error, &detail.MovedTo,
 			&detail.Following, &detail.Household, &tags)
 	if err != nil {
 		return sourceDetail{}, err
@@ -101,4 +101,38 @@ func (a *App) followKnownSource(w http.ResponseWriter, r *http.Request) {
 	}
 	a.StartRefresh(uid, false)
 	http.Redirect(w, r, sourceLocation(id, false, "subscribed"), http.StatusSeeOther)
+}
+
+// moveSourceAddress accepts a source's suggested new address: for the
+// member's own subscription, or for the household listing when an owner
+// sends scope=household.
+func (a *App) moveSourceAddress(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		a.problem(w, r, http.StatusNotFound, "", nil)
+		return
+	}
+	household := scope(r)
+	u := current(r).User
+	if household && !u.Owner {
+		a.problem(w, r, http.StatusForbidden, "", nil)
+		return
+	}
+	switch err := a.Store.moveSource(r.Context(), u, id, household); {
+	case errors.Is(err, sql.ErrNoRows):
+		a.problem(w, r, http.StatusNotFound, "", nil)
+		return
+	case errors.Is(err, errNoMove):
+		a.bad(w, r, err.Error())
+		return
+	case err != nil:
+		a.fail(w, r, err)
+		return
+	}
+	a.StartRefresh(u.ID, false)
+	to := "/sources?notice=moved"
+	if household {
+		to += "&scope=household"
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }

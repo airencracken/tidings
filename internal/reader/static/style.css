@@ -195,6 +195,9 @@ html[data-page-width="full"] { --page-width: 100vw; }
 .source-row button { font-size: 13px; padding: 8px 13px; }
 .feed-url { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; margin-bottom: 0; }
 .feed-error { color: var(--rust); font-size: 12px; margin: 8px 0 0; overflow-wrap: anywhere; }
+.source-move { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: var(--comfy-radius-small); background: var(--soft); }
+.source-move p { margin: 0 0 8px; font-size: 14px; }
+.source-move .feed-url { display: inline; font-size: inherit; }
 .feed-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
 .feed-tags span { font-size: 12px; background: var(--soft); padding: 2px 8px; border-radius: 3px; }
 .tag-editor { font-size: 13px; margin-top: 12px; }

@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"testing/quick"
 	"time"
@@ -211,86 +210,6 @@ func TestGoneFeedStopsBeingChecked(t *testing.T) {
 	}
 }
 
-func TestPermanentRedirectUpdatesAddressAfterRepeatedMoves(t *testing.T) {
-	h, p, f := politeHarness(t, "http://old.example.org/feed")
-	target := "http://new.example.org/rss"
-	var temporary atomic.Bool
-	p.serve(func(w http.ResponseWriter, r *http.Request) {
-		switch r.Host + r.URL.Path {
-		case "old.example.org/feed":
-			code := http.StatusMovedPermanently
-			if temporary.Load() {
-				code = http.StatusFound
-			}
-			http.Redirect(w, r, "http://middle.example.org/hop", code)
-		case "middle.example.org/hop":
-			http.Redirect(w, r, target, http.StatusPermanentRedirect)
-		default:
-			_, _ = fmt.Fprint(w, rssFixture)
-		}
-	})
-	fetch := func() {
-		due(t, h.store)
-		refreshMember(h, 2)
-	}
-	fetch()
-	fetch()
-	address, _, _, _, _, _, _, movedTo, count := feedState(t, h.store, f.ID)
-	if address != "http://old.example.org/feed" || movedTo != target || count != 2 {
-		t.Fatalf("moved too early or not tracked: %q %q %d", address, movedTo, count)
-	}
-	// A temporary hop breaks the run.
-	temporary.Store(true)
-	fetch()
-	if address, _, _, _, _, _, _, movedTo, count = feedState(t, h.store, f.ID); address != "http://old.example.org/feed" || movedTo != "" || count != 0 {
-		t.Fatalf("temporary redirect counted: %q %q %d", address, movedTo, count)
-	}
-	temporary.Store(false)
-	for range movedChecks {
-		fetch()
-	}
-	address, _, _, _, _, _, _, movedTo, count = feedState(t, h.store, f.ID)
-	if address != target || movedTo != "" || count != 0 {
-		t.Fatalf("address not updated after %d permanent moves: %q %q %d", movedChecks, address, movedTo, count)
-	}
-	// The next fetch goes straight to the new address.
-	before := p.count("old.example.org/feed")
-	fetch()
-	if p.count("old.example.org/feed") != before || p.count("new.example.org/rss") == 0 {
-		t.Fatal("fetch still started at the old address")
-	}
-}
-
-func TestPermanentRedirectNeverMovesToPrivateOrTakenAddresses(t *testing.T) {
-	for _, target := range []string{"http://192.168.1.5/feed", "http://intranet.local/feed", "http://localhost/feed", "http://printer/feed", "http://[fd00::1]/feed", "http://taken.example.org/feed"} {
-		t.Run(target, func(t *testing.T) {
-			h, p, f := politeHarness(t, "http://source.example.org/feed")
-			if err := h.store.Subscribe(t.Context(), 3, []Feed{{URL: "http://taken.example.org/feed", Title: "Taken"}}, false); err != nil {
-				t.Fatal(err)
-			}
-			p.serve(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/feed" && r.Host == "source.example.org" {
-					http.Redirect(w, r, target, http.StatusMovedPermanently)
-					return
-				}
-				_, _ = fmt.Fprint(w, rssFixture)
-			})
-			for range movedChecks + 1 {
-				due(t, h.store)
-				refreshMember(h, 2)
-			}
-			address, _, _, status, failures, _, _, _, _ := feedState(t, h.store, f.ID)
-			if address != "http://source.example.org/feed" {
-				t.Fatalf("moved to %q", address)
-			}
-			// Following the redirect keeps working; it is not a failure.
-			if status != "" || failures != 0 {
-				t.Fatalf("redirect became a failure: %q %d", status, failures)
-			}
-		})
-	}
-}
-
 func TestFailingSourceBacksOffWithJitterAndExplainsIt(t *testing.T) {
 	jitter := 0.0
 	original := scheduleJitter
@@ -477,7 +396,7 @@ func TestPoliteFetchSchemaAndAtomicity(t *testing.T) {
 			t.Fatal("invalid fetch state accepted:", q)
 		}
 	}
-	if _, err := s.DB.Exec(`UPDATE feeds SET moved_to='https://moved.example.org/feed',moved_count=? WHERE id=?`, movedChecks-1, f.ID); err != nil {
+	if _, err := s.DB.Exec(`UPDATE feeds SET moved_to='https://www.example.org/atomic',moved_count=? WHERE id=?`, movedChecks-1, f.ID); err != nil {
 		t.Fatal(err)
 	}
 	// A failure while moving the address rolls back the whole fetch.
@@ -488,7 +407,7 @@ func TestPoliteFetchSchemaAndAtomicity(t *testing.T) {
 	if err := s.DB.QueryRow(`SELECT checked FROM feeds WHERE id=?`, f.ID).Scan(&beforeChecked); err != nil {
 		t.Fatal(err)
 	}
-	err := s.ApplyFetch(t.Context(), f, FetchResult{MovedTo: "https://moved.example.org/feed", Feed: ParsedFeed{Title: "Moved", Entries: []Entry{{Key: "brand-new", Title: "New", URL: "https://example.org/new", Published: time.Now().Unix()}}}})
+	err := s.ApplyFetch(t.Context(), f, FetchResult{MovedTo: "https://www.example.org/atomic", Feed: ParsedFeed{Title: "Moved", Entries: []Entry{{Key: "brand-new", Title: "New", URL: "https://example.org/new", Published: time.Now().Unix()}}}})
 	if err == nil {
 		t.Fatal("failed move accepted")
 	}

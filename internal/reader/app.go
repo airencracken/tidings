@@ -435,6 +435,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /account/invitations/revoke", a.revokeInvite)
 	a.mux.HandleFunc("POST /sources/{id}/remove", a.unsubscribe)
 	a.mux.HandleFunc("POST /sources/{id}/tags", a.sourceTags)
+	a.mux.HandleFunc("POST /sources/{id}/move", a.moveSourceAddress)
 	a.mux.HandleFunc("GET /sources/{id}/mutes", a.sourceMutePage)
 	a.mux.HandleFunc("POST /sources/{id}/mutes", a.sourceMutePage)
 	a.mux.HandleFunc("GET /groups", a.groups)
@@ -587,7 +588,7 @@ func back(r *http.Request) string {
 	return u.RequestURI()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 

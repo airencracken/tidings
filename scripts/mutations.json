@@ -1696,12 +1696,20 @@
     "run": "^TestScheduledRunsTakeTheMostOverdueFirstAndSpreadTheRest$"
   },
   {
-    "name": "addresses move only after repeated permanent redirects",
+    "name": "addresses move by themselves only within the same site",
     "file": "internal/reader/store.go",
-    "before": "\tif count < movedChecks {",
-    "after": "\tif count < 1 {",
+    "before": "if count < movedChecks || !sameSite(current, target) {",
+    "after": "if count < movedChecks {",
     "package": "./internal/reader",
-    "run": "^TestPermanentRedirectUpdatesAddressAfterRepeatedMoves$"
+    "run": "^TestCrossSitePermanentMoveWaitsForConfirmation$"
+  },
+  {
+    "name": "same-site moves wait for repeated permanent redirects",
+    "file": "internal/reader/store.go",
+    "before": "if count < movedChecks || !sameSite(current, target) {",
+    "after": "if count < 1 || !sameSite(current, target) {",
+    "package": "./internal/reader",
+    "run": "^TestSameSitePermanentMoveUpdatesAddressAfterRepeats$"
   },
   {
     "name": "temporary redirects break a run of moves",
@@ -1709,10 +1717,10 @@
     "before": "if r.Response.StatusCode != http.StatusMovedPermanently && r.Response.StatusCode != http.StatusPermanentRedirect {",
     "after": "if r.Response.StatusCode < 300 {",
     "package": "./internal/reader",
-    "run": "^TestPermanentRedirectUpdatesAddressAfterRepeatedMoves$"
+    "run": "^TestSameSitePermanentMoveUpdatesAddressAfterRepeats$"
   },
   {
-    "name": "addresses never move to private hosts",
+    "name": "private redirect targets are never suggested",
     "file": "internal/reader/store.go",
     "before": "if target == \"\" || !publicWebAddress(target) {",
     "after": "if target == \"\" {",
@@ -1720,11 +1728,91 @@
     "run": "^TestPermanentRedirectNeverMovesToPrivateOrTakenAddresses$"
   },
   {
-    "name": "addresses never move onto another source",
+    "name": "same-site moves never drop https",
     "file": "internal/reader/store.go",
-    "before": "\tif taken {",
-    "after": "\tif false {",
+    "before": "if a.Scheme == \"https\" && b.Scheme != \"https\" {",
+    "after": "if false {",
     "package": "./internal/reader",
-    "run": "^TestPermanentRedirectNeverMovesToPrivateOrTakenAddresses$"
+    "run": "^TestSameSite$"
+  },
+  {
+    "name": "same-site means the same host or a www. prefix",
+    "file": "internal/reader/store.go",
+    "before": "strings.TrimPrefix(hostA, \"www.\") == strings.TrimPrefix(hostB, \"www.\")",
+    "after": "strings.HasSuffix(hostB, strings.TrimPrefix(hostA, \"www.\"))",
+    "package": "./internal/reader",
+    "run": "^TestSameSite$"
+  },
+  {
+    "name": "a moved source starts without validators",
+    "file": "internal/reader/store.go",
+    "before": "title=?,etag='',modified='',moved_to=''",
+    "after": "title=?,etag=etag,modified=modified,moved_to=''",
+    "package": "./internal/reader",
+    "run": "^TestConfirmedMoveClearsValidators$"
+  },
+  {
+    "name": "only confirmed moves can be accepted",
+    "file": "internal/reader/store.go",
+    "before": "if target == \"\" || count < movedChecks || !publicWebAddress(target) {",
+    "after": "if target == \"\" || !publicWebAddress(target) {",
+    "package": "./internal/reader",
+    "run": "^TestMoveRefusesUnconfirmedOrUnsafeTargets$"
+  },
+  {
+    "name": "accepted moves go only to public hosts",
+    "file": "internal/reader/store.go",
+    "before": "if target == \"\" || count < movedChecks || !publicWebAddress(target) {",
+    "after": "if target == \"\" || count < movedChecks {",
+    "package": "./internal/reader",
+    "run": "^TestMoveRefusesUnconfirmedOrUnsafeTargets$"
+  },
+  {
+    "name": "accepted moves go only to clean web addresses",
+    "file": "internal/reader/store.go",
+    "before": "if clean, err := WebURL(target); err != nil || clean != target {",
+    "after": "if _, err := WebURL(\"https://example.org/\"); err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestMoveRefusesUnconfirmedOrUnsafeTargets$"
+  },
+  {
+    "name": "only a subscriber can accept a move",
+    "file": "internal/reader/store.go",
+    "before": "FROM feeds f JOIN subscriptions s ON s.feed_id=f.id AND s.user_id=? WHERE f.id=?",
+    "after": "FROM feeds f LEFT JOIN subscriptions s ON s.feed_id=f.id AND s.user_id=? WHERE f.id=?",
+    "package": "./internal/reader",
+    "run": "^TestCrossSitePermanentMoveWaitsForConfirmation$"
+  },
+  {
+    "name": "only an owner can move a household source",
+    "file": "internal/reader/source_details.go",
+    "before": "if household && !u.Owner {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestHouseholdMoveNeedsAnOwner$"
+  },
+  {
+    "name": "a member's move leaves other readers on the old address",
+    "file": "internal/reader/store.go",
+    "before": "if scope.everyone || others == 0 {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestConfirmedMoveOfSharedSourceMovesOnlyTheMember$"
+  },
+  {
+    "name": "a move onto an existing source merges instead of duplicating",
+    "file": "internal/reader/store.go",
+    "before": "\tif targetID == 0 {\n\t\tvar others int",
+    "after": "\tif true {\n\t\tvar others int",
+    "package": "./internal/reader",
+    "run": "^TestMoveOntoExistingSourceMergesAtomically$"
+  },
+  {
+    "name": "household moves carry the household listing",
+    "file": "internal/reader/store.go",
+    "before": "`INSERT INTO group_feeds(feed_id,category) SELECT ?1,category FROM group_feeds WHERE feed_id=?2 ON CONFLICT",
+    "after": "`INSERT INTO group_feeds(feed_id,category) SELECT ?1,category FROM group_feeds WHERE 0 AND feed_id=?2 ON CONFLICT",
+    "package": "./internal/reader",
+    "run": "^TestHouseholdMoveNeedsAnOwner$"
   }
 ]

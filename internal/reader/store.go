@@ -142,17 +142,20 @@ type User struct {
 	AutoFetch         bool `json:"-"`
 }
 type Feed struct {
-	ID        int64    `json:"id"`
-	URL       string   `json:"url"`
-	Title     string   `json:"title"`
-	Category  string   `json:"category"`
-	ETag      string   `json:"-"`
-	Modified  string   `json:"-"`
-	Checked   int64    `json:"checked"`
-	NextCheck int64    `json:"next_check,omitempty"`
-	Error     string   `json:"error,omitempty"`
-	Group     bool     `json:"group"`
-	Tags      []string `json:"tags"`
+	ID        int64  `json:"id"`
+	URL       string `json:"url"`
+	Title     string `json:"title"`
+	Category  string `json:"category"`
+	ETag      string `json:"-"`
+	Modified  string `json:"-"`
+	Checked   int64  `json:"checked"`
+	NextCheck int64  `json:"next_check,omitempty"`
+	Error     string `json:"error,omitempty"`
+	// MovedTo is a new address the publisher has moved the feed to
+	// permanently, waiting for a subscriber or owner to accept it.
+	MovedTo string   `json:"-"`
+	Group   bool     `json:"group"`
+	Tags    []string `json:"tags"`
 }
 type Filter struct {
 	View, Query, Tag          string
@@ -430,10 +433,10 @@ func (s *Store) Feeds(ctx context.Context, uid int64, group bool) ([]Feed, error
 }
 
 func feedList(ctx context.Context, db queryer, uid int64, group bool) ([]Feed, error) {
-	q := "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.error,(SELECT json_group_array(tag) FROM (SELECT tag FROM subscription_tags t WHERE t.user_id=s.user_id AND t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN subscriptions s ON s.feed_id=f.id WHERE s.user_id=? ORDER BY f.title,f.id"
+	q := "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.error," + movedSuggestion + ",(SELECT json_group_array(tag) FROM (SELECT tag FROM subscription_tags t WHERE t.user_id=s.user_id AND t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN subscriptions s ON s.feed_id=f.id WHERE s.user_id=? ORDER BY f.title,f.id"
 	args := []any{uid}
 	if group {
-		q = "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.error,(SELECT json_group_array(tag) FROM (SELECT tag FROM household_tags t WHERE t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN group_feeds g ON g.feed_id=f.id ORDER BY f.title,f.id"
+		q = "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.error," + movedSuggestion + ",(SELECT json_group_array(tag) FROM (SELECT tag FROM household_tags t WHERE t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN group_feeds g ON g.feed_id=f.id ORDER BY f.title,f.id"
 		args = nil
 	}
 	rows, err := db.QueryContext(ctx, q, args...)
@@ -446,7 +449,7 @@ func feedList(ctx context.Context, db queryer, uid int64, group bool) ([]Feed, e
 		var f Feed
 		f.Group = group
 		var tags string
-		if err = rows.Scan(&f.ID, &f.URL, &f.Title, &f.ETag, &f.Modified, &f.Checked, &f.NextCheck, &f.Error, &tags); err != nil {
+		if err = rows.Scan(&f.ID, &f.URL, &f.Title, &f.ETag, &f.Modified, &f.Checked, &f.NextCheck, &f.Error, &f.MovedTo, &tags); err != nil {
 			return nil, err
 		}
 		if err = json.Unmarshal([]byte(tags), &f.Tags); err != nil {
@@ -757,11 +760,13 @@ func (s *Store) markPage(ctx context.Context, uid int64, ids []int64, includeVer
 	return tx.Commit()
 }
 
-// followPermanentMove updates a source's address once its fetches have
-// ended at the same public address through permanent redirects only, on
-// movedChecks fetches in a row. A fetch without such a move resets the
-// count. If another source already uses the address, the stored address
-// stays and the redirect keeps being followed.
+// followPermanentMove tracks a source whose fetches end, through permanent
+// redirects only, at the same public address. After movedChecks fetches in a
+// row it moves the source there itself only when the new address is on the
+// same site: the same host, an http to https upgrade, or a www. prefix added
+// or dropped. Any other address is kept as a suggestion that a subscriber,
+// or an owner for a household source, can accept with moveSource. A fetch
+// without such a move clears the suggestion.
 func followPermanentMove(ctx context.Context, tx *sql.Tx, id int64, target string) error {
 	if target == "" || !publicWebAddress(target) {
 		_, err := tx.ExecContext(ctx, `UPDATE feeds SET moved_to='',moved_count=0 WHERE id=? AND (moved_to<>'' OR moved_count<>0)`, id)
@@ -780,20 +785,164 @@ func followPermanentMove(ctx context.Context, tx *sql.Tx, id int64, target strin
 		count = 0
 	}
 	count = min(count+1, movedChecks)
-	if count < movedChecks {
+	if count < movedChecks || !sameSite(current, target) {
 		_, err := tx.ExecContext(ctx, `UPDATE feeds SET moved_to=?,moved_count=? WHERE id=?`, target, count, id)
 		return err
 	}
-	var taken bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM feeds WHERE url=? AND id<>?)`, target, id).Scan(&taken); err != nil {
+	return relocateSource(ctx, tx, id, target, sourceEveryone)
+}
+
+// sameSite reports whether a permanent move from one cleaned address to
+// another stays with the same publisher: the same host, or the same host
+// with a www. prefix added or dropped, and never from https to http.
+func sameSite(from, to string) bool {
+	a, errA := url.Parse(from)
+	b, errB := url.Parse(to)
+	if errA != nil || errB != nil || a.User != nil || b.User != nil || a.Port() != "" || b.Port() != "" {
+		return false
+	}
+	if a.Scheme == "https" && b.Scheme != "https" {
+		return false
+	}
+	hostA := strings.TrimSuffix(strings.ToLower(a.Hostname()), ".")
+	hostB := strings.TrimSuffix(strings.ToLower(b.Hostname()), ".")
+	return hostA != "" && strings.TrimPrefix(hostA, "www.") == strings.TrimPrefix(hostB, "www.") && strings.Count(strings.TrimPrefix(hostA, "www."), ".") >= 1
+}
+
+// sourceScope says whose use of a source relocateSource moves.
+type sourceScope struct {
+	everyone  bool
+	member    int64
+	household bool
+}
+
+var sourceEveryone = sourceScope{everyone: true}
+
+// relocateSource moves a source to a new address inside the caller's
+// transaction. When the source row is used only within the scope and no
+// other row has the address, the row itself changes address and keeps its
+// stories. Otherwise the subscriptions, household listing, tags, rules and
+// group memberships in the scope move to the row for the new address,
+// created if needed; stories already fetched stay with the old row. Either
+// way the new address starts again without a title or validators, so its
+// next fetch is a fresh one.
+func relocateSource(ctx context.Context, tx *sql.Tx, id int64, target string, scope sourceScope) error {
+	var targetID int64
+	err := tx.QueryRowContext(ctx, `SELECT id FROM feeds WHERE url=?`, target).Scan(&targetID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	if taken {
-		_, err := tx.ExecContext(ctx, `UPDATE feeds SET moved_to=?,moved_count=? WHERE id=?`, target, count, id)
-		return err
+	u, _ := url.Parse(target)
+	fresh := u.Hostname()
+	if targetID == 0 {
+		var others int
+		if err := tx.QueryRowContext(ctx, `SELECT
+ (SELECT count(*) FROM subscriptions WHERE feed_id=?1 AND NOT (?2 AND user_id=?3)) +
+ (SELECT count(*) FROM group_feeds WHERE feed_id=?1 AND NOT ?4)`, id, !scope.everyone && !scope.household, scope.member, scope.household).Scan(&others); err != nil {
+			return err
+		}
+		if scope.everyone || others == 0 {
+			_, err := tx.ExecContext(ctx, `UPDATE feeds SET url=?,title=?,etag='',modified='',moved_to='',moved_count=0,next_check=0,retry_after=0,gone=0,failures=0,error='' WHERE id=?`, target, fresh, id)
+			return err
+		}
+		if err := tx.QueryRowContext(ctx, `INSERT INTO feeds(url,title) VALUES(?,?) RETURNING id`, target, fresh).Scan(&targetID); err != nil {
+			return err
+		}
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE feeds SET url=?,moved_to='',moved_count=0 WHERE id=?`, target, id)
+	if targetID == id {
+		return nil
+	}
+	members, household := []int64{}, scope.household || scope.everyone
+	if scope.everyone {
+		rows, err := tx.QueryContext(ctx, `SELECT user_id FROM subscriptions WHERE feed_id=?`, id)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var member int64
+			if err := rows.Scan(&member); err != nil {
+				return errors.Join(err, rows.Close())
+			}
+			members = append(members, member)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return err
+		}
+	} else if !scope.household {
+		members = append(members, scope.member)
+	}
+	for _, member := range members {
+		for _, q := range []string{
+			`INSERT INTO subscriptions(user_id,feed_id,category) SELECT user_id,?2,category FROM subscriptions WHERE user_id=?1 AND feed_id=?3 ON CONFLICT(user_id,feed_id) DO NOTHING`,
+			`INSERT OR IGNORE INTO subscription_tags(user_id,feed_id,tag,position) SELECT user_id,?2,tag,position FROM subscription_tags WHERE user_id=?1 AND feed_id=?3 AND NOT EXISTS(SELECT 1 FROM subscription_tags WHERE user_id=?1 AND feed_id=?2)`,
+			`INSERT OR IGNORE INTO source_mutes(user_id,feed_id,phrases) SELECT user_id,?2,phrases FROM source_mutes WHERE user_id=?1 AND feed_id=?3`,
+			`INSERT OR IGNORE INTO source_keeps(user_id,feed_id,phrases) SELECT user_id,?2,phrases FROM source_keeps WHERE user_id=?1 AND feed_id=?3`,
+			`INSERT OR IGNORE INTO feed_group_members(group_id,feed_id) SELECT m.group_id,?2 FROM feed_group_members m JOIN feed_groups g ON g.id=m.group_id WHERE g.user_id=?1 AND m.feed_id=?3`,
+			`DELETE FROM feed_group_members WHERE feed_id=?3 AND group_id IN (SELECT id FROM feed_groups WHERE user_id=?1)`,
+			`DELETE FROM subscriptions WHERE user_id=?1 AND feed_id=?3`,
+		} {
+			if _, err := tx.ExecContext(ctx, q, member, targetID, id); err != nil {
+				return err
+			}
+		}
+	}
+	if household {
+		for _, q := range []string{
+			`INSERT INTO group_feeds(feed_id,category) SELECT ?1,category FROM group_feeds WHERE feed_id=?2 ON CONFLICT(feed_id) DO NOTHING`,
+			`INSERT OR IGNORE INTO household_tags(feed_id,tag,position) SELECT ?1,tag,position FROM household_tags WHERE feed_id=?2 AND NOT EXISTS(SELECT 1 FROM household_tags WHERE feed_id=?1)`,
+			`INSERT OR IGNORE INTO feed_group_members(group_id,feed_id) SELECT m.group_id,?1 FROM feed_group_members m JOIN feed_groups g ON g.id=m.group_id WHERE g.user_id IS NULL AND m.feed_id=?2`,
+			`DELETE FROM feed_group_members WHERE feed_id=?2 AND group_id IN (SELECT id FROM feed_groups WHERE user_id IS NULL)`,
+			`DELETE FROM group_feeds WHERE feed_id=?2`,
+		} {
+			if _, err := tx.ExecContext(ctx, q, targetID, id); err != nil {
+				return err
+			}
+		}
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE feeds SET moved_to='',moved_count=0 WHERE id=?`, id)
 	return err
+}
+
+// movedSuggestion is a source's suggested new address once its permanent
+// redirect has held for movedChecks fetches, and ” before that.
+var movedSuggestion = fmt.Sprintf("CASE WHEN f.moved_count>=%d THEN f.moved_to ELSE '' END", movedChecks)
+
+// errNoMove means a source has no confirmed permanent move to accept.
+var errNoMove = errors.New("this source has no new address to move to")
+
+// moveSource accepts a source's suggested new address for one member's
+// subscription, or for the household listing when household is set and the
+// member is an owner.
+func (s *Store) moveSource(ctx context.Context, user User, id int64, household bool) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var target string
+	var count int
+	q := `SELECT f.moved_to,f.moved_count FROM feeds f JOIN subscriptions s ON s.feed_id=f.id AND s.user_id=? WHERE f.id=?`
+	args := []any{user.ID, id}
+	if household {
+		if !user.Owner {
+			return sql.ErrNoRows
+		}
+		q = `SELECT f.moved_to,f.moved_count FROM feeds f JOIN group_feeds g ON g.feed_id=f.id WHERE f.id=? AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1)`
+		args = []any{id, user.ID}
+	}
+	if err := tx.QueryRowContext(ctx, q, args...).Scan(&target, &count); err != nil {
+		return err
+	}
+	if target == "" || count < movedChecks || !publicWebAddress(target) {
+		return errNoMove
+	}
+	if clean, err := WebURL(target); err != nil || clean != target {
+		return errNoMove
+	}
+	if err := relocateSource(ctx, tx, id, target, sourceScope{member: user.ID, household: household}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
