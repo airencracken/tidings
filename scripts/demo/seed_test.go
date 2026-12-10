@@ -142,7 +142,7 @@ func TestSampleTransportContractAndAdversarialURLs(t *testing.T) {
 			}
 		}
 	}
-	for _, raw := range []string{"https://example.org/", "http://127.0.0.1/", "http://169.254.169.254/", "https://example.invalid.evil.test/tidings/ai.xml", "https://example.invalid/tidings/ai.xml?next=https://example.org/"} {
+	for _, raw := range []string{"https://example.org/", "http://127.0.0.1/", "http://169.254.169.254/", "https://example.com.evil.test/tidings/ai.xml", "https://example.com/tidings/ai.xml?next=https://example.org/"} {
 		req, err := http.NewRequest("GET", raw, nil)
 		if err != nil {
 			t.Fatal(err)

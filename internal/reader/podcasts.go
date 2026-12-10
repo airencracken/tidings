@@ -68,9 +68,6 @@ func episodeURL(raw, base string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	if !publicWebAddress(clean) {
-		return "", false
-	}
 	if _, err := csp.Origin(clean); err != nil {
 		return "", false
 	}

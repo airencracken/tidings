@@ -14,7 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/airencracken/comfylib/publicweb"
 	"golang.org/x/net/html/charset"
+	"golang.org/x/net/idna"
 )
 
 const MaxFeedBytes = 4 << 20
@@ -126,24 +128,41 @@ type xmlEntry struct {
 	Duration string `xml:"duration"`
 }
 
+// WebURL validates and normalizes an address on the public web with
+// publicweb.String. An internationalized host name is first written in its
+// punycode form, which is how it is looked up and how Tidings stores it, so
+// feeds and links on such hosts keep working.
 func WebURL(raw string) (string, error) {
-	if len(raw) > 2048 {
-		return "", errors.New("web address is too long")
+	if len(raw) > publicweb.MaxLength {
+		return "", publicweb.ErrTooLong
 	}
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.Opaque != "" {
-		return "", errors.New("use an HTTP or HTTPS address without a username or password")
+	if u, err := url.Parse(strings.TrimSpace(raw)); err == nil {
+		if host := u.Hostname(); host != "" && !asciiOnly(host) {
+			ascii, err := idna.Lookup.ToASCII(host)
+			if err != nil {
+				return "", publicweb.ErrHost
+			}
+			raw = strings.Replace(raw, host, ascii, 1)
+		}
 	}
-	if p := u.Port(); p != "" && p != "80" && p != "443" {
-		return "", errors.New("only web ports 80 and 443 are supported")
+	return publicweb.String(raw)
+}
+
+// cleanWebAddress reports whether s is already an address WebURL returns
+// unchanged: public, and normalized.
+func cleanWebAddress(s string) bool {
+	clean, err := WebURL(s)
+	return err == nil && clean == s
+}
+
+// asciiOnly reports whether s has only ASCII bytes.
+func asciiOnly(s string) bool {
+	for i := range len(s) {
+		if s[i] >= 0x80 {
+			return false
+		}
 	}
-	u.Fragment = ""
-	u.Scheme = strings.ToLower(u.Scheme)
-	u.Host = strings.ToLower(u.Host)
-	if u.Path == "" {
-		u.Path = "/"
-	}
-	return u.String(), nil
+	return true
 }
 
 func plainText(s string, limit int) string { return extractText(s, limit, false) }

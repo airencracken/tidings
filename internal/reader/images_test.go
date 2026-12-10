@@ -6,7 +6,9 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"github.com/airencracken/comfylib/publicweb"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -281,7 +283,7 @@ func TestImageFetcherRejectsPrivateNetworks(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	if _, err := newImageCache(t.TempDir()).get(ctx, "http://127.0.0.1/image.png", NewFetcher().Client); err == nil || !strings.Contains(err.Error(), "public internet") {
+	if _, err := newImageCache(t.TempDir()).get(ctx, "http://127.0.0.1/image.png", NewFetcher().Client); !errors.Is(err, publicweb.ErrPrivate) {
 		t.Fatal("image fetch bypassed public-network policy", err)
 	}
 }

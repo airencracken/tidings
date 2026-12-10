@@ -3,13 +3,10 @@ package reader
 import (
 	"context"
 	"crypto/tls"
-	"errors"
+	"github.com/airencracken/comfylib/publicweb"
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
-	"net/url"
-	"strings"
 	"time"
 )
 
@@ -24,37 +21,13 @@ type FetchResult struct {
 }
 type Fetcher struct{ Client *http.Client }
 
-// Dial the validated IP itself, preventing a second DNS lookup from rebinding
-// the request to a private network. Redirects use this same transport.
+// NewFetcher fetches through publicweb.Dialer, which resolves each name
+// itself, refuses any private answer, and dials the checked address, so a
+// second DNS lookup cannot rebind a fetch, or a redirect, to a private
+// network.
 func NewFetcher() *Fetcher {
-	return newFetcher(func(ctx context.Context, network, address string) (net.Conn, error) {
-		host, port, err := net.SplitHostPort(address)
-		if err != nil {
-			return nil, err
-		}
-		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-		if err != nil {
-			return nil, err
-		}
-		if len(ips) == 0 {
-			return nil, errors.New("no addresses found")
-		}
-		for _, ip := range ips {
-			if !publicIP(ip) {
-				return nil, errors.New("feed addresses must resolve to the public internet")
-			}
-		}
-		dialer := net.Dialer{Timeout: 10 * time.Second}
-		var last error
-		for _, ip := range ips {
-			c, e := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
-			if e == nil {
-				return c, nil
-			}
-			last = e
-		}
-		return nil, last
-	})
+	dialer := &publicweb.Dialer{Timeout: 10 * time.Second}
+	return newFetcher(dialer.DialContext)
 }
 
 // newFetcher builds the fetch client around a dialer. Tests pass a dialer
@@ -67,13 +40,8 @@ func newFetcher(dial func(ctx context.Context, network, address string) (net.Con
 		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256, tls.CurveP384},
 	}, ResponseHeaderTimeout: 15 * time.Second, MaxResponseHeaderBytes: 64 << 10, MaxIdleConns: 8, IdleConnTimeout: 30 * time.Second, ForceAttemptHTTP2: true}
 	t.DialContext = dial
-	return &Fetcher{Client: &http.Client{Transport: t, Timeout: 25 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 5 {
-			return errors.New("too many feed redirects")
-		}
-		_, err := WebURL(req.URL.String())
-		return err
-	}}}
+	// Follow at most four redirects, each to an address publicweb accepts.
+	return &Fetcher{Client: &http.Client{Transport: t, Timeout: 25 * time.Second, CheckRedirect: publicweb.CheckRedirect(4)}}
 }
 
 // permanentTarget returns where a response's redirects ended when every
@@ -95,37 +63,6 @@ func permanentTarget(res *http.Response) string {
 	}
 	// followPermanentMove decides whether the address is public.
 	return target
-}
-
-// publicWebAddress reports whether a cleaned web address names a host on
-// the public internet: no local names, no single-label names, and no IP
-// literal outside public unicast space.
-func publicWebAddress(clean string) bool {
-	u, err := url.Parse(clean)
-	if err != nil {
-		return false
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".home.arpa") {
-		return false
-	}
-	if ip, err := netip.ParseAddr(host); err == nil {
-		return publicIP(ip)
-	}
-	return strings.Contains(host, ".")
-}
-
-func publicIP(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
-		return false
-	}
-	for _, prefix := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "2001::/23", "2001:db8::/32", "2002::/16", "64:ff9b::/96", "64:ff9b:1::/48"} {
-		if netip.MustParsePrefix(prefix).Contains(ip) {
-			return false
-		}
-	}
-	return true
 }
 
 func (f *Fetcher) Fetch(ctx context.Context, raw, etag, modified string) (FetchResult, error) {

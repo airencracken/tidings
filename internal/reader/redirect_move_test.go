@@ -285,6 +285,9 @@ func TestMoveRefusesUnconfirmedOrUnsafeTargets(t *testing.T) {
 		{"https://user:pass@evil.example.net/feed", movedChecks},
 		{"https://evil.example.net:8443/feed", movedChecks},
 		{"javascript:alert(1)", movedChecks},
+		{"https://Fine.example.net/feed", movedChecks},
+		{"https://fine.example.net", movedChecks},
+		{"https://bücher.example.net/feed", movedChecks},
 		{"", movedChecks},
 	} {
 		if _, err := s.DB.Exec(`UPDATE feeds SET moved_to=?,moved_count=? WHERE id=?`, c.target, c.count, f.ID); err != nil {
@@ -317,10 +320,59 @@ func TestPermanentRedirectNeverMovesToPrivateOrTakenAddresses(t *testing.T) {
 			if public != (movedTo != "") {
 				t.Fatalf("suggestion %q for %q", movedTo, target)
 			}
-			if status != "" || failures != 0 {
-				t.Fatalf("redirect became a failure: %q %d", status, failures)
+			// The fetcher refuses to follow a redirect to a private or local
+			// address at all, so those checks fail; a public one succeeds.
+			if public != (status == "" && failures == 0) {
+				t.Fatalf("redirect to %q left status %q after %d failures", target, status, failures)
+			}
+			// A redirect into the private network is refused before it is
+			// followed, so the server never even asks that address.
+			want, _ := url.Parse(target)
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			for _, r := range p.requests {
+				if !public && r.Host == want.Host {
+					t.Fatalf("followed a redirect to %q", target)
+				}
 			}
 		})
+	}
+}
+
+// TestPermanentMoveIgnoresUncleanTargets checks followPermanentMove itself
+// refuses an address that is private or not normalized, whatever the
+// fetcher reports, and clears any earlier suggestion.
+func TestPermanentMoveIgnoresUncleanTargets(t *testing.T) {
+	s := testStore(t)
+	if err := s.Subscribe(t.Context(), 1, []Feed{{URL: "https://source.example.org/feed", Title: "Source"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	if err := s.DB.QueryRow(`SELECT id FROM feeds`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"http://192.168.1.5/feed", "http://localhost/feed", "https://Other.example.org/feed", "https://other.example.org", "https://other.example.org/feed#x"} {
+		if _, err := s.DB.Exec(`UPDATE feeds SET moved_to='https://kept.example.org/feed',moved_count=2 WHERE id=?`, id); err != nil {
+			t.Fatal(err)
+		}
+		tx, err := s.DB.BeginTx(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := followPermanentMove(t.Context(), tx, id, target); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		var address, movedTo string
+		var count int
+		if err := s.DB.QueryRow(`SELECT url,moved_to,moved_count FROM feeds WHERE id=?`, id).Scan(&address, &movedTo, &count); err != nil {
+			t.Fatal(err)
+		}
+		if address != "https://source.example.org/feed" || movedTo != "" || count != 0 {
+			t.Fatalf("%q: address %q, suggestion %q x%d", target, address, movedTo, count)
+		}
 	}
 }
 

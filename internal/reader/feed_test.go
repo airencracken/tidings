@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/airencracken/comfylib/publicweb"
 	"io"
 	"net/http"
 	"net/netip"
@@ -77,12 +78,12 @@ func TestWebURL(t *testing.T) {
 func TestPublicIP(t *testing.T) {
 	t.Parallel()
 	for _, ip := range []string{"127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.100.100.200", "192.0.2.1", "198.18.0.1", "224.0.0.1", "0.0.0.0", "::1", "::ffff:127.0.0.1", "fd00::1", "fe80::1", "2001:db8::1", "2002:7f00:1::", "64:ff9b::7f00:1"} {
-		if publicIP(netip.MustParseAddr(ip)) {
+		if publicweb.PublicAddr(netip.MustParseAddr(ip)) {
 			t.Errorf("allowed private/special IP %s", ip)
 		}
 	}
 	for _, ip := range []string{"1.1.1.1", "8.8.8.8", "2606:4700:4700::1111"} {
-		if !publicIP(netip.MustParseAddr(ip)) {
+		if !publicweb.PublicAddr(netip.MustParseAddr(ip)) {
 			t.Errorf("blocked public %s", ip)
 		}
 	}
@@ -93,8 +94,19 @@ func TestFetcherBlocksPrivateNetwork(t *testing.T) {
 	f := NewFetcher()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if _, err := f.Client.Get("http://127.0.0.1/"); err == nil || !strings.Contains(err.Error(), "public internet") {
-		t.Fatalf("private address was not explicitly rejected: %v", err)
+	// Ask the transport's dialer directly, so a service that happens to
+	// listen on this machine cannot change the answer.
+	dial := f.Client.Transport.(*http.Transport).DialContext
+	for _, address := range []string{"127.0.0.1:80", "[::1]:443", "10.0.0.1:80", "169.254.169.254:80"} {
+		if conn, err := dial(ctx, "tcp", address); !errors.Is(err, publicweb.ErrPrivate) {
+			if conn != nil {
+				_ = conn.Close()
+			}
+			t.Fatalf("dialing %s was not explicitly refused: %v", address, err)
+		}
+	}
+	if _, err := f.Client.Get("http://127.0.0.1/"); err == nil {
+		t.Fatal("loopback request accepted")
 	}
 	if _, err := f.Fetch(ctx, "http://127.0.0.1/feed", "", ""); err == nil {
 		t.Fatal("loopback feed accepted")
@@ -220,5 +232,30 @@ func TestFetchCanceled(t *testing.T) {
 	_, err := NewFetcher().Fetch(ctx, "https://example.org/", "", "")
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("context ignored %v", err)
+	}
+}
+
+func TestWebURLKeepsInternationalHostsAndRefusesPrivateOnes(t *testing.T) {
+	for raw, want := range map[string]string{
+		"https://Bücher.example.org/feed":        "https://xn--bcher-kva.example.org/feed",
+		"https://bücher.example.org:443/a?b=c#d": "https://xn--bcher-kva.example.org:443/a?b=c",
+		"https://xn--bcher-kva.example.org/":     "https://xn--bcher-kva.example.org/",
+		" https://example.org ":                  "https://example.org/",
+		// Lookup mapping drops invisible characters, as browsers do; the
+		// stored and shown form is the punycode one.
+		"https://bü\u00adcher\u200b.example.org/": "https://xn--bcher-kva.example.org/",
+	} {
+		if got, err := WebURL(raw); err != nil || got != want {
+			t.Errorf("%q: got %q, %v; want %q", raw, got, err, want)
+		}
+	}
+	for _, raw := range []string{
+		"http://localhost/feed", "http://intranet.local/feed", "http://printer/feed", "http://10.0.0.1/feed",
+		"http://[fd00::1]/feed", "http://2130706433/", "http://0x7f.1/", "https://bücher.local/feed",
+		"https://a\u2028b.example.org/", "https://" + strings.Repeat("é", 1100) + ".org/",
+	} {
+		if got, err := WebURL(raw); err == nil {
+			t.Errorf("%q accepted as %q", raw, got)
+		}
 	}
 }

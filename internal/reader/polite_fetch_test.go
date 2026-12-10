@@ -373,7 +373,7 @@ func TestPoliteFetchingRejectsAdversarialResponses(t *testing.T) {
 		}, func(retryAfter int64, _ string) bool { return retryAfter <= time.Now().Add(maxPoll+time.Minute).Unix() }},
 		{"redirect loop fails", func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, r.URL.Path, http.StatusMovedPermanently)
-		}, func(_ int64, status string) bool { return strings.Contains(status, "too many feed redirects") }},
+		}, func(_ int64, status string) bool { return strings.Contains(status, "too many redirects") }},
 		{"redirect to an unusual port fails", func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "http://odd.example.org:8080/feed", http.StatusMovedPermanently)
 		}, func(_ int64, status string) bool { return strings.Contains(status, "ports 80 and 443") }},

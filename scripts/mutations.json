@@ -378,10 +378,10 @@
   {
     "name": "public-only fetching",
     "file": "internal/reader/fetch.go",
-    "before": "!ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()",
-    "after": "!ip.IsGlobalUnicast() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()",
+    "before": "return newFetcher(dialer.DialContext)",
+    "after": "return newFetcher((&net.Dialer{Timeout: dialer.Timeout}).DialContext)",
     "package": "./internal/reader",
-    "run": "^TestPublicIP$"
+    "run": "^TestFetcherBlocksPrivateNetwork$"
   },
   {
     "name": "stable publication dates",
@@ -1352,20 +1352,28 @@
     "run": "^TestLocateQuoteEdgeCases$"
   },
   {
-    "name": "episode addresses must be public hosts",
-    "file": "internal/reader/podcasts.go",
-    "before": "\tif !publicWebAddress(clean) {\n\t\treturn \"\", false",
-    "after": "\tif false {\n\t\treturn \"\", false",
+    "name": "feed redirects are checked before they are followed",
+    "file": "internal/reader/fetch.go",
+    "before": "CheckRedirect: publicweb.CheckRedirect(4)}",
+    "after": "CheckRedirect: nil}",
     "package": "./internal/reader",
-    "run": "^TestEpisodeURLRejectsAdversarialAddresses$"
+    "run": "^TestPermanentRedirectNeverMovesToPrivateOrTakenAddresses$"
   },
   {
-    "name": "episode addresses refuse localhost names",
-    "file": "internal/reader/fetch.go",
-    "before": " || host == \"localhost\" || strings.HasSuffix(host, \".localhost\") || strings.HasSuffix(host, \".local\") || strings.HasSuffix(host, \".internal\")",
-    "after": "",
+    "name": "international host names are stored in punycode",
+    "file": "internal/reader/feed.go",
+    "before": "raw = strings.Replace(raw, host, ascii, 1)",
+    "after": "_ = ascii",
     "package": "./internal/reader",
-    "run": "^TestEpisodeURLRejectsAdversarialAddresses$"
+    "run": "^TestWebURLKeepsInternationalHostsAndRefusesPrivateOnes$"
+  },
+  {
+    "name": "host names that cannot be punycode are refused",
+    "file": "internal/reader/feed.go",
+    "before": "\t\t\tif err != nil {\n\t\t\t\treturn \"\", publicweb.ErrHost",
+    "after": "\t\t\tif err != nil && false {\n\t\t\t\treturn \"\", publicweb.ErrHost",
+    "package": "./internal/reader",
+    "run": "^TestWebURLKeepsInternationalHostsAndRefusesPrivateOnes$"
   },
   {
     "name": "episodes must be audio",
@@ -1738,10 +1746,10 @@
   {
     "name": "private redirect targets are never suggested",
     "file": "internal/reader/store.go",
-    "before": "if target == \"\" || !publicWebAddress(target) {",
+    "before": "if target == \"\" || !cleanWebAddress(target) {",
     "after": "if target == \"\" {",
     "package": "./internal/reader",
-    "run": "^TestPermanentRedirectNeverMovesToPrivateOrTakenAddresses$"
+    "run": "^TestPermanentMoveIgnoresUncleanTargets$"
   },
   {
     "name": "same-site moves never drop https",
@@ -1770,24 +1778,24 @@
   {
     "name": "only confirmed moves can be accepted",
     "file": "internal/reader/store.go",
-    "before": "if target == \"\" || count < movedChecks || !publicWebAddress(target) {",
-    "after": "if target == \"\" || !publicWebAddress(target) {",
+    "before": "if target == \"\" || count < movedChecks || !cleanWebAddress(target) {",
+    "after": "if target == \"\" || !cleanWebAddress(target) {",
     "package": "./internal/reader",
     "run": "^TestMoveRefusesUnconfirmedOrUnsafeTargets$"
   },
   {
     "name": "accepted moves go only to public hosts",
     "file": "internal/reader/store.go",
-    "before": "if target == \"\" || count < movedChecks || !publicWebAddress(target) {",
+    "before": "if target == \"\" || count < movedChecks || !cleanWebAddress(target) {",
     "after": "if target == \"\" || count < movedChecks {",
     "package": "./internal/reader",
     "run": "^TestMoveRefusesUnconfirmedOrUnsafeTargets$"
   },
   {
     "name": "accepted moves go only to clean web addresses",
-    "file": "internal/reader/store.go",
-    "before": "if clean, err := WebURL(target); err != nil || clean != target {",
-    "after": "if _, err := WebURL(\"https://example.org/\"); err != nil {",
+    "file": "internal/reader/feed.go",
+    "before": "return err == nil && clean == s",
+    "after": "return err == nil && clean != \"\"",
     "package": "./internal/reader",
     "run": "^TestMoveRefusesUnconfirmedOrUnsafeTargets$"
   },

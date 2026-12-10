@@ -795,7 +795,7 @@ func (s *Store) markPage(ctx context.Context, uid int64, ids []int64, includeVer
 // or an owner for a household source, can accept with moveSource. A fetch
 // without such a move clears the suggestion.
 func followPermanentMove(ctx context.Context, tx *sql.Tx, id int64, target string) error {
-	if target == "" || !publicWebAddress(target) {
+	if target == "" || !cleanWebAddress(target) {
 		_, err := tx.ExecContext(ctx, `UPDATE feeds SET moved_to='',moved_count=0 WHERE id=? AND (moved_to<>'' OR moved_count<>0)`, id)
 		return err
 	}
@@ -960,10 +960,7 @@ func (s *Store) moveSource(ctx context.Context, user User, id int64, household b
 	if err := tx.QueryRowContext(ctx, q, args...).Scan(&target, &count); err != nil {
 		return err
 	}
-	if target == "" || count < movedChecks || !publicWebAddress(target) {
-		return errNoMove
-	}
-	if clean, err := WebURL(target); err != nil || clean != target {
+	if target == "" || count < movedChecks || !cleanWebAddress(target) {
 		return errNoMove
 	}
 	if err := relocateSource(ctx, tx, id, target, sourceScope{member: user.ID, household: household}); err != nil {
