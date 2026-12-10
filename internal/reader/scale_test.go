@@ -246,8 +246,14 @@ type scaleQuery struct {
 
 // scaleExtraPages and scaleExtraPlans name pages and queries added by later
 // features, so they are measured with the rest.
-func scaleExtraPages(*scaleFixture, int64) []string {
+func scaleExtraPages(f *scaleFixture, uid int64) []string {
+	if err := f.h.store.saveEditionSettings(context.Background(), User{ID: uid}, editionSettings{Enabled: true, StartMinute: 360, EveryGroup: true}); err != nil {
+		panic(err)
+	}
 	return []string{
+		// The morning edition draws a few stories from each of the member's
+		// groups.
+		"/edition",
 		// Saved search: a common word, a two-word search, a prefix, a note
 		// word, and a word nothing contains.
 		"/?view=saved&q=harbour", "/?view=saved&q=lantern+granite", "/?view=saved&q=harb",

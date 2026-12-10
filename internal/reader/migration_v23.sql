@@ -97,3 +97,24 @@ END;
 
 INSERT OR IGNORE INTO saved_search_items(user_id,entry_id) SELECT user_id,entry_id FROM states WHERE saved=1;
 INSERT OR IGNORE INTO saved_search_items(user_id,entry_id,highlight_id) SELECT user_id,entry_id,id FROM highlights;
+
+-- Morning edition: an optional daily page of what arrived since the member's
+-- last edition. start_minute is the local time, in the member's display time
+-- zone, when a new edition starts. edition_start and window_from record the
+-- edition last opened, so reopening it shows the same stories. Members draw
+-- from every group they can see unless every_group is off, when the chosen
+-- groups are listed in morning_edition_groups.
+CREATE TABLE IF NOT EXISTS morning_editions (
+ user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN(0,1)),
+ start_minute INTEGER NOT NULL DEFAULT 360 CHECK(start_minute BETWEEN 0 AND 1439),
+ every_group INTEGER NOT NULL DEFAULT 1 CHECK(every_group IN(0,1)),
+ edition_start INTEGER NOT NULL DEFAULT 0 CHECK(edition_start>=0),
+ window_from INTEGER NOT NULL DEFAULT 0 CHECK(window_from>=0 AND window_from<=edition_start)
+);
+CREATE TABLE IF NOT EXISTS morning_edition_groups (
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ group_id INTEGER NOT NULL REFERENCES feed_groups(id) ON DELETE CASCADE,
+ PRIMARY KEY(user_id,group_id)
+);
+CREATE INDEX IF NOT EXISTS morning_edition_groups_group ON morning_edition_groups(group_id);

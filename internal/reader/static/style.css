@@ -443,3 +443,18 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .saved-match-kind { color: var(--muted); font-size: 13px; font-weight: 600; margin-right: 4px; }
 .saved-result mark { background: color-mix(in srgb, var(--green) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .saved-match-summary { margin-top: 8px; }
+
+.edition-head { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 8px; }
+.edition-head h1 { margin-bottom: 4px; }
+.edition-head p { color: var(--muted); margin: 0; }
+.edition-section { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.edition-section h2 { font-size: 18px; margin: 0 0 8px; }
+.edition-stories { margin: 0; padding-left: 22px; display: grid; gap: 8px; overflow-wrap: anywhere; }
+.edition-stories a { font-size: 17px; }
+.edition-stories .is-read a { color: var(--muted); }
+.edition-source { color: var(--muted); font-size: 13px; }
+.edition-more { margin: 8px 0 0; font-size: 14px; }
+.edition-end { padding-top: 16px; }
+.edition-end form { margin: 8px 0; }
+.edition-settings fieldset { border: 0; padding: 0; margin: 8px 0; display: grid; gap: 4px; }
+.edition-groups { display: grid; gap: 2px; padding-left: 24px; }

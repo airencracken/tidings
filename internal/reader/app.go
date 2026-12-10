@@ -95,7 +95,12 @@ type page struct {
 	HighlightStories []highlightStory
 	// SavedResults is a page of the member's saved search on the Saved page.
 	SavedResults []savedSearchResult
-	ArticleHTML  template.HTML
+	// EditionPage is the morning edition; EditionSettings and EditionGroups
+	// fill its settings form and the reading table's link to it.
+	EditionPage     *editionPage
+	EditionSettings editionSettings
+	EditionGroups   []FeedGroup
+	ArticleHTML     template.HTML
 	// Podcast listening: the Listening shelf, and on a story page the
 	// member's saved position and playback speed in percent.
 	Listening         []listeningEpisode
@@ -412,6 +417,8 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /account/sharing", a.saveSharePreference)
 	a.mux.HandleFunc("POST /story/{id}/highlights", a.addHighlight)
 	a.mux.HandleFunc("GET /highlights", a.highlightsPage)
+	a.mux.HandleFunc("GET /edition", a.edition)
+	a.mux.HandleFunc("POST /account/edition", a.saveEdition)
 	a.mux.HandleFunc("POST /highlights/{id}/{action}", a.changeHighlight)
 	a.mux.HandleFunc("POST /story/{id}/listening", a.saveListeningPosition)
 	a.mux.HandleFunc("GET /listening", a.listeningPage)
@@ -512,6 +519,25 @@ func (a *App) withPageData(r *http.Request, p page) page {
 			slog.WarnContext(r.Context(), "read shared story shelf", "error", err)
 		}
 	}
+	if p.Kind == "home" || p.Kind == "account" {
+		u := current(r).User
+		var err error
+		p.EditionSettings, err = a.Store.editionSettings(r.Context(), u.ID)
+		if err != nil {
+			slog.WarnContext(r.Context(), "read morning edition settings", "error", err)
+		}
+		if p.Kind == "account" {
+			groups, err := a.Store.Groups(r.Context(), u)
+			if err != nil {
+				slog.WarnContext(r.Context(), "read groups for morning edition", "error", err)
+			}
+			for _, g := range groups {
+				if !g.Household || u.GroupOptin {
+					p.EditionGroups = append(p.EditionGroups, g)
+				}
+			}
+		}
+	}
 	if current(r).User.Owner {
 		p.Backup = a.config.Backups.Status()
 		if p.Kind == "admin" || p.Kind == "metrics" {
@@ -591,7 +617,7 @@ func back(r *http.Request) string {
 	return u.RequestURI()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 

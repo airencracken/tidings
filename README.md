@@ -225,6 +225,17 @@ excerpt, the highlight is listed as not found in the current text instead of
 being lost. Selecting text needs JavaScript; typing the passage and the
 Highlights list work without it.
 
+## Morning edition
+
+Turn on **Morning edition** under **Your account** for a short daily page of
+what arrived since your last edition: a few stories from each of your groups,
+and then an end. Pick the time a new edition starts, in your display time zone,
+and whether it draws from every group or only the ones you choose. Stories are
+picked by your own habits, the sources you save from and open, not by what
+anyone else reads, and no more than one per source until each has had a turn.
+The edition is made when you open it and stays the same all day; if you skip a
+few days, the next one covers them, up to a week. Nothing is emailed.
+
 ## Searching what you saved
 
 The search box on **Saved for later** looks through the titles of stories you

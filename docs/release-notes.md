@@ -20,7 +20,9 @@ Fetching is politer. Checks are spread out so sources added together drift apart
 
 Search what you saved. The search box on Saved for later finds stories by their title, the text you saved, and your highlights and notes, says which of those matched, and shows a short excerpt with the words marked. Accents and case are ignored and word beginnings count. Search is private to each member. On the 200,000-story test household it answers in 1 to 8 ms.
 
-Back up your data directory before upgrading to schema 23. Schema 23 adds indexes for the Saved and Skipped shelves, fetch-politeness columns to sources, and a full-text index of each member's saved stories, highlights and notes, built during the upgrade.
+Turn on a morning edition under Your account: a short daily page of what arrived since your last edition, a few stories from each of your groups picked by the sources you save from and open, and then "That's everything." Choose when a new edition starts, in your display time zone, and which groups it draws from. Editions are made when you open them; nothing is emailed.
+
+Back up your data directory before upgrading to schema 23. Schema 23 adds indexes for the Saved and Skipped shelves, fetch-politeness columns to sources, a full-text index of each member's saved stories, highlights and notes, built during the upgrade, and morning edition settings.
 
 ## 0.19.0
 

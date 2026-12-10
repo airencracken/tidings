@@ -1958,5 +1958,165 @@
     "after": "{{if true}}<div class=\"search-row\">",
     "package": "./internal/reader",
     "run": "^TestSavedSearchThroughRouter$"
+  },
+  {
+    "name": "an edition starts at the latest start at or before now",
+    "file": "internal/reader/edition.go",
+    "before": "\tif start.After(now) {\n\t\tstart = time.Date(y, m, d-1,",
+    "after": "\tif false {\n\t\tstart = time.Date(y, m, d-1,",
+    "package": "./internal/reader",
+    "run": "^TestEditionStartAcrossZonesAndClockChanges$"
+  },
+  {
+    "name": "editions start in the member's time zone",
+    "file": "internal/reader/edition.go",
+    "before": "\tlocal := now.In(loc)\n",
+    "after": "\tlocal := now.UTC()\n",
+    "package": "./internal/reader",
+    "run": "^TestEditionStartAcrossZonesAndClockChanges$"
+  },
+  {
+    "name": "reopening an edition keeps its window",
+    "file": "internal/reader/edition.go",
+    "before": "\tif last != current.Unix() {\n",
+    "after": "\tif true {\n",
+    "package": "./internal/reader",
+    "run": "^TestEditionWindowStaysPutAndCatchesUp$"
+  },
+  {
+    "name": "a new edition covers everything since the last",
+    "file": "internal/reader/edition.go",
+    "before": "\t\tfrom = last\n\t\tif from == 0",
+    "after": "\t\tfrom = 0\n\t\tif from == 0",
+    "package": "./internal/reader",
+    "run": "^TestEditionWindowStaysPutAndCatchesUp$"
+  },
+  {
+    "name": "an edition reaches back at most a week",
+    "file": "internal/reader/edition.go",
+    "before": "\t\tfrom = max(from, floor)\n",
+    "after": "\t\t_ = floor\n",
+    "package": "./internal/reader",
+    "run": "^TestEditionWindowStaysPutAndCatchesUp$"
+  },
+  {
+    "name": "an edition window never ends before it begins",
+    "file": "internal/reader/edition.go",
+    "before": "if from == 0 || from >= current.Unix() {",
+    "after": "if from == 0 {",
+    "package": "./internal/reader",
+    "run": "^TestEditionWindowStaysPutAndCatchesUp$"
+  },
+  {
+    "name": "editions keep stories inside their window",
+    "file": "internal/reader/store.go",
+    "before": "\tif f.Until > 0 {\n\t\twhere += \" AND e.published<?\"",
+    "after": "\tif f.Until < 0 {\n\t\twhere += \" AND e.published<?\"",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionThroughRouter$"
+  },
+  {
+    "name": "editions start from the window's beginning",
+    "file": "internal/reader/store.go",
+    "before": "\tif f.Since > 0 {\n\t\twhere += \" AND e.published>=?\"",
+    "after": "\tif f.Since < 0 {\n\t\twhere += \" AND e.published>=?\"",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionThroughRouter$"
+  },
+  {
+    "name": "editions rank by the member's signals",
+    "file": "internal/reader/edition.go",
+    "before": "\t\tif a.score != b.score {\n\t\t\treturn b.score - a.score",
+    "after": "\t\tif false {\n\t\t\treturn b.score - a.score",
+    "package": "./internal/reader",
+    "run": "^TestRankEditionUsesOwnSignalsAndSpreadsSources$"
+  },
+  {
+    "name": "editions spread stories across sources",
+    "file": "internal/reader/edition.go",
+    "before": "(pass == 0 && sources[c.FeedID])",
+    "after": "(pass < 0 && sources[c.FeedID])",
+    "package": "./internal/reader",
+    "run": "^TestRankEditionUsesOwnSignalsAndSpreadsSources$"
+  },
+  {
+    "name": "editions never repeat a story across sections",
+    "file": "internal/reader/edition.go",
+    "before": "\t\t\tif taken[c.ID] || (pass",
+    "after": "\t\t\tif (pass",
+    "package": "./internal/reader",
+    "run": "^TestRankEditionUsesOwnSignalsAndSpreadsSources$"
+  },
+  {
+    "name": "edition signals are the member's own",
+    "file": "internal/reader/edition.go",
+    "before": "WHERE st.user_id=? AND st.saved=1 GROUP BY e.feed_id",
+    "after": "WHERE st.user_id>=? AND st.saved=1 GROUP BY e.feed_id",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionThroughRouter$"
+  },
+  {
+    "name": "editions draw only from chosen groups",
+    "file": "internal/reader/edition.go",
+    "before": "\t\tif set.EveryGroup || set.Chosen(g.ID) {",
+    "after": "\t\tif true || set.Chosen(g.ID) {",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionThroughRouter$"
+  },
+  {
+    "name": "members choose only groups they can read",
+    "file": "internal/reader/edition.go",
+    "before": "\t\t\tif !visible {\n\t\t\t\treturn errEditionGroups",
+    "after": "\t\t\tif false {\n\t\t\t\treturn errEditionGroups",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionThroughRouter$"
+  },
+  {
+    "name": "household groups need the household table",
+    "file": "internal/reader/edition.go",
+    "before": "(g.user_id IS NULL AND u.group_optin=1)",
+    "after": "(g.user_id IS NULL)",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionHouseholdGroupsNeedTheTable$"
+  },
+  {
+    "name": "choosing groups needs at least one",
+    "file": "internal/reader/edition.go",
+    "before": "\t\tif len(set.Groups) == 0 {\n\t\t\treturn errEditionGroups",
+    "after": "\t\tif false {\n\t\t\treturn errEditionGroups",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionSettingsRejectAdversarialInput$"
+  },
+  {
+    "name": "edition start times must be HH:MM",
+    "file": "internal/reader/edition.go",
+    "before": "if err != nil || len(start) != 5 {",
+    "after": "if err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionSettingsRejectAdversarialInput$"
+  },
+  {
+    "name": "edition settings save atomically",
+    "file": "internal/reader/edition.go",
+    "before": "\t\t\tif _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO morning_edition_groups(user_id,group_id) VALUES(?,?)`, u.ID, id); err != nil {\n\t\t\t\treturn err",
+    "after": "\t\t\tif _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO morning_edition_groups(user_id,group_id) VALUES(?,?)`, u.ID, id); err != nil {\n\t\t\t\treturn tx.Commit()",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionSchemaAndAtomicity$"
+  },
+  {
+    "name": "an edition without groups uses all sources",
+    "file": "internal/reader/edition.go",
+    "before": "\tif len(all) == 0 {\n\t\tgroups = []FeedGroup{{Name: \"Your sources\"}}",
+    "after": "\tif false {\n\t\tgroups = []FeedGroup{{Name: \"Your sources\"}}",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionWithoutGroupsUsesAllSources$"
+  },
+  {
+    "name": "the reading table links to an enabled edition",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{if .EditionSettings.Enabled}}<a href=\"/edition\">Morning edition</a>{{end}}",
+    "after": "<a href=\"/edition\">Morning edition</a>",
+    "package": "./internal/reader",
+    "run": "^TestMorningEditionThroughRouter$"
   }
 ]

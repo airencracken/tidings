@@ -166,6 +166,8 @@ type Filter struct {
 	GroupID                   int64
 	CursorID, CursorPublished int64
 	Reverse                   bool
+	// Since and Until, when set, keep stories published in [Since, Until).
+	Since, Until int64
 }
 
 func OpenStore(dir string) (store *Store, failure error) {
@@ -556,6 +558,14 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 	if f.GroupID > 0 {
 		where += " AND +e.feed_id IN (" + groupFeedCandidates + ") AND " + groupMatch
 		args = append(args, f.GroupID, f.GroupID, f.GroupID, f.GroupID, uid, uid)
+	}
+	if f.Since > 0 {
+		where += " AND e.published>=?"
+		args = append(args, f.Since)
+	}
+	if f.Until > 0 {
+		where += " AND e.published<?"
+		args = append(args, f.Until)
 	}
 	if f.Before > 0 {
 		where += " AND e.id<=?"
