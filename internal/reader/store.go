@@ -90,14 +90,32 @@ var episodeColumns = []struct{ name, definition string }{
 	{"audio_duration", "INTEGER NOT NULL DEFAULT 0 CHECK(audio_duration BETWEEN 0 AND 360000)"},
 }
 
+// feedFetchColumns are the feeds columns schema 23 adds for polite
+// fetching. retry_after is a publisher's Retry-After, which every refresh
+// honours; gone marks a feed that answered 410 Gone; moved_to and
+// moved_count track a permanent redirect until it has held for several
+// fetches in a row.
+var feedFetchColumns = []struct{ name, definition string }{
+	{"retry_after", "INTEGER NOT NULL DEFAULT 0 CHECK(retry_after>=0)"},
+	{"gone", "INTEGER NOT NULL DEFAULT 0 CHECK(gone IN(0,1))"},
+	{"moved_to", "TEXT NOT NULL DEFAULT '' CHECK(length(moved_to)<=2048)"},
+	{"moved_count", "INTEGER NOT NULL DEFAULT 0 CHECK(moved_count BETWEEN 0 AND 100)"},
+}
+
 func addEpisodeColumns(tx *sql.Tx) error {
-	for _, column := range episodeColumns {
+	return addMissingColumns(tx, "entries", episodeColumns)
+}
+
+// addMissingColumns adds each column the table does not have yet, so a
+// migration can run again after a partial upgrade or a downgraded version.
+func addMissingColumns(tx *sql.Tx, table string, columns []struct{ name, definition string }) error {
+	for _, column := range columns {
 		var present int
-		if err := tx.QueryRow(`SELECT count(*) FROM pragma_table_info('entries') WHERE name=?`, column.name).Scan(&present); err != nil {
+		if err := tx.QueryRow(`SELECT count(*) FROM pragma_table_info(?) WHERE name=?`, table, column.name).Scan(&present); err != nil {
 			return err
 		}
 		if present == 0 {
-			if _, err := tx.Exec("ALTER TABLE entries ADD COLUMN " + column.name + " " + column.definition); err != nil {
+			if _, err := tx.Exec("ALTER TABLE " + table + " ADD COLUMN " + column.name + " " + column.definition); err != nil {
 				return err
 			}
 		}
@@ -285,6 +303,9 @@ END;`)
 	}
 	if err == nil && version < 21 {
 		_, err = tx.Exec(migrationV21)
+	}
+	if err == nil && version < 23 {
+		err = addMissingColumns(tx, "feeds", feedFetchColumns)
 	}
 	if err == nil && version < 23 {
 		_, err = tx.Exec(migrationV23)
@@ -736,6 +757,45 @@ func (s *Store) markPage(ctx context.Context, uid int64, ids []int64, includeVer
 	return tx.Commit()
 }
 
+// followPermanentMove updates a source's address once its fetches have
+// ended at the same public address through permanent redirects only, on
+// movedChecks fetches in a row. A fetch without such a move resets the
+// count. If another source already uses the address, the stored address
+// stays and the redirect keeps being followed.
+func followPermanentMove(ctx context.Context, tx *sql.Tx, id int64, target string) error {
+	if target == "" || !publicWebAddress(target) {
+		_, err := tx.ExecContext(ctx, `UPDATE feeds SET moved_to='',moved_count=0 WHERE id=? AND (moved_to<>'' OR moved_count<>0)`, id)
+		return err
+	}
+	var current, movedTo string
+	var count int
+	if err := tx.QueryRowContext(ctx, `SELECT url,moved_to,moved_count FROM feeds WHERE id=?`, id).Scan(&current, &movedTo, &count); err != nil {
+		return err
+	}
+	if target == current {
+		_, err := tx.ExecContext(ctx, `UPDATE feeds SET moved_to='',moved_count=0 WHERE id=?`, id)
+		return err
+	}
+	if movedTo != target {
+		count = 0
+	}
+	count = min(count+1, movedChecks)
+	if count < movedChecks {
+		_, err := tx.ExecContext(ctx, `UPDATE feeds SET moved_to=?,moved_count=? WHERE id=?`, target, count, id)
+		return err
+	}
+	var taken bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM feeds WHERE url=? AND id<>?)`, target, id).Scan(&taken); err != nil {
+		return err
+	}
+	if taken {
+		_, err := tx.ExecContext(ctx, `UPDATE feeds SET moved_to=?,moved_count=? WHERE id=?`, target, count, id)
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE feeds SET url=?,moved_to='',moved_count=0 WHERE id=?`, target, id)
+	return err
+}
+
 func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -829,17 +889,33 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 	if err != nil {
 		return err
 	}
+	if err = followPermanentMove(ctx, tx, f.ID, r.MovedTo); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
+// RefreshFeeds lists every source a refresh by uid, or of all sources,
+// could check, whether or not it is due.
 func (s *Store) RefreshFeeds(ctx context.Context, uid int64, all bool) ([]Feed, error) {
+	return refreshFeeds(ctx, s.DB, uid, all, true, time.Now())
+}
+
+// refreshFeeds lists the sources a refresh may check. A scheduled run
+// (scheduled with all) lists only due sources that may be fetched now,
+// most overdue first and at most scheduledPerRun of them.
+func refreshFeeds(ctx context.Context, db queryer, uid int64, all, forced bool, now time.Time) ([]Feed, error) {
 	q := `SELECT f.id,f.url,f.title,f.etag,f.modified FROM feeds f WHERE EXISTS(SELECT 1 FROM subscriptions s WHERE s.feed_id=f.id AND s.user_id=?) OR EXISTS(SELECT 1 FROM group_feeds g JOIN users u ON u.id=? WHERE g.feed_id=f.id AND (u.owner=1 OR u.group_optin=1))`
 	args := []any{uid, uid}
 	if all {
-		q = `SELECT f.id,f.url,f.title,f.etag,f.modified FROM feeds f WHERE EXISTS(SELECT 1 FROM subscriptions s WHERE s.feed_id=f.id) OR EXISTS(SELECT 1 FROM group_feeds g WHERE g.feed_id=f.id)`
+		q = `SELECT f.id,f.url,f.title,f.etag,f.modified FROM feeds f WHERE (EXISTS(SELECT 1 FROM subscriptions s WHERE s.feed_id=f.id) OR EXISTS(SELECT 1 FROM group_feeds g WHERE g.feed_id=f.id))`
 		args = nil
+		if !forced {
+			q += ` AND f.next_check<=? AND f.retry_after<=? AND f.gone=0 ORDER BY f.next_check,f.id LIMIT ?`
+			args = []any{now.Unix(), now.Unix(), scheduledPerRun}
+		}
 	}
-	rows, err := s.DB.QueryContext(ctx, q, args...)
+	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}

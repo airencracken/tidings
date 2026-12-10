@@ -1446,7 +1446,7 @@ func (a *App) queueRefresh(uid int64, all, force, recheck bool) bool {
 	return true
 }
 func (a *App) refreshFeeds(uid int64, all, force bool) {
-	feeds, err := a.Store.RefreshFeeds(a.ctx, uid, all)
+	feeds, err := refreshFeeds(a.ctx, a.Store.DB, uid, all, !all || force, time.Now())
 	if err != nil {
 		if !errors.Is(err, context.Canceled) {
 			slog.Error("list refresh sources", "error", err)

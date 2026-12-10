@@ -16,7 +16,9 @@ Reading pages stay quick on a long history. On a test household of 10 members, 5
 
 Stories keep their real publication dates when a feed writes them as `Mon, 2 Jan 2006 15:04:05 GMT`, leaves out the weekday or seconds, names a US time zone, or uses ISO 8601 without a colon in the offset. These used to arrive as brand new. RSS items whose only address is a permalink `guid` are no longer dropped.
 
-Back up your data directory before upgrading to schema 23. Schema 23 adds indexes for the Saved and Skipped shelves.
+Fetching is politer. Checks are spread out so sources added together drift apart, a failing source waits longer between tries (up to six hours) and its error says how long, a publisher's `Retry-After` holds even for **Refresh feeds** and **Fetch all feeds now**, `410 Gone` stops checks until your host refreshes all sources, and a source follows a permanent move once three fetches in a row end at the same public address. After downtime, scheduled checks catch up 60 sources a minute, most overdue first.
+
+Back up your data directory before upgrading to schema 23. Schema 23 adds indexes for the Saved and Skipped shelves and fetch-politeness columns to sources.
 
 ## 0.19.0
 

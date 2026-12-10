@@ -71,6 +71,16 @@ schedule, from every five minutes to once a day, depending on how often it
 publishes. **Refresh feeds** checks your sources now, skipping any checked in the
 last five minutes.
 
+Tidings fetches politely. It sends each source's `ETag` and `Last-Modified`
+back so unchanged feeds answer with a short `304`, checks at most one feed per
+publisher at a time, and spreads checks out so sources added together do not
+stay in step. A source that keeps failing is tried less often, from a few
+minutes up to every six hours, and its error says how long Tidings is waiting.
+When a publisher answers `Retry-After`, no refresh checks before that time.
+`410 Gone` stops checks until your host refreshes all sources. After three
+fetches in a row end at the same public address through permanent redirects
+only, the source's address changes to it.
+
 The reading table shows a finite page of stories, newest first. There are no
 unread counts. Open **Search** in the main navigation to find stories by title,
 publisher topic, article text, or source. Use **Reading status** to limit results
@@ -294,7 +304,8 @@ Owners have an **Admin** link in the main navigation:
 - **Interest search provider:** see the result of the most recent provider
   request and check connectivity with a fixed test search.
 - **Feed fetching:** **Fetch all feeds now** checks every source in the
-  household immediately, including ones not yet due.
+  household immediately, including ones not yet due, failing ones, and ones
+  the publisher called gone. It still waits for a publisher's `Retry-After`.
 - **Site colours:** the palette everyone sees unless they pick their own.
 - **Instance metrics:** member, source and story totals, sources with errors,
   database size and backup status, plus site health: requests, errors and

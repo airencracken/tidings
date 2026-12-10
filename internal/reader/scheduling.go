@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -75,6 +76,59 @@ type publisherError struct {
 
 func (e *publisherError) Error() string { return fmt.Sprintf("publisher returned HTTP %d", e.Status) }
 
+// maxBackoff caps the wait between checks of a failing source.
+const maxBackoff = 6 * time.Hour
+
+// movedChecks is how many fetches in a row must end, through permanent
+// redirects only, at the same public address before the stored address
+// changes.
+const movedChecks = 3
+
+// scheduledPerRun bounds how many due sources one scheduled run fetches.
+// After downtime the rest wait for the next minute's run, most overdue
+// first, instead of every source being fetched at once.
+const scheduledPerRun = 60
+
+// scheduleJitter returns a number in [0,1) that spreads checks out so
+// sources added together do not stay in step. Tests replace it.
+var scheduleJitter = rand.Float64
+
+// failureBackoff is the wait after the given number of failures in a row:
+// five minutes doubling each time, within 20% either way, never more than
+// maxBackoff.
+func failureBackoff(failures int, jitter float64) time.Duration {
+	base := min(maxBackoff, minPoll*time.Duration(1<<min(max(failures, 1)-1, 7)))
+	return min(maxBackoff, time.Duration(float64(base)*(0.8+0.4*jitter)))
+}
+
+// failureStatus explains a failed check and what Tidings will do next. It
+// is stored as the source's error and shown wherever the source is listed.
+func failureStatus(failure error, failures int, delay time.Duration, retry time.Time, gone bool) string {
+	message := plainText(failure.Error(), 200)
+	switch {
+	case gone:
+		return message + ". The publisher says this feed is gone, so Tidings has stopped checking it. Remove the source, or ask your host to refresh all sources to try again."
+	case !retry.IsZero():
+		return message + ". The publisher asked Tidings to wait, so the next check is no sooner than it asked."
+	case failures > 1:
+		return fmt.Sprintf("%s. %d checks in a row have failed, so Tidings now waits about %s between tries, and never more than %s.", message, failures, roughDuration(delay), roughDuration(maxBackoff))
+	default:
+		return message + "."
+	}
+}
+
+// roughDuration names a wait in whole minutes or hours.
+func roughDuration(d time.Duration) string {
+	if d >= 90*time.Minute {
+		return fmt.Sprintf("%d hours", int((d+30*time.Minute)/time.Hour))
+	}
+	minutes := max(1, int((d+30*time.Second)/time.Minute))
+	if minutes == 1 {
+		return "1 minute"
+	}
+	return fmt.Sprintf("%d minutes", minutes)
+}
+
 func (s *Store) recordFetchFailure(ctx context.Context, id int64, failure error, now time.Time) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -86,13 +140,24 @@ func (s *Store) recordFetchFailure(ctx context.Context, id int64, failure error,
 		return err
 	}
 	failures = min(failures+1, 20)
-	delay := min(6*time.Hour, minPoll*time.Duration(1<<min(failures-1, 7)))
+	delay := failureBackoff(failures, scheduleJitter())
 	next := now.Add(delay)
+	var retry time.Time
+	gone := false
 	var upstream *publisherError
-	if errors.As(failure, &upstream) && upstream.Retry.After(next) {
-		next = upstream.Retry
+	if errors.As(failure, &upstream) {
+		retry = upstream.Retry
+		gone = upstream.Status == http.StatusGone
+		if retry.After(next) {
+			next = retry
+		}
 	}
-	_, err = tx.ExecContext(ctx, "UPDATE feeds SET checked=?,error=?,failures=?,next_check=? WHERE id=?", now.Unix(), plainText(failure.Error(), 300), failures, next.Unix(), id)
+	retryAfter := int64(0)
+	if !retry.IsZero() {
+		retryAfter = retry.Unix()
+	}
+	_, err = tx.ExecContext(ctx, "UPDATE feeds SET checked=?,error=?,failures=?,next_check=?,retry_after=?,gone=? WHERE id=?",
+		now.Unix(), plainText(failureStatus(failure, failures, delay, retry, gone), 400), failures, next.Unix(), retryAfter, gone, id)
 	if err != nil {
 		return err
 	}
@@ -129,14 +194,26 @@ func (a *App) refreshSource(f Feed, all, force bool, gate chan struct{}) {
 	case <-a.ctx.Done():
 		return
 	}
-	var checked, next int64
-	if err := a.Store.DB.QueryRowContext(a.ctx, "SELECT checked,next_check FROM feeds WHERE id=?", f.ID).Scan(&checked, &next); err != nil {
+	var checked, next, retryAfter int64
+	var failures int
+	var gone bool
+	if err := a.Store.DB.QueryRowContext(a.ctx, "SELECT checked,next_check,retry_after,failures,gone FROM feeds WHERE id=?", f.ID).Scan(&checked, &next, &retryAfter, &failures, &gone); err != nil {
+		return
+	}
+	now := time.Now().Unix()
+	// A publisher's Retry-After holds even for an owner's forced refresh.
+	if retryAfter > now {
+		return
+	}
+	// Only an owner's forced refresh tries a feed the publisher called gone
+	// or bypasses a failing source's backoff.
+	if !force && (gone || failures > 0 && next > now) {
 		return
 	}
 	if !force && time.Since(time.Unix(checked, 0)) < 5*time.Minute {
 		return
 	}
-	if all && !force && next > time.Now().Unix() {
+	if all && !force && next > now {
 		return
 	}
 	result, err := a.Fetcher.Fetch(a.ctx, f.URL, f.ETag, f.Modified)
@@ -159,13 +236,14 @@ func saveSchedule(ctx context.Context, tx *sql.Tx, id int64, added int, notBefor
 	}
 	now := time.Now()
 	delay := pollDelay(time.Duration(interval)*time.Second, checked, now.Unix(), added)
-	next := now.Add(delay)
+	// The stored interval stays exact; only the next check is spread out.
+	next := now.Add(time.Duration(float64(delay) * (0.9 + 0.2*scheduleJitter())))
 	if notBefore.After(next) {
 		next = notBefore
 	}
 	if next.After(now.Add(maxPoll)) {
 		next = now.Add(maxPoll)
 	}
-	_, err := tx.ExecContext(ctx, "UPDATE feeds SET checked=?,error='',failures=0,poll_interval=?,next_check=? WHERE id=?", now.Unix(), int64(delay/time.Second), next.Unix(), id)
+	_, err := tx.ExecContext(ctx, "UPDATE feeds SET checked=?,error='',failures=0,poll_interval=?,next_check=?,retry_after=0,gone=0 WHERE id=?", now.Unix(), int64(delay/time.Second), next.Unix(), id)
 	return err
 }

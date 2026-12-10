@@ -1614,5 +1614,117 @@
     "after": "\t\tif len(r.Feed.Entries) > 0 {\n\t\t\tif err = recentStoryGroups",
     "package": "./internal/reader",
     "run": "^TestFetchGroupsOnlyWhenStoriesArrive$"
+  },
+  {
+    "name": "Retry-After holds even for forced refreshes",
+    "file": "internal/reader/scheduling.go",
+    "before": "\tif retryAfter > now {",
+    "after": "\tif false && retryAfter > now {",
+    "package": "./internal/reader",
+    "run": "^TestRetryAfterHoldsForEveryRefresh$"
+  },
+  {
+    "name": "gone feeds wait for an owner",
+    "file": "internal/reader/scheduling.go",
+    "before": "if !force && (gone || failures > 0 && next > now) {",
+    "after": "if !force && (failures > 0 && next > now) {",
+    "package": "./internal/reader",
+    "run": "^TestGoneFeedStopsBeingChecked$"
+  },
+  {
+    "name": "member refreshes wait out a failing source's backoff",
+    "file": "internal/reader/scheduling.go",
+    "before": "if !force && (gone || failures > 0 && next > now) {",
+    "after": "if !force && gone {",
+    "package": "./internal/reader",
+    "run": "^TestFailingSourceBacksOffWithJitterAndExplainsIt$"
+  },
+  {
+    "name": "410 marks a feed gone",
+    "file": "internal/reader/scheduling.go",
+    "before": "gone = upstream.Status == http.StatusGone",
+    "after": "gone = false",
+    "package": "./internal/reader",
+    "run": "^TestGoneFeedStopsBeingChecked$"
+  },
+  {
+    "name": "a successful check clears gone and Retry-After",
+    "file": "internal/reader/scheduling.go",
+    "before": "next_check=?,retry_after=0,gone=0 WHERE id=?",
+    "after": "next_check=? WHERE id=?",
+    "package": "./internal/reader",
+    "run": "^TestGoneFeedStopsBeingChecked$"
+  },
+  {
+    "name": "failure backoff is jittered",
+    "file": "internal/reader/scheduling.go",
+    "before": "time.Duration(float64(base)*(0.8+0.4*jitter))",
+    "after": "base",
+    "package": "./internal/reader",
+    "run": "^TestFailingSourceBacksOffWithJitterAndExplainsIt$"
+  },
+  {
+    "name": "failure status explains the backoff",
+    "file": "internal/reader/scheduling.go",
+    "before": "%d checks in a row have failed",
+    "after": "checks have failed%.0d",
+    "package": "./internal/reader",
+    "run": "^TestFailingSourceBacksOffWithJitterAndExplainsIt$"
+  },
+  {
+    "name": "successful checks are spread out",
+    "file": "internal/reader/scheduling.go",
+    "before": "(0.9 + 0.2*scheduleJitter())",
+    "after": "1",
+    "package": "./internal/reader",
+    "run": "^TestSuccessfulChecksAreSpreadOut$"
+  },
+  {
+    "name": "scheduled runs take a bounded number of sources",
+    "file": "internal/reader/store.go",
+    "before": "ORDER BY f.next_check,f.id LIMIT ?`",
+    "after": "ORDER BY f.next_check,f.id LIMIT ?+1000`",
+    "package": "./internal/reader",
+    "run": "^TestScheduledRunsTakeTheMostOverdueFirstAndSpreadTheRest$"
+  },
+  {
+    "name": "scheduled runs start with the most overdue",
+    "file": "internal/reader/store.go",
+    "before": "ORDER BY f.next_check,f.id LIMIT ?`",
+    "after": "ORDER BY f.id DESC LIMIT ?`",
+    "package": "./internal/reader",
+    "run": "^TestScheduledRunsTakeTheMostOverdueFirstAndSpreadTheRest$"
+  },
+  {
+    "name": "addresses move only after repeated permanent redirects",
+    "file": "internal/reader/store.go",
+    "before": "\tif count < movedChecks {",
+    "after": "\tif count < 1 {",
+    "package": "./internal/reader",
+    "run": "^TestPermanentRedirectUpdatesAddressAfterRepeatedMoves$"
+  },
+  {
+    "name": "temporary redirects break a run of moves",
+    "file": "internal/reader/fetch.go",
+    "before": "if r.Response.StatusCode != http.StatusMovedPermanently && r.Response.StatusCode != http.StatusPermanentRedirect {",
+    "after": "if r.Response.StatusCode < 300 {",
+    "package": "./internal/reader",
+    "run": "^TestPermanentRedirectUpdatesAddressAfterRepeatedMoves$"
+  },
+  {
+    "name": "addresses never move to private hosts",
+    "file": "internal/reader/store.go",
+    "before": "if target == \"\" || !publicWebAddress(target) {",
+    "after": "if target == \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestPermanentRedirectNeverMovesToPrivateOrTakenAddresses$"
+  },
+  {
+    "name": "addresses never move onto another source",
+    "file": "internal/reader/store.go",
+    "before": "\tif taken {",
+    "after": "\tif false {",
+    "package": "./internal/reader",
+    "run": "^TestPermanentRedirectNeverMovesToPrivateOrTakenAddresses$"
   }
 ]

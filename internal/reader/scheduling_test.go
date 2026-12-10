@@ -90,7 +90,7 @@ func TestSchedulePersistenceAndAtomicity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.DB.QueryRow("SELECT failures,next_check FROM feeds WHERE id=?", f.ID).Scan(&failures, &next); err != nil || failures != 20 || next != now.Add(6*time.Hour).Unix() {
+	if err := s.DB.QueryRow("SELECT failures,next_check FROM feeds WHERE id=?", f.ID).Scan(&failures, &next); err != nil || failures != 20 || next > now.Add(maxBackoff).Unix() || next < now.Add(maxBackoff*8/10).Unix() {
 		t.Fatal("unbounded failure backoff", failures, next, err)
 	}
 	if err := s.ApplyFetch(t.Context(), f, FetchResult{Unchanged: true, NotBefore: now.Add(4 * time.Hour)}); err != nil {

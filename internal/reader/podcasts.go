@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -72,11 +71,7 @@ func episodeURL(raw, base string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	host := strings.TrimSuffix(u.Hostname(), ".")
-	if host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") || !strings.Contains(host, ".") && net.ParseIP(host) == nil {
-		return "", false
-	}
-	if ip, err := netip.ParseAddr(host); err == nil && !publicIP(ip) {
+	if !publicWebAddress(clean) {
 		return "", false
 	}
 	if _, ok := mediaHost(u.Host); !ok {
