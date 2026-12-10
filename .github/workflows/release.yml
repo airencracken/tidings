@@ -50,7 +50,7 @@ jobs:
           esac
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version: '1.26.12'
+          go-version: '1.27.5'
       - name: Validate release on master
         env:
           RELEASE_REF: ${{ inputs.release_tag != '' && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
@@ -115,7 +115,7 @@ jobs:
           ref: ${{ inputs.release_tag || github.ref }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version: '1.26.12'
+          go-version: '1.27.5'
       - name: Download pinned modules
         run: go mod download || exit 1
       - name: Mutations, shard ${{ matrix.shard }} of ${{ matrix.shards }}
@@ -138,7 +138,7 @@ jobs:
           ref: ${{ inputs.release_tag || github.ref }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
-          go-version: "1.26.12"
+          go-version: "1.27.5"
       - name: Resolve shared package contracts
         run: |
           go mod download github.com/airencracken/comfylib || exit 1

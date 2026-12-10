@@ -6,7 +6,7 @@ upgrade, and keep that copy if you might return to an older version.
 
 ## 0.20.1
 
-Tidings 0.20.0 was tagged but never published, so 0.20.1 is the first release of this series and contains everything listed under 0.20.0. Its binaries are built with Go 1.26.12, which fixes the standard library vulnerabilities GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052. GO-2026-7038, in encoding/json, is fixed only in Go 1.27.5; govulncheck finds no path from Tidings to it. If you build from source, use Go 1.26.12 or later on 1.26, or 1.27.5 or later on 1.27.
+Tidings 0.20.0 was tagged but never published, so 0.20.1 is the first release of this series and contains everything listed under 0.20.0. Its binaries are built with Go 1.27.5, which fixes the standard library vulnerabilities GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052. If you build from source, use Go 1.26.12 or later on 1.26, or 1.27.5 or later on 1.27.
 
 This release uses Comfylib 0.15.1.
 
