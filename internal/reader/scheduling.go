@@ -213,9 +213,6 @@ func (a *App) refreshSource(f Feed, all, force bool, gate chan struct{}) {
 	if !force && time.Since(time.Unix(checked, 0)) < 5*time.Minute {
 		return
 	}
-	if all && !force && next > now {
-		return
-	}
 	result, err := a.Fetcher.Fetch(a.ctx, f.URL, f.ETag, f.Modified)
 	if err == nil {
 		err = a.Store.ApplyFetch(a.ctx, f, result)

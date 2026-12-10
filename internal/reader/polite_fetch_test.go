@@ -325,6 +325,13 @@ func TestScheduledRunsTakeTheMostOverdueFirstAndSpreadTheRest(t *testing.T) {
 	if _, err := h.store.DB.Exec(`UPDATE feeds SET checked=?,next_check=?-(1000-id)`, now-3600, now); err != nil {
 		t.Fatal(err)
 	}
+	// A source checked an hour ago but not due for another hour waits.
+	if err := h.store.Subscribe(t.Context(), 2, []Feed{{URL: "http://later.example.org/feed"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.DB.Exec(`UPDATE feeds SET checked=?,next_check=? WHERE url='http://later.example.org/feed'`, now-3600, now+3600); err != nil {
+		t.Fatal(err)
+	}
 	h.app.StartRefresh(0, true)
 	h.app.Wait()
 	if n := p.count(""); n != scheduledPerRun {
@@ -337,6 +344,9 @@ func TestScheduledRunsTakeTheMostOverdueFirstAndSpreadTheRest(t *testing.T) {
 	h.app.Wait()
 	if n := p.count(""); n != scheduledPerRun+10 {
 		t.Fatalf("the rest waited too long: %d", n)
+	}
+	if p.count("later.example.org/feed") != 0 {
+		t.Fatal("a scheduled run checked a source that was not due")
 	}
 }
 

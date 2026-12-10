@@ -354,10 +354,10 @@
   {
     "name": "saved-story filter",
     "file": "internal/reader/store.go",
-    "before": "where = \"(coalesce(st.saved,0)=1)\"",
-    "after": "where = \"(coalesce(st.saved,0)>=0)\"",
+    "before": "where = \"e.id IN (\" + storiesMarked(\"saved\") + \")\"",
+    "after": "where = \"e.id IN (SELECT entry_id FROM states WHERE user_id=? AND saved>=0)\"",
     "package": "./internal/reader",
-    "run": "^TestHouseholdOptInAndIsolation$"
+    "run": "^TestShelfQueriesMatchReference$"
   },
   {
     "name": "session expiry",
@@ -514,8 +514,16 @@
   {
     "name": "imported stories remain private",
     "file": "internal/reader/store.go",
-    "before": "e.import_owner IS NULL OR e.import_owner=st.user_id",
-    "after": "1=1",
+    "before": "where := `((e.import_owner IS NULL OR e.import_owner=st.user_id) AND +e.feed_id IN (`",
+    "after": "where := `((1=1) AND +e.feed_id IN (`",
+    "package": "./internal/reader",
+    "run": "^TestShelfQueriesMatchReference$"
+  },
+  {
+    "name": "imported stories remain private when opened",
+    "file": "internal/reader/store.go",
+    "before": "const visible = `((e.import_owner IS NULL OR e.import_owner=st.user_id) AND",
+    "after": "const visible = `((1=1) AND",
     "package": "./internal/reader",
     "run": "^TestPersonalRestoreRoundTripIsolationAndAtomicity$"
   },
@@ -793,11 +801,11 @@
   },
   {
     "name": "adaptive polling respects due time",
-    "file": "internal/reader/scheduling.go",
-    "before": "if all && !force && next > time.Now().Unix() {",
-    "after": "if false && all && !force && next > time.Now().Unix() {",
+    "file": "internal/reader/store.go",
+    "before": "q += ` AND f.next_check<=? AND f.retry_after<=?",
+    "after": "q += ` AND f.next_check<=?+1000000000 AND f.retry_after<=?",
     "package": "./internal/reader",
-    "run": "^TestScheduledDueAndManualRefresh$"
+    "run": "^TestScheduledRunsTakeTheMostOverdueFirstAndSpreadTheRest$"
   },
   {
     "name": "polled hosts have one request in flight",
@@ -810,8 +818,8 @@
   {
     "name": "publisher retry requests survive backoff",
     "file": "internal/reader/scheduling.go",
-    "before": "upstream.Retry.After(next)",
-    "after": "upstream.Retry.Before(next)",
+    "before": "\t\tif retry.After(next) {",
+    "after": "\t\tif retry.Before(next) {",
     "package": "./internal/reader",
     "run": "^TestSchedulePersistenceAndAtomicity$"
   },
@@ -938,16 +946,16 @@
   {
     "name": "skipped stories leave Unread",
     "file": "internal/reader/store.go",
-    "before": "where += \" AND coalesce(st.read,0)=0 AND coalesce(st.skipped,0)=0\"",
-    "after": "where += \" AND coalesce(st.read,0)=0\"",
+    "before": "where += \" AND coalesce(st.read,0)=0 AND coalesce(st.skipped,0)=0 AND \" + notMarked(\"read=1 OR own.skipped=1\")",
+    "after": "where += \" AND coalesce(st.read,0)=0 AND \" + notMarked(\"read=1\")",
     "package": "./internal/reader",
     "run": "^TestSkipLeavesShelvesWithoutMarkingReadOrSaved$"
   },
   {
     "name": "skipped stories leave other shelves",
     "file": "internal/reader/store.go",
-    "before": "\tdefault:\n\t\twhere += \" AND coalesce(st.skipped,0)=0\"",
-    "after": "\tdefault:\n\t\twhere += \"\"",
+    "before": "where += \" AND coalesce(st.skipped,0)=0 AND \" + notMarked(\"skipped=1\")",
+    "after": "where += \" AND 1=1 AND \" + notMarked(\"skipped=2\")",
     "package": "./internal/reader",
     "run": "^TestSkipLeavesShelvesWithoutMarkingReadOrSaved$"
   },
@@ -1309,7 +1317,7 @@
     "before": "\treturn unicode.IsSpace(r) || r == '\\u00ad'",
     "after": "\treturn r == '\\u00ad'",
     "package": "./internal/reader",
-    "run": "^(TestOrphanedHighlightsAreListedNotLost|TestHighlightAnchoringRoundTripsProperty)$"
+    "run": "^TestHighlightAnchoringRoundTripsProperty$"
   },
   {
     "name": "marks never land on whitespace-only text",
@@ -1330,15 +1338,15 @@
   {
     "name": "episode addresses must be public hosts",
     "file": "internal/reader/podcasts.go",
-    "before": "\tif ip, err := netip.ParseAddr(host); err == nil && !publicIP(ip) {",
-    "after": "\tif ip, err := netip.ParseAddr(host); err == nil && !publicIP(ip) && false {",
+    "before": "\tif !publicWebAddress(clean) {\n\t\treturn \"\", false",
+    "after": "\tif false {\n\t\treturn \"\", false",
     "package": "./internal/reader",
     "run": "^TestEpisodeURLRejectsAdversarialAddresses$"
   },
   {
     "name": "episode addresses refuse localhost names",
-    "file": "internal/reader/podcasts.go",
-    "before": "strings.HasSuffix(host, \".localhost\") || strings.HasSuffix(host, \".local\") || strings.HasSuffix(host, \".internal\") || ",
+    "file": "internal/reader/fetch.go",
+    "before": " || host == \"localhost\" || strings.HasSuffix(host, \".localhost\") || strings.HasSuffix(host, \".local\") || strings.HasSuffix(host, \".internal\")",
     "after": "",
     "package": "./internal/reader",
     "run": "^TestEpisodeURLRejectsAdversarialAddresses$"
@@ -1426,16 +1434,16 @@
   {
     "name": "only episode pages allow media",
     "file": "internal/reader/podcasts.go",
-    "before": "\tif address == \"\" || err != nil {\n\t\treturn policy",
-    "after": "\tif err != nil {\n\t\treturn policy",
+    "before": "\tif address == \"\" {\n\t\treturn policy, false",
+    "after": "\tif address == \"\" {\n\t\treturn policy + \"; media-src https:\", true",
     "package": "./internal/reader",
     "run": "^TestHTTPEpisodePolicyNamesOneHost$"
   },
   {
     "name": "plain HTTP media names one host",
     "file": "internal/reader/podcasts.go",
-    "before": "\t\tmedia = \"http://\" + u.Host + \" https:\"",
-    "after": "\t\tmedia = \"http: https:\"",
+    "before": "media = \"http://\" + host + \" https:\"",
+    "after": "media = \"http:\" + host[:0] + \" https:\"",
     "package": "./internal/reader",
     "run": "^TestHTTPEpisodePolicyNamesOneHost$"
   },
