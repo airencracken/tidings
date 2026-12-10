@@ -744,6 +744,12 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 	defer tx.Rollback()
 	var newStories []followCandidate
 	if !r.Unchanged {
+		// Imported private copies are rare; when a source has none, the
+		// statements that move them onto the publisher's stories are skipped.
+		var restored bool
+		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM entries WHERE import_owner IS NOT NULL AND feed_id=?)`, f.ID).Scan(&restored); err != nil {
+			return err
+		}
 		for _, e := range r.Feed.Entries {
 			var exists int
 			if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM entries WHERE feed_id=? AND key=?", f.ID, e.Key).Scan(&exists); err != nil {
@@ -770,6 +776,9 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 				}
 			}
 
+			if !restored {
+				continue
+			}
 			// When the publisher later supplies a restored story, move the
 			// reader's markers and private copy onto the canonical entry.
 			// Existing canonical markers and copies take precedence.
@@ -801,7 +810,9 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 				return err
 			}
 		}
-		if len(r.Feed.Entries) > 0 {
+		// Grouping compares new stories with recent ones; a fetch that adds
+		// nothing has nothing new to group.
+		if len(newStories) > 0 {
 			if err = recentStoryGroups(ctx, tx, f.ID); err != nil {
 				return err
 			}

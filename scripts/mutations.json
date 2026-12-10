@@ -1550,5 +1550,69 @@
     "after": "SELECT feed_id FROM source_keeps WHERE user_id=? AND phrases<>'[]' AND 0)",
     "package": "./internal/reader",
     "run": "^TestShelfQueriesMatchReference$"
+  },
+  {
+    "name": "feed dates may start with any weekday",
+    "file": "internal/reader/feed.go",
+    "before": "comma > 0 && comma <= len(\"Wednesday\")",
+    "after": "comma > 0 && comma <= len(\"Mon\")",
+    "package": "./internal/reader",
+    "run": "^TestFeedDateReadsPublisherForms$"
+  },
+  {
+    "name": "named feed zones keep their offsets",
+    "file": "internal/reader/feed.go",
+    "before": "\"EST\": \"-0500\", ",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestFeedDateReadsPublisherForms$"
+  },
+  {
+    "name": "feed dates before 1970 are refused",
+    "file": "internal/reader/feed.go",
+    "before": "if t.Year() < 1970 || t.Year() > 9999 {",
+    "after": "if t.Year() < 1 || t.Year() > 9999 {",
+    "package": "./internal/reader",
+    "run": "^TestFeedDateRefusesNonsense$"
+  },
+  {
+    "name": "feed dates read one-digit days",
+    "file": "internal/reader/feed.go",
+    "before": "\"2 Jan 2006 15:04:05 -0700\", \"2 Jan 2006 15:04 -0700\"",
+    "after": "\"02 Jan 2006 15:04:05 -0700\", \"2 Jan 2006 15:04 -0700\"",
+    "package": "./internal/reader",
+    "run": "^TestRSSItemsWithOnlyAPermalinkGUIDAreKept$"
+  },
+  {
+    "name": "guids marked as not permalinks are not addresses",
+    "file": "internal/reader/feed.go",
+    "before": "if raw == \"\" && !strings.EqualFold(strings.TrimSpace(x.GUID.PermaLink), \"false\") {",
+    "after": "if raw == \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestRSSItemsWithOnlyAPermalinkGUIDAreKept$"
+  },
+  {
+    "name": "permalink guids give items an address",
+    "file": "internal/reader/feed.go",
+    "before": "\t\t\traw = guid\n",
+    "after": "\t\t\t_ = guid\n",
+    "package": "./internal/reader",
+    "run": "^TestRSSItemsWithOnlyAPermalinkGUIDAreKept$"
+  },
+  {
+    "name": "restored copies still move when a source has them",
+    "file": "internal/reader/store.go",
+    "before": "\t\t\tif !restored {",
+    "after": "\t\t\tif restored {",
+    "package": "./internal/reader",
+    "run": "^TestRestoredStateFollowsLaterPublisherFetch$"
+  },
+  {
+    "name": "fetches without new stories skip grouping",
+    "file": "internal/reader/store.go",
+    "before": "\t\tif len(newStories) > 0 {\n\t\t\tif err = recentStoryGroups",
+    "after": "\t\tif len(r.Feed.Entries) > 0 {\n\t\t\tif err = recentStoryGroups",
+    "package": "./internal/reader",
+    "run": "^TestFetchGroupsOnlyWhenStoriesArrive$"
   }
 ]

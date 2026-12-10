@@ -95,10 +95,16 @@ type xmlTopic struct {
 	Text  string `xml:",chardata"`
 }
 
+// xmlGUID is an RSS guid and its isPermaLink attribute.
+type xmlGUID struct {
+	Text      string `xml:",chardata"`
+	PermaLink string `xml:"isPermaLink,attr"`
+}
+
 type xmlEntry struct {
 	Title       xmlText   `xml:"title"`
 	Links       []xmlLink `xml:"link"`
-	GUID        string    `xml:"guid"`
+	GUID        xmlGUID   `xml:"guid"`
 	ID          string    `xml:"id"`
 	Description string    `xml:"description"`
 	Summary     xmlText   `xml:"summary"`
@@ -225,6 +231,62 @@ func ParseFeed(data []byte, base string, now time.Time) (ParsedFeed, error) {
 	return result, nil
 }
 
+// feedZones are the zone names RFC 822 and common feeds use. Go's parser
+// would read an unknown name as UTC, so these are replaced with offsets.
+var feedZones = map[string]string{"UT": "+0000", "UTC": "+0000", "GMT": "+0000", "Z": "+0000",
+	"EST": "-0500", "EDT": "-0400", "CST": "-0600", "CDT": "-0500", "MST": "-0700", "MDT": "-0600", "PST": "-0800", "PDT": "-0700",
+	"BST": "+0100", "CET": "+0100", "CEST": "+0200", "AEST": "+1000", "AEDT": "+1100", "JST": "+0900", "IST": "+0530"}
+
+// feedDates are the layouts feedDate tries after removing any weekday and
+// replacing a zone name. Day "2" also reads two-digit days.
+var feedDates = []string{
+	time.RFC3339Nano, "2006-01-02T15:04:05.999999999-0700", "2006-01-02T15:04Z07:00", "2006-01-02T15:04-0700",
+	"2 Jan 2006 15:04:05 -0700", "2 Jan 2006 15:04 -0700", "2 Jan 06 15:04:05 -0700", "2 Jan 06 15:04 -0700",
+	"2 January 2006 15:04:05 -0700", "02-Jan-06 15:04:05 -0700", "02-Jan-2006 15:04:05 -0700",
+	"2006-01-02 15:04:05 -0700", "2006-01-02 15:04:05-07:00",
+}
+
+// feedLocalDates have no zone at all and are read as UTC.
+var feedLocalDates = []string{"2006-01-02T15:04:05.999999999", "2006-01-02 15:04:05", "2006-01-02T15:04", "2006-01-02"}
+
+// feedDate reads a feed's publication date in the forms publishers use:
+// RFC 822 and 1123 with or without a weekday, one- or two-digit days,
+// optional seconds and named zones, RFC 850, and ISO 8601 with or without
+// an offset. It reports false for anything else, or for dates before 1970
+// or after 9999.
+func feedDate(raw string) (time.Time, bool) {
+	raw = strings.Join(strings.Fields(raw), " ")
+	if raw == "" || len(raw) > 64 {
+		return time.Time{}, false
+	}
+	if comma := strings.IndexByte(raw, ','); comma > 0 && comma <= len("Wednesday") {
+		raw = strings.TrimSpace(raw[comma+1:])
+	}
+	if space := strings.LastIndexByte(raw, ' '); space > 0 {
+		if offset, ok := feedZones[strings.ToUpper(raw[space+1:])]; ok {
+			raw = raw[:space+1] + offset
+		}
+	}
+	for _, layout := range feedDates {
+		if t, err := time.Parse(layout, raw); err == nil {
+			return sensibleFeedDate(t)
+		}
+	}
+	for _, layout := range feedLocalDates {
+		if t, err := time.ParseInLocation(layout, raw, time.UTC); err == nil {
+			return sensibleFeedDate(t)
+		}
+	}
+	return time.Time{}, false
+}
+
+func sensibleFeedDate(t time.Time) (time.Time, bool) {
+	if t.Year() < 1970 || t.Year() > 9999 {
+		return time.Time{}, false
+	}
+	return t, true
+}
+
 func normalizeEntry(x xmlEntry, base string, now time.Time) (Entry, bool) {
 	raw := ""
 	for _, l := range x.Links {
@@ -234,6 +296,13 @@ func normalizeEntry(x xmlEntry, base string, now time.Time) (Entry, bool) {
 				raw = strings.TrimSpace(l.Text)
 			}
 			break
+		}
+	}
+	// An RSS item may give its address only as a permalink guid, which is
+	// what isPermaLink means when it is absent or true.
+	if raw == "" && !strings.EqualFold(strings.TrimSpace(x.GUID.PermaLink), "false") {
+		if guid := strings.TrimSpace(x.GUID.Text); strings.HasPrefix(strings.ToLower(guid), "http://") || strings.HasPrefix(strings.ToLower(guid), "https://") {
+			raw = guid
 		}
 	}
 	u, err := url.Parse(raw)
@@ -269,22 +338,15 @@ func normalizeEntry(x xmlEntry, base string, now time.Time) (Entry, bool) {
 	}
 	stamp := now
 	for _, rawDate := range []string{x.Published, x.PubDate, x.Date, x.Updated} {
-		found := false
-		for _, layout := range []string{time.RFC3339Nano, time.RFC1123Z, time.RFC1123, time.RFC822Z, time.RFC822, "Mon, 2 Jan 2006 15:04:05 -0700", "2006-01-02"} {
-			if t, e := time.Parse(layout, strings.TrimSpace(rawDate)); e == nil {
-				stamp = t
-				found = true
-				break
-			}
-		}
-		if found {
+		if t, ok := feedDate(rawDate); ok {
+			stamp = t
 			break
 		}
 	}
 	if stamp.After(now) {
 		stamp = now
 	}
-	key := x.GUID
+	key := x.GUID.Text
 	if key == "" {
 		key = x.ID
 	}
