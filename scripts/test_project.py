@@ -74,6 +74,29 @@ def build_cache_errors(makefile):
             if value.strip("\"'").startswith(("/tmp", "$(TMPDIR)", "${TMPDIR}", "$$TMPDIR"))]
 
 
+def mutation_check_errors(makefile):
+    """Report a Makefile whose check skips the mutation-anchor preflight.
+
+    make check must run `mutate --check` on the same tables as the mutation
+    run, as a prerequisite, so a stale entry fails in a second instead of
+    after the race tests, and no table is left out of either step.
+    """
+    problems = []
+    tables = re.search(r"^MUTATION_TABLES[ \t]*:?=[ \t]*(.*)$", makefile, re.M)
+    if not tables or not tables.group(1).split():
+        return ["MUTATION_TABLES must list the mutation tables"]
+    check = re.search(r"^check:([^\n]*)$", makefile, re.M)
+    if not check or "test-mutation-anchors" not in check.group(1).split():
+        problems.append("check must depend on test-mutation-anchors")
+    anchors = re.search(r"^test-mutation-anchors:\n\t(.+)$", makefile, re.M)
+    if not anchors or anchors.group(1).split() != ["python3", "scripts/comfy.py", "mutate", "--check", "$(MUTATION_TABLES)"]:
+        problems.append("test-mutation-anchors must run mutate --check on $(MUTATION_TABLES)")
+    runs = re.findall(r"^\tpython3 scripts/comfy.py mutate (?!--check)(.+)$", makefile, re.M)
+    if not runs or any(run.strip() != "$(MUTATION_TABLES)" for run in runs):
+        problems.append("every mutation run must use $(MUTATION_TABLES)")
+    return problems
+
+
 class ProjectTests(unittest.TestCase):
     def test_build_caches_stay_off_tmp(self):
         self.assertEqual(build_cache_errors((ROOT / "Makefile").read_text()), [])
@@ -84,6 +107,21 @@ class ProjectTests(unittest.TestCase):
         for fine in ["", "PORT ?= 8085\n", "GOCACHE ?= $(HOME)/.cache/go-build\n", "# GOCACHE ?= /tmp/old\n"]:
             with self.subTest(fine=fine):
                 self.assertEqual(build_cache_errors(fine), [])
+
+    def test_check_runs_the_mutation_anchor_preflight(self):
+        makefile = (ROOT / "Makefile").read_text()
+        self.assertEqual(mutation_check_errors(makefile), [])
+        broken = {
+            "no preflight": makefile.replace("check: test-mutation-anchors", "check:", 1),
+            "preflight runs tests": makefile.replace("mutate --check $(MUTATION_TABLES)", "mutate $(MUTATION_TABLES)"),
+            "a table dropped": makefile.replace("\tpython3 scripts/comfy.py mutate $(MUTATION_TABLES)\n",
+                                                "\tpython3 scripts/comfy.py mutate scripts/mutations.json\n", 1),
+            "no tables": re.sub(r"^MUTATION_TABLES.*$", "MUTATION_TABLES :=", makefile, flags=re.M),
+        }
+        for name, bad in broken.items():
+            with self.subTest(name=name):
+                self.assertNotEqual(bad, makefile)
+                self.assertTrue(mutation_check_errors(bad))
 
     def test_public_project_contract(self):
         self.assertEqual(errors(ROOT, NAME), [])
