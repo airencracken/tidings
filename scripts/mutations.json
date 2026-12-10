@@ -1242,10 +1242,10 @@
   {
     "name": "share notes have a length limit",
     "file": "internal/reader/household_sharing.go",
-    "before": "\tif utf8.RuneCountInString(raw) > maxShareNote {",
-    "after": "\tif utf8.RuneCountInString(raw) > maxShareNote*4 {",
+    "before": "note, err := plaintext.Note(raw, maxShareNote)",
+    "after": "note, err := plaintext.Note(raw, maxShareNote*2)",
     "package": "./internal/reader",
-    "run": "^TestSendStoryRejectsAdversarialInput$"
+    "run": "^TestNotesAreCleanedLikeEveryComfyNote$"
   },
   {
     "name": "sent stories do not offer source-wide follow controls",
@@ -1306,10 +1306,10 @@
   {
     "name": "highlight notes have a length limit",
     "file": "internal/reader/highlights.go",
-    "before": "\tif utf8.RuneCountInString(raw) > maxHighlightNote {",
-    "after": "\tif utf8.RuneCountInString(raw) > maxHighlightNote*4 {",
+    "before": "note, err := plaintext.Note(raw, maxHighlightNote)",
+    "after": "note, err := plaintext.Note(raw, maxHighlightNote*2)",
     "package": "./internal/reader",
-    "run": "^TestHighlightRejectsAdversarialInput$"
+    "run": "^TestNotesAreCleanedLikeEveryComfyNote$"
   },
   {
     "name": "imported highlights are validated",

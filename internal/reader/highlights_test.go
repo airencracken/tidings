@@ -605,3 +605,29 @@ func TestLocateQuoteEdgeCases(t *testing.T) {
 		t.Fatal("invisible characters broke matching")
 	}
 }
+
+// TestNotesAreCleanedLikeEveryComfyNote checks highlight and share notes go
+// through plaintext.Note: line breaks kept, lone carriage returns become
+// breaks, trailing spaces, extra blank lines and the byte order mark go, and
+// both limits hold.
+func TestNotesAreCleanedLikeEveryComfyNote(t *testing.T) {
+	for _, clean := range []struct {
+		name  string
+		fn    func(string) (string, error)
+		limit int
+	}{{"highlight", cleanHighlightNote, maxHighlightNote}, {"share", cleanShareNote, maxShareNote}} {
+		got, err := clean.fn("\ufeffFirst line   \r\rsecond\rthird\n\n\n\nlast\x00\t ")
+		if err != nil || got != "First line\n\nsecond\nthird\n\nlast" {
+			t.Errorf("%s note cleaned to %q, %v", clean.name, got, err)
+		}
+		if _, err := clean.fn(strings.Repeat("x", clean.limit)); err != nil {
+			t.Errorf("%s note at the limit refused: %v", clean.name, err)
+		}
+		if _, err := clean.fn(strings.Repeat("x", clean.limit+1)); err == nil {
+			t.Errorf("%s note over the limit accepted", clean.name)
+		}
+		if _, err := clean.fn("\xff"); err == nil {
+			t.Errorf("%s note with invalid UTF-8 accepted", clean.name)
+		}
+	}
+}

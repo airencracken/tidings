@@ -12,8 +12,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
+
+	"github.com/airencracken/comfylib/plaintext"
 )
 
 const (
@@ -56,27 +57,11 @@ type sharedStory struct {
 // cleanShareNote keeps a short plain-text note. Line breaks survive; other
 // control characters are removed. Templates escape the result.
 func cleanShareNote(raw string) (string, error) {
-	if !utf8.ValidString(raw) || len(raw) > maxShareNote*8 {
+	note, err := plaintext.Note(raw, maxShareNote)
+	if err != nil {
 		return "", errShareNote
 	}
-	raw = strings.ReplaceAll(raw, "\r\n", "\n")
-	raw = strings.Map(func(r rune) rune {
-		if r == '\n' {
-			return r
-		}
-		if r == '\t' {
-			return ' '
-		}
-		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
-			return -1
-		}
-		return r
-	}, raw)
-	raw = strings.TrimSpace(raw)
-	if utf8.RuneCountInString(raw) > maxShareNote {
-		return "", errShareNote
-	}
-	return raw, nil
+	return note, nil
 }
 
 // shareRecipients lists the active members who accept stories, other than

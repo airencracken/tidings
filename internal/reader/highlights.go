@@ -10,10 +10,10 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
+
+	"github.com/airencracken/comfylib/plaintext"
 )
 
 const (
@@ -53,26 +53,11 @@ func (h highlight) anchor() textAnchor {
 
 // cleanHighlightNote keeps a private plain-text note with line breaks.
 func cleanHighlightNote(raw string) (string, error) {
-	if !utf8.ValidString(raw) || len(raw) > maxHighlightNote*8 {
+	note, err := plaintext.Note(raw, maxHighlightNote)
+	if err != nil {
 		return "", errHighlightNote
 	}
-	raw = strings.ReplaceAll(raw, "\r\n", "\n")
-	raw = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if r == '\n' {
-			return r
-		}
-		if r == '\t' {
-			return ' '
-		}
-		if unicode.IsControl(r) || r == ' ' || r == ' ' {
-			return -1
-		}
-		return r
-	}, raw))
-	if utf8.RuneCountInString(raw) > maxHighlightNote {
-		return "", errHighlightNote
-	}
-	return raw, nil
+	return note, nil
 }
 
 // readingCopy is the article a reader sees, rendered and sanitized; anchors
