@@ -1496,14 +1496,6 @@
     "run": "^TestStoryPageDropsPlayerForUnsafeEpisodeHost$"
   },
   {
-    "name": "episode addresses must be nameable in the media policy",
-    "file": "internal/reader/podcasts.go",
-    "before": "if _, err := csp.Origin(clean); err != nil {",
-    "after": "if _, err := csp.Origin(clean); err != nil && false {",
-    "package": "./internal/reader",
-    "run": "^TestEpisodeURLRefusesHostsThatCannotBeNamedInPolicy$"
-  },
-  {
     "name": "shelves show the newest version that passes the filters",
     "file": "internal/reader/story_groups.go",
     "before": " AND (e.published,e.id)>(cand.published,cand.id)`",

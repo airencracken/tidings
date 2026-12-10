@@ -4,9 +4,11 @@ package reader
 
 import (
 	"fmt"
+	"github.com/airencracken/comfylib/csp"
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/quick"
@@ -210,4 +212,62 @@ func FuzzStoryPolicy(f *testing.F) {
 			t.Fatalf("%q played inline", address)
 		}
 	})
+}
+
+// TestEveryEpisodeAddressCanBeNamedInPolicy checks the claim episodeURL
+// relies on: any address WebURL accepts is one csp.Origin can name, so an
+// accepted episode never loses its player to the story page's policy.
+func TestEveryEpisodeAddressCanBeNamedInPolicy(t *testing.T) {
+	// Mostly characters a host may hold, with a scattering of ones it may
+	// not, so a good share of addresses is accepted and the rest probe the
+	// edges.
+	const usual = "ab9-.xn"
+	unusual := []rune("_~;,*'\"[]:%@ !$&()+=/?#\\\x00\u00e9\u0430\u00ad")
+	accepted := 0
+	check := func(picks []byte, plain bool, port uint16) bool {
+		var host strings.Builder
+		for _, p := range picks {
+			if p < 230 {
+				host.WriteByte(usual[int(p)%len(usual)])
+			} else {
+				host.WriteRune(unusual[int(p)%len(unusual)])
+			}
+		}
+		scheme := "https://"
+		if plain {
+			scheme = "http://"
+		}
+		raw := scheme + host.String() + ".example.org"
+		if port%3 == 0 {
+			raw += ":" + strconv.Itoa(int(port))
+		}
+		raw += "/episode.mp3"
+		clean, ok := episodeURL(raw, "https://feeds.example.org/feed.xml")
+		if !ok {
+			return true
+		}
+		accepted++
+		if _, err := csp.Origin(clean); err != nil {
+			t.Logf("%q accepted as %q but csp.Origin refuses it: %v", raw, clean, err)
+			return false
+		}
+		policy, playable := storyPolicy(clean)
+		return playable && policy != basePolicy
+	}
+	if err := quick.Check(check, &quick.Config{MaxCount: 20000}); err != nil {
+		t.Fatal(err)
+	}
+	if accepted < 500 {
+		t.Fatalf("only %d of 20000 generated addresses were accepted; the property checked too little", accepted)
+	}
+	t.Logf("%d generated episode addresses accepted", accepted)
+	for _, raw := range []string{"http://xn--bcher-kva.example.org/a.mp3", "http://[2606:2800:220:1::]/a.mp3", "http://93.184.216.34:80/a.mp3", "https://a-b.example.org:443/a.mp3"} {
+		clean, ok := episodeURL(raw, "")
+		if !ok {
+			t.Fatalf("%q refused", raw)
+		}
+		if _, playable := storyPolicy(clean); !playable {
+			t.Fatalf("%q accepted as %q but cannot play", raw, clean)
+		}
+	}
 }

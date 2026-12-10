@@ -68,9 +68,8 @@ func episodeURL(raw, base string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	if _, err := csp.Origin(clean); err != nil {
-		return "", false
-	}
+	// WebURL's host rules are stricter than csp.Origin's, so every episode
+	// address it accepts can be named in the story page's media-src.
 	return clean, true
 }
 
