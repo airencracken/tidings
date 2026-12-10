@@ -408,12 +408,12 @@
     "run": "^TestInvitationAtomicityAndRace$"
   },
   {
-    "name": "scoped tags",
+    "name": "group candidates read only the owner's tags",
     "file": "internal/reader/groups.go",
-    "before": "t.user_id=fg.user_id AND t.feed_id=e.feed_id",
-    "after": "t.user_id<=fg.user_id AND t.feed_id=e.feed_id",
+    "before": "JOIN subscription_tags t ON t.user_id=fg.user_id AND t.tag=fg.tag",
+    "after": "JOIN subscription_tags t ON t.user_id<=fg.user_id AND t.tag=fg.tag",
     "package": "./internal/reader",
-    "run": "^TestTagsAreScopedAndLiteral$"
+    "run": "^TestGroupMatchAndCandidatesEachScopeTags$"
   },
   {
     "name": "atomic bulk state rollback",
@@ -424,12 +424,28 @@
     "run": "^TestMarkPageAtomicity$"
   },
   {
-    "name": "scoped tags in the other account direction",
+    "name": "group matching reads only the owner's tags",
     "file": "internal/reader/groups.go",
     "before": "t.user_id=fg.user_id AND t.feed_id=e.feed_id",
     "after": "t.user_id>=fg.user_id AND t.feed_id=e.feed_id",
     "package": "./internal/reader",
-    "run": "^TestTagsAreScopedAndLiteral$"
+    "run": "^TestGroupMatchAndCandidatesEachScopeTags$"
+  },
+  {
+    "name": "group candidates read only the owner's tags, higher ids",
+    "file": "internal/reader/groups.go",
+    "before": "JOIN subscription_tags t ON t.user_id=fg.user_id AND t.tag=fg.tag",
+    "after": "JOIN subscription_tags t ON t.user_id>=fg.user_id AND t.tag=fg.tag",
+    "package": "./internal/reader",
+    "run": "^TestGroupMatchAndCandidatesEachScopeTags$"
+  },
+  {
+    "name": "group matching reads only the owner's tags, lower ids",
+    "file": "internal/reader/groups.go",
+    "before": "t.user_id=fg.user_id AND t.feed_id=e.feed_id",
+    "after": "t.user_id<=fg.user_id AND t.feed_id=e.feed_id",
+    "package": "./internal/reader",
+    "run": "^TestGroupMatchAndCandidatesEachScopeTags$"
   },
   {
     "name": "demo loopback binding",

@@ -3,6 +3,7 @@ package reader
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"testing"
 )
 
@@ -164,6 +165,63 @@ func TestTagsAreScopedAndLiteral(t *testing.T) {
 	for _, raw := range []string{"bad\nvalue", string(make([]byte, 41))} {
 		if _, err := ParseTags(raw); err == nil {
 			t.Fatal("invalid tag accepted")
+		}
+	}
+}
+
+// TestGroupMatchAndCandidatesEachScopeTags checks the two halves of a tagged
+// group's shelf on their own. groupFeedCandidates narrows the stories read
+// to the group owner's tagged sources, and groupMatch decides access even
+// without that narrowing, so neither depends on the other to keep another
+// member's tags out.
+func TestGroupMatchAndCandidatesEachScopeTags(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	u, v := User{ID: 2}, User{ID: 3}
+	mine := testSource(t, s, 2, "mine", false)
+	theirs := testSource(t, s, 3, "theirs", false)
+	if err := s.SetTags(ctx, u, mine.ID, "tech", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTags(ctx, v, theirs.ID, "tech", false); err != nil {
+		t.Fatal(err)
+	}
+	feedIDs := func(q string, args ...any) []int64 {
+		t.Helper()
+		rows, err := s.DB.QueryContext(ctx, q, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rows.Close() }()
+		var ids []int64
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, id)
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+	// Both directions, so a comparison that lets in a lower or a higher
+	// member id is caught.
+	for _, c := range []struct {
+		owner User
+		want  int64
+	}{{u, mine.ID}, {v, theirs.ID}} {
+		group, err := s.CreateGroup(ctx, c.owner, "Tech", "tech", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := feedIDs(groupFeedCandidates, group, group, group); fmt.Sprint(got) != fmt.Sprint([]int64{c.want}) {
+			t.Fatalf("member %d: candidates %v, want only %d", c.owner.ID, got, c.want)
+		}
+		matched := feedIDs(`SELECT DISTINCT e.feed_id FROM entries e WHERE `+groupMatch+` ORDER BY e.feed_id`, group, c.owner.ID, c.owner.ID)
+		if fmt.Sprint(matched) != fmt.Sprint([]int64{c.want}) {
+			t.Fatalf("member %d: groupMatch alone matched sources %v, want only %d", c.owner.ID, matched, c.want)
 		}
 	}
 }
