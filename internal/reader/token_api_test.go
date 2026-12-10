@@ -403,7 +403,7 @@ func TestReadingTokenPageListsScopes(t *testing.T) {
 	if !strings.Contains(before, "A new token can") || !strings.Contains(before, item) {
 		t.Fatalf("the page without a token does not list a new token's scopes")
 	}
-	created := h.request(2, http.MethodPost, "/account/reading-token", url.Values{"action": {"create"}}).Body.String()
+	created := h.request(2, http.MethodPost, "/account/reading-token", url.Values{"action": {"create"}, "current": {testPassword}}).Body.String()
 	if !strings.Contains(created, "This token can") || !strings.Contains(created, item) || strings.Count(created, "data-scope=") != 1 {
 		t.Fatalf("the page after creating a token does not list exactly its scopes")
 	}

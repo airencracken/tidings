@@ -78,8 +78,9 @@ choose where the temporary copy goes.
 @chapter Reading shelf access
 
 In Account, open Reading preferences and Connect your reading shelf to Overlook.
-Create a read-only token and share it with your private Overlook configuration.
+Enter your current password to create a read-only token, and share it with your private Overlook configuration.
 The token is shown once. Use the same page to replace or revoke it.
+Changing or resetting your password, or suspending your account, revokes it.
 The page lists what the token can do: Read shelves (scope @code{read}), the only scope, held by every reading token including older ones.
 A missing or unrecognised token gets 401, and a token without the scope a route needs gets 403 with @code{error="insufficient_scope"}.
 

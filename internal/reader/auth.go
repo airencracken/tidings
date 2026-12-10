@@ -25,6 +25,16 @@ func checkPassword(hash []byte, password string) error {
 	return bcrypt.CompareHashAndPassword(hash, []byte(password))
 }
 
+// currentPasswordMatches reports whether password is the member's current
+// password. Sensitive account changes ask for it even with a session.
+func (s *Store) currentPasswordMatches(ctx context.Context, user int64, password string) (bool, error) {
+	var hash []byte
+	if err := s.DB.QueryRowContext(ctx, "SELECT password FROM users WHERE id=?", user).Scan(&hash); err != nil {
+		return false, err
+	}
+	return checkPassword(hash, password) == nil, nil
+}
+
 func ValidateCredentials(username, secret string) error {
 	if !usernameRE.MatchString(username) {
 		return errors.New("username must be 2–40 letters, numbers, underscores or hyphens")

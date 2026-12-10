@@ -64,7 +64,16 @@ func (a *App) readingTokenSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		switch action[0] {
 		case "create":
-			p.ReadingToken, err = a.Store.replaceReadingToken(r.Context(), user, newReadingTokenGrant())
+			// A token reads the shelf without a session, so issuing one asks
+			// for the current password, as changing the password does.
+			var confirmed bool
+			if confirmed, err = a.Store.currentPasswordMatches(r.Context(), user, r.PostFormValue("current")); err == nil && !confirmed {
+				a.bad(w, r, "Current password is incorrect")
+				return
+			}
+			if err == nil {
+				p.ReadingToken, err = a.Store.replaceReadingToken(r.Context(), user, newReadingTokenGrant())
+			}
 		case "revoke":
 			_, err = a.Store.DB.ExecContext(r.Context(), "DELETE FROM reading_tokens WHERE user_id=?", user)
 			p.Notice = "Reading token revoked."

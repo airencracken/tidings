@@ -270,6 +270,7 @@ db.commit()
   await page.getByRole('heading',{name:'No stories match your search',exact:true}).waitFor();
   await page.goto(origin + '/account#reading-preferences');
   await act(page.getByRole('link', { name: 'Connect your reading shelf to Overlook', exact: true }), 'click');
+  await act(page.getByLabel('Your current password', { exact: true }), 'fill', password);
   await act(page.getByRole('button', { name: 'Create reading token', exact: true }), 'click');
   const readingToken = await page.getByLabel('New reading token', { exact: true }).inputValue();
   assert.match(readingToken, /^tds_[a-f0-9]{64}$/);

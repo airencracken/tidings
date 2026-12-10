@@ -1292,12 +1292,12 @@ func (a *App) groupOptin(w http.ResponseWriter, r *http.Request) {
 }
 func (a *App) password(w http.ResponseWriter, r *http.Request) {
 	u := current(r).User
-	var hash []byte
-	if err := a.Store.DB.QueryRowContext(r.Context(), "SELECT password FROM users WHERE id=?", u.ID).Scan(&hash); err != nil {
+	confirmed, err := a.Store.currentPasswordMatches(r.Context(), u.ID, r.PostFormValue("current"))
+	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	if err := checkPassword(hash, r.PostFormValue("current")); err != nil {
+	if !confirmed {
 		a.bad(w, r, "Current password is incorrect")
 		return
 	}

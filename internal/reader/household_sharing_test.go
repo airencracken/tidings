@@ -470,7 +470,7 @@ func TestSharedShelfAPIContract(t *testing.T) {
 	if err := h.store.shareStory(t.Context(), 2, story, []int64{3}, "for the weekend", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	form := h.request(3, http.MethodPost, "/account/reading-token", url.Values{"action": {"create"}})
+	form := h.request(3, http.MethodPost, "/account/reading-token", url.Values{"action": {"create"}, "current": {testPassword}})
 	raw := strings.SplitN(strings.SplitN(form.Body.String(), `value="tds_`, 2)[1], `"`, 2)[0]
 	get := func(query string) (int, string) {
 		w := shelfRequest(h, http.MethodGet, "https://read.example"+shelfAPI+"?"+query, "tds_"+raw, "192.0.2.1:1234")

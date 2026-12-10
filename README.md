@@ -138,10 +138,11 @@ through the shelf or search results you opened it from. The back link still
 returns to the story’s position in that list.
 
 To show your Unread or Saved shelf in Overlook, open **Account → Reading
-preferences → Connect your reading shelf to Overlook**. Create a reading token
-and copy it into your private Overlook configuration. Tidings shows the token
-once. Use the same page to replace or revoke it. A password change or account
-suspension also revokes it.
+preferences → Connect your reading shelf to Overlook**. Enter your current
+password, create a reading token and copy it into your private Overlook
+configuration. Tidings shows the token once. Use the same page to replace or
+revoke it. A password change, a password reset with `tidings set-password`, or
+account suspension also revokes it.
 
 A reading token holds permissions, called scopes, and the connection page
 lists them. Today there is one, **Read shelves** (`read`), and every reading

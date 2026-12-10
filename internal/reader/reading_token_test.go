@@ -3,7 +3,9 @@
 package reader
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -40,12 +42,12 @@ func TestReadingShelfTokenLifecycleAndScope(t *testing.T) {
 	applyRepeatStories(t, s, foreign, repeatStory("foreign", "Another reader's story", time.Now().Unix()))
 	id := repeatID(t, s, own, "note")
 	settings := "/account/reading-token"
-	if w := h.request(2, http.MethodPost, settings, url.Values{"action": {"create"}, "csrf": {"wrong"}}); w.Code != http.StatusForbidden {
+	if w := h.request(2, http.MethodPost, settings, url.Values{"action": {"create"}, "current": {testPassword}, "csrf": {"wrong"}}); w.Code != http.StatusForbidden {
 		t.Fatalf("untrusted form returned %d", w.Code)
 	}
 	create := func(uid int64) string {
 		t.Helper()
-		form := h.request(uid, http.MethodPost, settings, url.Values{"action": {"create"}})
+		form := h.request(uid, http.MethodPost, settings, url.Values{"action": {"create"}, "current": {testPassword}})
 		match := regexp.MustCompile(`value="(tds_[0-9a-f]{64})"`).FindStringSubmatch(form.Body.String())
 		if form.Code != http.StatusOK || len(match) != 2 || form.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("create reading token returned %d without a fresh, private credential", form.Code)
@@ -205,4 +207,124 @@ func FuzzReadingShelfParameters(f *testing.F) {
 			t.Fatalf("invalid reading scope accepted: %s", fmt.Sprint(shelf, " ", limit))
 		}
 	})
+}
+
+// Issuing a reading token asks for the current password, as changing the
+// password does, so a borrowed session cannot mint a credential that outlives
+// it. A refused attempt leaves the existing token in place.
+func TestReadingTokenNeedsCurrentPassword(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	settings := "/account/reading-token"
+	stored := func() string {
+		t.Helper()
+		var digest string
+		err := h.store.DB.QueryRow("SELECT digest FROM reading_tokens WHERE user_id=2").Scan(&digest)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			t.Fatal(err)
+		}
+		return digest
+	}
+	refused := func(form url.Values) {
+		t.Helper()
+		w := h.request(2, http.MethodPost, settings, form)
+		if w.Code != http.StatusBadRequest || strings.Contains(w.Body.String(), "tds_") ||
+			!strings.Contains(w.Body.String(), "Current password is incorrect") {
+			t.Errorf("create with %q: %d, want a refusal without a token", form["current"], w.Code)
+		}
+	}
+	page := h.request(2, http.MethodGet, settings, nil).Body.String()
+	if !strings.Contains(page, `name="current" type="password" autocomplete="current-password" required`) {
+		t.Fatal("the connection page does not ask for the current password")
+	}
+	adversarial := []url.Values{
+		{"action": {"create"}},
+		{"action": {"create"}, "current": {""}},
+		{"action": {"create"}, "current": {"not the password"}},
+		{"action": {"create"}, "current": {testPassword + " "}},
+		{"action": {"create"}, "current": {strings.ToUpper(testPassword)}},
+		{"action": {"create"}, "current": {testPassword + "\x00"}},
+		{"action": {"create"}, "current": {testPassword + strings.Repeat("x", 80)}},
+		{"action": {"create"}, "current": {"' OR 1=1 --"}},
+		{"action": {"create"}, "current": {"", testPassword}},
+	}
+	for _, form := range adversarial {
+		refused(form)
+	}
+	if stored() != "" {
+		t.Fatal("a refused request stored a reading token")
+	}
+	w := h.request(2, http.MethodPost, settings, url.Values{"action": {"create"}, "current": {testPassword}})
+	match := regexp.MustCompile(`value="(tds_[0-9a-f]{64})"`).FindStringSubmatch(w.Body.String())
+	if w.Code != http.StatusOK || len(match) != 2 || stored() != token.Hash(match[1]) {
+		t.Fatalf("create with the current password: %d", w.Code)
+	}
+	for _, form := range adversarial {
+		refused(form)
+	}
+	if stored() != token.Hash(match[1]) {
+		t.Fatal("a refused replacement changed the active token")
+	}
+	// Revoking only takes access away, so it needs no password.
+	if w := h.request(2, http.MethodPost, settings, url.Values{"action": {"revoke"}}); w.Code != http.StatusOK || stored() != "" {
+		t.Fatalf("revoke without a password: %d", w.Code)
+	}
+}
+
+// A password reset by the host (tidings set-password) or a change on the
+// account page ends the member's reading token, and only theirs. A reset that
+// fails changes nothing.
+func TestPasswordResetRevokesReadingTokens(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	issue := func(user int64) string {
+		t.Helper()
+		raw, err := h.store.replaceReadingToken(t.Context(), user, newReadingTokenGrant())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	status := func(raw string) int {
+		return shelfRequest(h, http.MethodGet, "https://read.example"+shelfAPI+"?shelf=unread", raw, "192.0.2.1:1").Code
+	}
+	alice, bob := issue(2), issue(3)
+	if status(alice) != http.StatusOK || status(bob) != http.StatusOK {
+		t.Fatal("fresh tokens were refused")
+	}
+	if err := h.store.SetPassword(t.Context(), "alice", "short"); err == nil {
+		t.Fatal("an invalid new password was accepted")
+	}
+	if status(alice) != http.StatusOK {
+		t.Fatal("a failed reset revoked the token")
+	}
+	if err := h.store.SetPassword(t.Context(), "alice", "a different long passphrase"); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := h.store.DB.QueryRow("SELECT count(*) FROM reading_tokens WHERE user_id=2").Scan(&left); err != nil || left != 0 {
+		t.Fatalf("reset left %d reading tokens: %v", left, err)
+	}
+	if status(alice) != http.StatusUnauthorized {
+		t.Fatal("a reading token survived the host's password reset")
+	}
+	if status(bob) != http.StatusOK {
+		t.Fatal("another member's reset revoked this member's token")
+	}
+	// Resetting to the same password still revokes: the stored hash changes.
+	bobAgain := bob
+	if err := h.store.SetPassword(t.Context(), "bob", testPassword); err != nil {
+		t.Fatal(err)
+	}
+	if status(bobAgain) != http.StatusUnauthorized {
+		t.Fatal("a reset to the same password kept the token")
+	}
+	// The account page's password change, which signs the member out, also
+	// ends the token.
+	// Bob's reset signed him out, so the host changes theirs here.
+	raw := issue(1)
+	w := h.request(1, http.MethodPost, "/account/password", url.Values{"current": {testPassword}, "password": {"another long passphrase"}, "confirm": {"another long passphrase"}})
+	if w.Code != http.StatusSeeOther || !strings.HasPrefix(w.Header().Get("Location"), "/login?notice=password") || status(raw) != http.StatusUnauthorized {
+		t.Fatalf("password change: %d, token still accepted: %v", w.Code, status(raw) == http.StatusOK)
+	}
 }

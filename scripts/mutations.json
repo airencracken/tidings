@@ -2358,5 +2358,29 @@
     "after": "<strong>{{.Name}}</strong>",
     "package": "./internal/reader",
     "run": "^TestReadingTokenPageListsScopes$"
+  },
+  {
+    "name": "issuing a reading token asks for the current password",
+    "file": "internal/reader/reading_token.go",
+    "before": "err == nil && !confirmed {",
+    "after": "err == nil && !confirmed && false {",
+    "package": "./internal/reader",
+    "run": "^TestReadingTokenNeedsCurrentPassword$"
+  },
+  {
+    "name": "the current password check compares the stored hash",
+    "file": "internal/reader/auth.go",
+    "before": "return checkPassword(hash, password) == nil, nil",
+    "after": "return true, nil",
+    "package": "./internal/reader",
+    "run": "^TestReadingTokenNeedsCurrentPassword$"
+  },
+  {
+    "name": "a password reset revokes the member's reading token",
+    "file": "internal/reader/migration_v14.sql",
+    "before": "WHEN OLD.password IS NOT NEW.password OR OLD.suspended",
+    "after": "WHEN OLD.suspended",
+    "package": "./internal/reader",
+    "run": "^TestPasswordResetRevokesReadingTokens$"
   }
 ]
