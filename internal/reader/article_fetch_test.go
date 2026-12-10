@@ -20,6 +20,7 @@ import (
 )
 
 func TestArticleDenialFallsBackToExcerpt(t *testing.T) {
+	t.Parallel()
 	const denial = `<html><head><title>Access Denied</title></head><body>
 <h1>Access Denied</h1><p>You don't have permission to access this resource.</p>
 <p>Reference #private-fixture</p></body></html>`
@@ -67,6 +68,7 @@ func TestArticleDenialFallsBackToExcerpt(t *testing.T) {
 }
 
 func TestArticleDenialRequiresDistinctivePublisherResponse(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		text    string
 		blocked bool
@@ -84,6 +86,7 @@ func TestArticleDenialRequiresDistinctivePublisherResponse(t *testing.T) {
 }
 
 func TestArticleTLSCompatibilityAndVerification(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	challenged := map[string]bool{}
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -141,6 +144,7 @@ func TestArticleTLSCompatibilityAndVerification(t *testing.T) {
 }
 
 func TestArticleContentNegotiation(t *testing.T) {
+	t.Parallel()
 	f := &Fetcher{Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		status := http.StatusOK
 		body := fullArticleFixture()

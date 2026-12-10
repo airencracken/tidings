@@ -12,6 +12,7 @@ import (
 )
 
 func TestAdaptivePollBounds(t *testing.T) {
+	t.Parallel()
 	now := int64(1800000000)
 	for _, tc := range []struct {
 		name     string
@@ -37,6 +38,7 @@ func TestAdaptivePollBounds(t *testing.T) {
 }
 
 func TestPublisherScheduleHints(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 7, 0, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
 		raw  string
@@ -70,6 +72,7 @@ func TestPublisherScheduleHints(t *testing.T) {
 }
 
 func TestSchedulePersistenceAndAtomicity(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	f := testSource(t, s, 2, "schedule", false)
 	now := time.Now()
@@ -125,6 +128,7 @@ func TestSchedulePersistenceAndAtomicity(t *testing.T) {
 }
 
 func TestScheduledDueAndManualRefresh(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "future", false)
 	if _, err := h.store.DB.Exec("UPDATE feeds SET checked=?,next_check=? WHERE id=?", time.Now().Add(-10*time.Minute).Unix(), time.Now().Add(4*time.Hour).Unix(), f.ID); err != nil {
@@ -191,6 +195,7 @@ func TestRefreshHostConcurrency(t *testing.T) {
 }
 
 func TestNextCheckKeepsReaderScope(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	mine := testSource(t, h.store, 2, "mine", false)
 	other := testSource(t, h.store, 3, "other", false)

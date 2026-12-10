@@ -9,6 +9,7 @@ import (
 )
 
 func TestMigratedTopicsExportRoundTrip(t *testing.T) {
+	t.Parallel()
 	dir := legacyStore(t, legacySources)
 	s, err := OpenStore(dir)
 	if err != nil {
@@ -46,6 +47,7 @@ func TestMigratedTopicsExportRoundTrip(t *testing.T) {
 }
 
 func TestTagLimitsPermitEveryValidThirteenTagList(t *testing.T) {
+	t.Parallel()
 	for _, letter := range []string{"a", "é", "界", "\U00010400"} {
 		for count := 0; count <= 13; count++ {
 			var tags []string

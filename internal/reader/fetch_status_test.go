@@ -12,6 +12,7 @@ import (
 )
 
 func TestFetchStatusScopeAndHTTPContract(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	testSource(t, h.store, 2, "mine", false)
 	testSource(t, h.store, 3, "someone-elses", false)
@@ -52,6 +53,7 @@ func TestFetchStatusScopeAndHTTPContract(t *testing.T) {
 }
 
 func TestFetchStatusTransitionsAndImmediateFollow(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	started, release := make(chan struct{}), make(chan struct{})
 	h.app.Fetcher = &Fetcher{Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -96,6 +98,7 @@ func TestFetchStatusTransitionsAndImmediateFollow(t *testing.T) {
 }
 
 func TestFetchStatusFailuresAndCopy(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "mine", false)
 	if _, err := h.store.DB.Exec("UPDATE feeds SET error='publisher returned HTTP 503',checked=? WHERE id=?", time.Now().Unix(), f.ID); err != nil {
@@ -116,6 +119,7 @@ func TestFetchStatusFailuresAndCopy(t *testing.T) {
 }
 
 func TestAutomaticFetchScheduleIsVisible(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})

@@ -20,6 +20,7 @@ import (
 )
 
 func TestFaviconAssets(t *testing.T) {
+	t.Parallel()
 	for _, size := range []int{16, 32, 48, 180} {
 		name := fmt.Sprintf("static/favicon-%d.png", size)
 		if size == 180 {
@@ -114,6 +115,7 @@ func TestFaviconAssets(t *testing.T) {
 }
 
 func TestFaviconICOContract(t *testing.T) {
+	t.Parallel()
 	b, err := assets.ReadFile("static/favicon.ico")
 	if err != nil {
 		t.Fatal(err)
@@ -144,6 +146,7 @@ func TestFaviconICOContract(t *testing.T) {
 }
 
 func TestFaviconRoutesArePublicAndReadOnly(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, tc := range []struct{ path, mime string }{{"/favicon.ico", "image/x-icon"}, {"/static/favicon.svg", "image/svg+xml"}, {"/static/favicon-16.png", "image/png"}, {"/static/favicon-32.png", "image/png"}, {"/static/favicon-48.png", "image/png"}, {"/static/apple-touch-icon.png", "image/png"}} {
 		for _, uid := range []int64{0, 2} {
@@ -184,6 +187,7 @@ func TestFaviconRoutesArePublicAndReadOnly(t *testing.T) {
 }
 
 func TestEveryPageDeclaresFavicons(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, tc := range []struct {
 		uid  int64

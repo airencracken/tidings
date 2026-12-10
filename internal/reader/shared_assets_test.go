@@ -9,6 +9,7 @@ import (
 )
 
 func TestSharedSuiteAssetsAreServedFromPinnedLibrary(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, asset := range []struct{ name, contentType string }{{"accounts.css", "text/css"}, {"components.css", "text/css"}, {"suite.js", "javascript"}} {
 		path := "/static/comfyware/" + asset.name

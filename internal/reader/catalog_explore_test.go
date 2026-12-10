@@ -11,6 +11,7 @@ import (
 )
 
 func TestCatalogLanguageFollowStatusAndPages(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	const path = "/sources?catalog_category=East+Asia&catalog_language=Japanese&catalog_unfollowed=1"
 	followed := Feed{URL: "https://rocketnews24.com/feed/"}
@@ -49,6 +50,7 @@ func TestCatalogLanguageFollowStatusAndPages(t *testing.T) {
 }
 
 func TestCatalogPreviewContractAndIsolation(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	const path = "/sources/preview"
 	const address = "https://soranews24.com/feed/"
@@ -129,6 +131,7 @@ func TestCatalogPreviewContractAndIsolation(t *testing.T) {
 }
 
 func TestCatalogMatchesExplicitInterestsAndUsesSkips(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	feed := recommendationSource(t, h.store, 2, "mine", false)
 	saveTestInterests(t, h.store, 2, "radio", "film")
@@ -164,6 +167,7 @@ func TestCatalogMatchesExplicitInterestsAndUsesSkips(t *testing.T) {
 }
 
 func TestCatalogUsesLearnedInterests(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	feed := recommendationSource(t, h.store, 2, "mine", false)
 	h.app.Catalog = []Suggestion{

@@ -20,6 +20,7 @@ func TestAuthenticatorSignIn(t *testing.T) {
 }
 
 func TestSuspendedPasswordCannotAdvanceSignIn(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	if _, err := s.DB.Exec("UPDATE users SET suspended=1 WHERE username='alice'"); err != nil {
 		t.Fatal(err)

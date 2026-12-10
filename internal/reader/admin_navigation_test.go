@@ -9,6 +9,7 @@ import (
 )
 
 func TestAdminNavigationAndOwnerOnlySettings(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, path := range []string{"/", "/sources", "/groups", "/account", "/admin"} {
 		owner := h.request(1, "GET", path, nil)
@@ -46,6 +47,7 @@ func TestAdminNavigationAndOwnerOnlySettings(t *testing.T) {
 }
 
 func TestAdminActionsReturnToTheirPageWithoutOpenRedirects(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, target := range []string{"/admin", "/admin?notice=images"} {
 		response := h.request(1, "POST", "/account/images", url.Values{"return_to": {target}})

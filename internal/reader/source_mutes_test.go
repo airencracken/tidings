@@ -13,6 +13,7 @@ import (
 )
 
 func TestSourceMutesStayPrivateAndKeepSearchAndSaved(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	feed := recommendationSource(t, h.store, 2, "lots-of-listings", false)
 	peer := recommendationSource(t, h.store, 2, "occasional-listings", false)
@@ -70,6 +71,7 @@ func TestSourceMutesStayPrivateAndKeepSearchAndSaved(t *testing.T) {
 }
 
 func TestSourceMuteSchemaRejectsInvalidRules(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	f := recommendationSource(t, s, 2, "schema-source", false)
 	for _, invalid := range []string{"{bad json", `{"phrase":"mute"}`, `[1,1,1,1,1,1,1,1,1,1,1,1,1]`} {

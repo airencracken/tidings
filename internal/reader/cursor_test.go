@@ -9,6 +9,7 @@ import (
 )
 
 func TestCursorStableTiesReverseAndPrivacy(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := t.Context()
 	_, e := s.DB.Exec(`INSERT INTO feeds(id,url,title) VALUES(1,'https://example.org/a','A'),(2,'https://example.org/b','B');INSERT INTO subscriptions(user_id,feed_id) VALUES(1,1),(2,2);WITH RECURSIVE seq(x) AS(SELECT 1 UNION ALL SELECT x+1 FROM seq WHERE x<95) INSERT INTO entries(feed_id,key,title,url,body,published) SELECT CASE WHEN x%4=0 THEN 2 ELSE 1 END,printf('%d',x),'Story','https://example.org','Body',x/3 FROM seq`)
@@ -73,6 +74,7 @@ func TestCursorStableTiesReverseAndPrivacy(t *testing.T) {
 	}
 }
 func TestCursorInputValidation(t *testing.T) {
+	t.Parallel()
 	for _, q := range []string{"cursor=1:0&direction=older", "cursor=1:2&direction=sideways", "cursor=x:1&direction=older", "cursor=1:2:3&direction=older", "cursor=1:2&cursor=2:3&direction=older", "direction=newer", "cursor=1:2&direction=older&direction=newer"} {
 		if _, e := parseFilter(httptest.NewRequest("GET", "/?"+q, nil)); e == nil {
 			t.Fatal("accepted", q)

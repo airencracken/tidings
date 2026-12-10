@@ -18,6 +18,7 @@ import (
 )
 
 func TestWishSSHAuthenticatesAndNavigates(t *testing.T) {
+	t.Parallel()
 	store := testStore(t)
 	testSource(t, store, 2, "alice-private-feed", false)
 	testSource(t, store, 3, "bob-private-feed", false)
@@ -151,6 +152,7 @@ func awaitWishOutput(t *testing.T, output io.Reader, want string) {
 }
 
 func TestWishControlSequencesAndKeyFileValidation(t *testing.T) {
+	t.Parallel()
 	if actual := wishText("Read\x1b]52;c;secret\a\u202e this\nnow", true); actual != "Read this\nnow" {
 		t.Fatalf("terminal text = %q", actual)
 	}
@@ -175,6 +177,7 @@ func TestWishControlSequencesAndKeyFileValidation(t *testing.T) {
 }
 
 func TestWishReaderSharesSavedStateAndFeedPrivacy(t *testing.T) {
+	t.Parallel()
 	store := testStore(t)
 	alice := testSource(t, store, 2, "alice-only-feed", false)
 	bob := testSource(t, store, 3, "bob-only-feed", false)

@@ -23,6 +23,7 @@ import (
 )
 
 func TestReaderParagraphsAndPunctuation(t *testing.T) {
+	t.Parallel()
 	input := `<p>Hello <b>world</b>. A <a href="x">link</a>!</p><p>Next<br>line.</p><ul><li>One</li><li>Two</li></ul><pre>if x &lt; 3:\n  print(x)</pre><script>bad()</script><style>hidden</style>`
 	got := readerText(input, 64000)
 	for _, want := range []string{"Hello world. A link!", "\n\nNext\nline.", "- One\n- Two", "if x < 3:\\n  print(x)"} {
@@ -41,6 +42,7 @@ func TestReaderParagraphsAndPunctuation(t *testing.T) {
 	}
 }
 func TestSubscribePreservesMetadataAndExplicitEdits(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 2, "metadata", false)
@@ -79,6 +81,7 @@ func TestSubscribePreservesMetadataAndExplicitEdits(t *testing.T) {
 	}
 }
 func TestRefreshQueueKeepsOtherAccounts(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	first := testSource(t, h.store, 2, "first", false)
 	second := testSource(t, h.store, 3, "second", false)
@@ -122,6 +125,7 @@ func TestRefreshQueueKeepsOtherAccounts(t *testing.T) {
 	}
 }
 func TestMemberActionsAndRevokedInvitations(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	ctx := context.Background()
 	raw, err := h.store.Invite(ctx)
@@ -176,6 +180,7 @@ func TestMemberActionsAndRevokedInvitations(t *testing.T) {
 	}
 }
 func TestTrustedProxyRateLimitKey(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	r := httptest.NewRequest("GET", "/", nil)
 	r.RemoteAddr = "127.0.0.1:2000"
@@ -193,6 +198,7 @@ func TestTrustedProxyRateLimitKey(t *testing.T) {
 	}
 }
 func TestDiscoveryAndCatalogContracts(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	h.app.Fetcher = &Fetcher{Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 200, Request: r, Body: io.NopCloser(strings.NewReader(`<link rel="alternate" type="application/rss+xml" href="/feed" title="One"><link rel="ALTERNATE stylesheet" type="application/atom+xml" href="two"><link rel="alternate" type="application/rss+xml" href="/feed"><link rel="alternate" type="application/rss+xml" href="javascript:alert(1)">`))}, nil
@@ -220,6 +226,7 @@ func TestDiscoveryAndCatalogContracts(t *testing.T) {
 	}
 }
 func TestSchemaV1Upgrade(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "data")
 	s, err := OpenStore(dir)
 	if err != nil {
@@ -264,6 +271,7 @@ func multipartRestore(t *testing.T, h *harness, uid int64, data []byte) *httptes
 	return w
 }
 func TestPersonalRestoreRoundTripIsolationAndAtomicity(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	ctx := context.Background()
 	f := testSource(t, h.store, 2, "roundtrip", false)
@@ -337,6 +345,7 @@ func TestPersonalRestoreRoundTripIsolationAndAtomicity(t *testing.T) {
 	}
 }
 func TestNewRoutesAndCSRF(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, path := range []string{"/sources/discover", "/groups/1/rename", "/account/restore", "/account/invitations/revoke", "/account/members/2"} {
 		w := h.request(2, "POST", path, url.Values{"csrf": {"invalid"}})
@@ -366,6 +375,7 @@ func FuzzDecodeExport(f *testing.F) {
 }
 
 func TestRestoredStateFollowsLaterPublisherFetch(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 2, "later", false)
@@ -399,6 +409,7 @@ func TestRestoredStateFollowsLaterPublisherFetch(t *testing.T) {
 	}
 }
 func TestAtomExplicitPlainTextPreservesAngleBrackets(t *testing.T) {
+	t.Parallel()
 	body := `<feed xmlns="http://www.w3.org/2005/Atom"><title>Test</title><entry><title>Code</title><link href="https://example.org/story"/><content type="text">Use &lt;typename&gt; in code.</content></entry></feed>`
 	parsed, err := ParseFeed([]byte(body), "https://example.org/feed", fixtureTime)
 	if err != nil || len(parsed.Entries) != 1 || parsed.Entries[0].Body != "Use <typename> in code." {
@@ -406,6 +417,7 @@ func TestAtomExplicitPlainTextPreservesAngleBrackets(t *testing.T) {
 	}
 }
 func TestSchemaV2Constraints(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	for _, query := range []string{"UPDATE users SET suspended=2 WHERE id=2", "INSERT INTO invites(token,expires,revoked) VALUES('bad',1,2)", "INSERT INTO entries(feed_id,key,title,url,body,published,import_owner) VALUES(999,'k','t','https://example.org/','',1,999)"} {
 		if _, err := s.DB.Exec(query); err == nil {

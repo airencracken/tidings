@@ -16,6 +16,7 @@ import (
 )
 
 func TestFeedPublisherTopics(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, xml string
 		want      []string
@@ -48,6 +49,7 @@ func TestFeedPublisherTopics(t *testing.T) {
 }
 
 func TestStoryTopicsUpgradeAndRefreshAtomicity(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	feed := recommendationSource(t, s, 2, "mixed-source", false)
 	story := repeatStory("one", "The league makes a decision", time.Now().Unix())
@@ -121,6 +123,7 @@ BEGIN SELECT RAISE(ABORT, 'fixture rejected topics'); END;`); err != nil {
 }
 
 func TestMutedTopicsHTTPContractAndShelfIsolation(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	feed := recommendationSource(t, h.store, 2, "daily", false)
 	peer := recommendationSource(t, h.store, 2, "partner", false)
@@ -205,6 +208,7 @@ func TestMutedTopicsHTTPContractAndShelfIsolation(t *testing.T) {
 }
 
 func TestMutedTopicsKeepPrivateVersionsOutOfTheFilter(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	now := time.Now()
 	feed := recommendationSource(t, s, 2, "shared-source", false)
@@ -223,6 +227,7 @@ func TestMutedTopicsKeepPrivateVersionsOutOfTheFilter(t *testing.T) {
 }
 
 func TestMutedTopicLimitIsAtomic(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	var wg sync.WaitGroup
 	for i := range maxSavedInterests + 10 {

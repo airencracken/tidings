@@ -12,6 +12,7 @@ import (
 )
 
 func TestStoryFollowingTracksVisibleCoverageAcrossPublishers(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	ctx := t.Context()
 	now := time.Now()
@@ -103,6 +104,7 @@ func TestStoryFollowingTracksVisibleCoverageAcrossPublishers(t *testing.T) {
 }
 
 func TestFollowedStoryEndsAndCanBeRenewed(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	ctx := t.Context()
 	now := time.Now()
@@ -162,6 +164,7 @@ func applyFollowFixture(t *testing.T, s *Store, feed Feed, entry Entry) int64 {
 }
 
 func TestStoryFollowingIsAtomicAndHonorsSourceMutes(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := t.Context()
 	now := time.Now()

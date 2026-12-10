@@ -48,6 +48,7 @@ func shareCount(t *testing.T, s *Store, where string, args ...any) int {
 }
 
 func TestSendStoryToHouseholdThroughRouter(t *testing.T) {
+	t.Parallel()
 	h, story, private := sharingFixture(t)
 	path := fmt.Sprintf("/story/%d", story)
 	if w := h.request(3, http.MethodGet, path, nil); w.Code != http.StatusNotFound {
@@ -134,6 +135,7 @@ func TestSendStoryToHouseholdThroughRouter(t *testing.T) {
 }
 
 func TestSavedSharedStoryStaysAfterDismissal(t *testing.T) {
+	t.Parallel()
 	h, story, _ := sharingFixture(t)
 	if code := send(h, 2, story, "", 3); code != http.StatusSeeOther {
 		t.Fatalf("send returned %d", code)
@@ -159,6 +161,7 @@ func mustShareID(t *testing.T, s *Store, recipient int64) int64 {
 }
 
 func TestSendStoryRejectsAdversarialInput(t *testing.T) {
+	t.Parallel()
 	h, story, _ := sharingFixture(t)
 	if _, err := h.store.DB.Exec("INSERT INTO users(id,username,password,suspended) SELECT 4,'dormant',password,1 FROM users WHERE id=1"); err != nil {
 		t.Fatal(err)
@@ -236,6 +239,7 @@ func TestSendStoryRejectsAdversarialInput(t *testing.T) {
 }
 
 func TestSendStoryIsAllOrNothing(t *testing.T) {
+	t.Parallel()
 	h, story, _ := sharingFixture(t)
 	if _, err := h.store.DB.Exec("INSERT INTO users(id,username,password,suspended) SELECT 4,'dormant',password,1 FROM users WHERE id=1"); err != nil {
 		t.Fatal(err)
@@ -280,6 +284,7 @@ func TestSendStoryIsAllOrNothing(t *testing.T) {
 }
 
 func TestWithdrawAndDismissOwnership(t *testing.T) {
+	t.Parallel()
 	h, story, _ := sharingFixture(t)
 	if code := send(h, 2, story, "", 3); code != http.StatusSeeOther {
 		t.Fatal(code)
@@ -323,6 +328,7 @@ func TestWithdrawAndDismissOwnership(t *testing.T) {
 }
 
 func TestSuspendedOrRemovedMembersAndShares(t *testing.T) {
+	t.Parallel()
 	h, story, _ := sharingFixture(t)
 	if code := send(h, 2, story, "note", 3, 1); code != http.StatusSeeOther {
 		t.Fatal(code)
@@ -360,6 +366,7 @@ func TestSuspendedOrRemovedMembersAndShares(t *testing.T) {
 }
 
 func TestSharePreferenceAndRoutes(t *testing.T) {
+	t.Parallel()
 	h, _, _ := sharingFixture(t)
 	for _, path := range []string{"/shared", "/shared/sent", "/shared?page=1"} {
 		if w := h.request(3, http.MethodGet, path, nil); w.Code != http.StatusOK {
@@ -403,6 +410,7 @@ func TestSharePreferenceAndRoutes(t *testing.T) {
 }
 
 func TestSharedShelfIsFinite(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	feed := recommendationSource(t, h.store, 2, "many-reads", false)
 	now := time.Now().Unix()
@@ -431,6 +439,7 @@ func TestSharedShelfIsFinite(t *testing.T) {
 }
 
 func TestShareNoteCleaningProperties(t *testing.T) {
+	t.Parallel()
 	property := func(raw string) bool {
 		note, err := cleanShareNote(raw)
 		if err != nil {
@@ -456,6 +465,7 @@ func TestShareNoteCleaningProperties(t *testing.T) {
 }
 
 func TestSharedShelfAPIContract(t *testing.T) {
+	t.Parallel()
 	h, story, _ := sharingFixture(t)
 	if err := h.store.shareStory(t.Context(), 2, story, []int64{3}, "for the weekend", time.Now()); err != nil {
 		t.Fatal(err)
@@ -498,6 +508,7 @@ func TestSharedShelfAPIContract(t *testing.T) {
 }
 
 func TestSharesInPersonalExport(t *testing.T) {
+	t.Parallel()
 	h, story, _ := sharingFixture(t)
 	if err := h.store.shareStory(t.Context(), 2, story, []int64{3}, "Look <b>here</b>", time.Now()); err != nil {
 		t.Fatal(err)
@@ -531,6 +542,7 @@ func TestSharesInPersonalExport(t *testing.T) {
 }
 
 func TestSharingMigrationFromSchema18(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	feed := testSource(t, s, 2, "before-sharing", false)
 	if err := s.SetState(t.Context(), 2, entryID(t, s, feed), "saved", true); err != nil {
@@ -571,6 +583,7 @@ func TestSharingMigrationFromSchema18(t *testing.T) {
 }
 
 func TestRestoredStoryKeepsShareWhenPublisherReturns(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	feed := recommendationSource(t, s, 2, "restored-share", false)
 	restored := recommendationStory(t, s, feed.ID, 2, "Restored copy", time.Now())

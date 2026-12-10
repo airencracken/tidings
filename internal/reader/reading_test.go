@@ -16,6 +16,7 @@ import (
 )
 
 func TestTrackingCleanup(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ in, want string }{
 		{"https://example.org/a?utm_source=mail&id=7&fbclid=abc#section", "https://example.org/a?id=7#section"},
 		{"https://example.org/?q=a%20b&tag=one&tag=two&UTM_Medium=web&empty=", "https://example.org/?q=a%20b&tag=one&tag=two&empty="},
@@ -55,6 +56,7 @@ func FuzzCleanArticleURL(f *testing.F) {
 }
 
 func TestArticleMarkup(t *testing.T) {
+	t.Parallel()
 	raw := `<h2 onclick="bad()">A heading</h2><p>Text <a href="../other?utm_source=x&amp;id=9#part" ping="https://evil.test/" style="x">link</a></p><ul><li>First</li></ul><blockquote>Quote</blockquote><pre><code>  indented &lt;code&gt;\nnext</code></pre><img src="/photo.jpg" alt="A photo" onerror="bad()"><img width="1" src="/pixel"><script>bad()</script><style>body{}</style><iframe src="https://evil.test/"></iframe><svg><a href="javascript:bad()">svg</a></svg><a href="javascript:bad()">unsafe</a><input autofocus><form>secret form</form>`
 	rich := articleHTML(raw, "https://example.org/posts/story", nil)
 	for _, want := range []string{"<h2>A heading</h2>", "<ul><li>First</li></ul>", "<blockquote>Quote</blockquote>", "<pre><code>  indented", "https://example.org/other?id=9#part"} {
@@ -131,6 +133,7 @@ func fullArticleFixture() string {
 }
 
 func TestAutomaticArticleFetchIsOptIn(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := recommendationSource(t, h.store, 2, "auto-articles", false)
 	first := recommendationStory(t, h.store, f.ID, 0, "First auto fetch", time.Now())
@@ -181,6 +184,7 @@ func TestAutomaticArticleFetchIsOptIn(t *testing.T) {
 }
 
 func TestFullArticleIsolationAndRoutes(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "article", false)
 	id := entryID(t, h.store, f)
@@ -239,6 +243,7 @@ func TestFullArticleIsolationAndRoutes(t *testing.T) {
 }
 
 func TestArticleDownloadLimits(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, kind, body string
 		status           int
@@ -274,6 +279,7 @@ func TestArticleDownloadLimits(t *testing.T) {
 }
 
 func TestKeyboardPreference(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	if w := h.request(2, "GET", "/", nil); strings.Contains(w.Body.String(), `src="/static/keyboard.js"`) {
 		t.Fatal("shortcuts default on")
@@ -314,6 +320,7 @@ const dropSavedSearch = `DROP VIEW IF EXISTS saved_search_content;DROP TRIGGER I
 const dropV5 = dropSavedSearch + `DROP INDEX states_skipped;ALTER TABLE states DROP COLUMN skipped;ALTER TABLE subscription_tags DROP COLUMN position;ALTER TABLE household_tags DROP COLUMN position;DROP TABLE article_copies;ALTER TABLE users DROP COLUMN keyboard_shortcuts;ALTER TABLE entries DROP COLUMN body_html;ALTER TABLE feeds DROP COLUMN next_check;ALTER TABLE feeds DROP COLUMN poll_interval;ALTER TABLE feeds DROP COLUMN failures;`
 
 func TestReadingMigrationAtomicity(t *testing.T) {
+	t.Parallel()
 	for _, conflict := range []bool{false, true} {
 		t.Run(fmt.Sprint(conflict), func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "reader")
@@ -369,6 +376,7 @@ func TestReadingMigrationAtomicity(t *testing.T) {
 }
 
 func TestArticleExportRestoreAndAtomicity(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	f := testSource(t, s, 2, "article-restore", false)
 	id := entryID(t, s, f)
@@ -413,6 +421,7 @@ func TestArticleExportRestoreAndAtomicity(t *testing.T) {
 }
 
 func TestThemeBootstrapPrecedesPagePaint(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, path := range []string{"/login", "/join", "/", "/account", "/sources"} {
 		uid := int64(2)
@@ -429,6 +438,7 @@ func TestThemeBootstrapPrecedesPagePaint(t *testing.T) {
 }
 
 func TestInlineImageAuthorization(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "inline", false)
 	id := entryID(t, h.store, f)

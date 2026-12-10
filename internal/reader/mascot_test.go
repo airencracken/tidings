@@ -9,6 +9,7 @@ import (
 )
 
 func TestMascotIsEmbeddedAndTransparent(t *testing.T) {
+	t.Parallel()
 	b, err := assets.ReadFile("static/town-crier.png")
 	if err != nil {
 		t.Fatal(err)
@@ -47,6 +48,7 @@ func TestMascotIsEmbeddedAndTransparent(t *testing.T) {
 	}
 }
 func TestComfylibStylesAndDemoBanner(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	h.app.config.Demo = true
 	w := h.request(0, "GET", "/login", nil)
@@ -74,6 +76,7 @@ func TestComfylibStylesAndDemoBanner(t *testing.T) {
 }
 
 func TestHeaderUsesTownCrier(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, path := range []string{"/", "/account", "/sources", "/groups"} {
 		body := h.request(2, "GET", path, nil).Body.String()

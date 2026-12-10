@@ -15,6 +15,7 @@ import (
 )
 
 func TestReadingPackUsesOnlyCurrentReadersSavedCopies(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	feed := testSource(t, h.store, 2, "reading-pack", false)
 	ctx := t.Context()
@@ -128,6 +129,7 @@ func TestReadingPackUsesOnlyCurrentReadersSavedCopies(t *testing.T) {
 }
 
 func TestReadingPackDropsUnsafeLinksAndEmbeds(t *testing.T) {
+	t.Parallel()
 	var book bytes.Buffer
 	err := writeReadingPack(&book, []Entry{
 		{Title: "Test", URL: "javascript:alert(1)", BodyHTML: `<p>Readable text</p><img src="https://example.org/pixel"><script>alert("tracking")</script>`},

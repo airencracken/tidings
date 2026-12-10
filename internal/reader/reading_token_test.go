@@ -31,6 +31,7 @@ func shelfRequest(h *harness, method, address, raw, peer string) *httptest.Respo
 }
 
 func TestReadingShelfTokenLifecycleAndScope(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	s := h.store
 	own := recommendationSource(t, s, 2, "owner-reading", false)
@@ -133,6 +134,7 @@ func TestReadingShelfTokenLifecycleAndScope(t *testing.T) {
 }
 
 func TestReadingTokenUpgradeAndAtomicReplacement(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	feed := recommendationSource(t, s, 2, "legacy-reader", false)
 	applyRepeatStories(t, s, feed, repeatStory("one", "Kept story", time.Now().Unix()))

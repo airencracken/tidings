@@ -11,6 +11,7 @@ import (
 )
 
 func TestLargeReadingDownloadCanBeImported(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	feed := testSource(t, h.store, 2, "large-library", false)
 	rich := "<p>" + strings.Repeat("a", 450<<10) + "</p>"
@@ -81,6 +82,7 @@ func TestLargeReadingDownloadCanBeImported(t *testing.T) {
 }
 
 func TestRestoredPrivateArticleSurvivesFeedRefresh(t *testing.T) {
+	t.Parallel()
 	source := testStore(t)
 	feed := testSource(t, source, 2, "portable-copy", false)
 	storyID := entryID(t, source, feed)
@@ -138,6 +140,7 @@ func TestRestoredPrivateArticleSurvivesFeedRefresh(t *testing.T) {
 }
 
 func TestSmallReadingDownloadKeepsJSONContract(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	feed := testSource(t, h.store, 2, "small-library", false)
 	if err := h.store.SetState(t.Context(), 2, entryID(t, h.store, feed), "saved", true); err != nil {

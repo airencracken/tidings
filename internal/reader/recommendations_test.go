@@ -67,6 +67,7 @@ func saveTestInterests(t *testing.T, s *Store, uid int64, phrases ...string) {
 }
 
 func TestRecommendationsMatchPhrasesAndRespectVisibility(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	now := time.Now().Truncate(time.Second)
 	feed := recommendationSource(t, s, 2, "technology", false)
@@ -110,6 +111,7 @@ func TestRecommendationsMatchPhrasesAndRespectVisibility(t *testing.T) {
 }
 
 func TestRecommendationsLimitAndSourceVariety(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	now := time.Now()
 	saveTestInterests(t, s, 2, "radio")
@@ -133,6 +135,7 @@ func TestRecommendationsLimitAndSourceVariety(t *testing.T) {
 }
 
 func TestRecommendationsHTTPContract(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	const shelf = "/?view=interests"
 	now := time.Now()
@@ -174,6 +177,7 @@ func TestRecommendationsHTTPContract(t *testing.T) {
 }
 
 func TestRecommendationsLearnFromOpeningsWithoutInterests(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	now := time.Now().Truncate(time.Second)
 	publisher := recommendationSource(t, h.store, 2, "circuits", false)
@@ -208,6 +212,7 @@ func TestRecommendationsLearnFromOpeningsWithoutInterests(t *testing.T) {
 }
 
 func TestRecommendationsStartWithExistingReadingMarkers(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	now := time.Now().Truncate(time.Second)
 	feed := recommendationSource(t, s, 2, "already-followed", false)
@@ -225,6 +230,7 @@ func TestRecommendationsStartWithExistingReadingMarkers(t *testing.T) {
 }
 
 func TestRecommendationsCollapseDuplicateLinksAndUseSkips(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	now := time.Now().Truncate(time.Second)
 	first := recommendationSource(t, s, 2, "first-feed", false)
@@ -286,6 +292,7 @@ func FuzzInterestMatchesWholeWords(f *testing.F) {
 }
 
 func TestRecommendationsSkipAllKnownVersions(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	now := time.Now().Truncate(time.Second)
 	feed := recommendationSource(t, s, 2, "harbor", false)
@@ -307,6 +314,7 @@ func TestRecommendationsSkipAllKnownVersions(t *testing.T) {
 }
 
 func TestInterestMatcherKeepsLanguageNames(t *testing.T) {
+	t.Parallel()
 	interests := readingInterests([]string{"C++", "C#", "electronics"})
 	for _, tc := range []struct{ headline, want string }{
 		{"C++ for makers", "C++"},
@@ -321,6 +329,7 @@ func TestInterestMatcherKeepsLanguageNames(t *testing.T) {
 }
 
 func TestRecommendationsUsePublisherTopicsAndStoredText(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := t.Context()
 	now := time.Now().Truncate(time.Second)
@@ -368,6 +377,7 @@ func TestRecommendationsUsePublisherTopicsAndStoredText(t *testing.T) {
 }
 
 func TestRecommendationsLearnRepeatedPublisherSubjectsAcrossFeeds(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	now := time.Now().Truncate(time.Second)
 	first := recommendationSource(t, s, 2, "station", false)
@@ -413,6 +423,7 @@ func TestRecommendationsLearnRepeatedPublisherSubjectsAcrossFeeds(t *testing.T) 
 }
 
 func TestNearbyInterestTerms(t *testing.T) {
+	t.Parallel()
 	interests := readingInterests([]string{"landscape photography"})
 	for _, tc := range []struct {
 		headline string

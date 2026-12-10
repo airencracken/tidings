@@ -11,6 +11,7 @@ import (
 )
 
 func TestStorySearchReadsAcrossShelvesAndKeepsPrivateCopiesPrivate(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	s := h.store
 	ctx := context.Background()
@@ -104,6 +105,7 @@ func TestStorySearchReadsAcrossShelvesAndKeepsPrivateCopiesPrivate(t *testing.T)
 }
 
 func TestStorySearchRouteAndQueryBoundaries(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	nav := h.request(2, "GET", "/", nil)
 	if nav.Code != 200 || !strings.Contains(nav.Body.String(), `href="/?view=search"`) {

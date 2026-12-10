@@ -14,6 +14,7 @@ import (
 )
 
 func TestVerifiedBackupAndRestore(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 2, "backed-up", false)
@@ -80,6 +81,7 @@ func TestVerifiedBackupAndRestore(t *testing.T) {
 	}
 }
 func TestSnapshotArchiveAdversarialMembers(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"../escape", "/tmp/escape", "nested/reader.db", "reader.db"} {
 		for _, kind := range []byte{tar.TypeReg, tar.TypeSymlink, tar.TypeLink} {
 			t.Run(name+string(kind), func(t *testing.T) {
@@ -131,6 +133,7 @@ func TestGzipBackupAndManualRetention(t *testing.T) {
 }
 
 func TestSnapshotKeepsConcurrentTransactionsConsistent(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	if _, err := s.DB.Exec("CREATE TABLE ledger(a INTEGER NOT NULL,b INTEGER NOT NULL);INSERT INTO ledger VALUES(0,0)"); err != nil {

@@ -104,6 +104,7 @@ func stylesheetProblems(source string) []string {
 }
 
 func TestStylesheetHasOneRulePerSelectorAndBreakpoint(t *testing.T) {
+	t.Parallel()
 	source := appStylesheet(t)
 	rules, err := parseStylesheet(source)
 	if err != nil {
@@ -118,6 +119,7 @@ func TestStylesheetHasOneRulePerSelectorAndBreakpoint(t *testing.T) {
 }
 
 func TestStylesheetParserRejectsMinifiedAndPatchedRules(t *testing.T) {
+	t.Parallel()
 	for name, source := range map[string]string{
 		"two rules on one line": ".a { color: red; } .b { color: blue; }\n",
 		"unclosed media":        "@media (max-width: 760px) {\n.a { color: red; }\n",
@@ -152,6 +154,7 @@ func smallType(source string) []string {
 }
 
 func TestStylesheetKeepsTextAtLeastTwelvePixels(t *testing.T) {
+	t.Parallel()
 	source := appStylesheet(t)
 	for _, problem := range smallType(source) {
 		t.Error(problem)
@@ -179,6 +182,7 @@ func TestStylesheetKeepsTextAtLeastTwelvePixels(t *testing.T) {
 }
 
 func TestTidingsMapsItsColoursToTheSharedTokens(t *testing.T) {
+	t.Parallel()
 	source := appStylesheet(t)
 	for _, want := range []string{
 		"--comfy-surface: light-dark(#f5f3ea, #171f1a);", "--comfy-raised:", "--comfy-border:", "--comfy-control-border:",

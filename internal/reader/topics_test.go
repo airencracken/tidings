@@ -78,6 +78,7 @@ INSERT INTO feed_groups(id,user_id,name,tag) VALUES(1,2,'Alpha','alpha'),(2,2,'N
 INSERT INTO catalog_categories(name) VALUES('Science'),('AI')`
 
 func TestTopicMigrationMakesTheTopicTheFirstTag(t *testing.T) {
+	t.Parallel()
 	dir := legacyStore(t, legacySources)
 	s, err := OpenStore(dir)
 	if err != nil {
@@ -144,6 +145,7 @@ func TestTopicMigrationMakesTheTopicTheFirstTag(t *testing.T) {
 }
 
 func TestTopicMigrationIsAtomic(t *testing.T) {
+	t.Parallel()
 	// A pre-existing position column makes the migration fail part-way.
 	dir := legacyStore(t, legacySources+";ALTER TABLE household_tags ADD COLUMN position TEXT")
 	if s, err := OpenStore(dir); err == nil {
@@ -168,6 +170,7 @@ func TestTopicMigrationIsAtomic(t *testing.T) {
 }
 
 func TestTagOrderIsKeptAsTyped(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	f := testSource(t, s, 2, "order", false)
 	if err := s.SetTags(t.Context(), User{ID: 2}, f.ID, "zebra, apple, mango", false); err != nil {
@@ -179,6 +182,7 @@ func TestTagOrderIsKeptAsTyped(t *testing.T) {
 }
 
 func TestOldExportsAndOPMLImportTopicsAsFirstTags(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	old := `{"version":1,"username":"someone","feeds":[
@@ -237,6 +241,7 @@ func TestOldExportsAndOPMLImportTopicsAsFirstTags(t *testing.T) {
 }
 
 func TestTopicImportRejectsBadValues(t *testing.T) {
+	t.Parallel()
 	for name, category := range map[string]string{
 		"too long": strings.Repeat("x", 41),
 		"newline":  "one\ntwo",
@@ -262,6 +267,7 @@ func TestTopicImportRejectsBadValues(t *testing.T) {
 }
 
 func TestTopicBookmarksRedirectToTagFilters(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	testSource(t, h.store, 2, "bookmarks", false)
 	for query, want := range map[string]string{
@@ -290,6 +296,7 @@ func TestTopicBookmarksRedirectToTagFilters(t *testing.T) {
 }
 
 func TestTopicIsGoneFromTheInterface(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "interface", false)
 	if w := h.request(2, "POST", fmt.Sprintf("/sources/%d/topic", f.ID), url.Values{"category": {"X"}}); w.Code != 404 && w.Code != 405 {

@@ -41,6 +41,7 @@ func addHighlightForm(quote, note string) url.Values {
 }
 
 func TestHighlightsThroughRouter(t *testing.T) {
+	t.Parallel()
 	h, story := highlightFixture(t)
 	path := fmt.Sprintf("/story/%d", story)
 	page := h.request(2, http.MethodGet, path, nil).Body.String()
@@ -87,6 +88,7 @@ were not ready</mark>`) {
 }
 
 func TestHighlightAcrossElementsAndEscapedText(t *testing.T) {
+	t.Parallel()
 	h, story := highlightFixture(t)
 	for _, quote := range []string{"never breaks. Cover the beds Water", "Use <script> tags", "say patience is"} {
 		if w := h.request(2, http.MethodPost, fmt.Sprintf("/story/%d/highlights", story), addHighlightForm(quote, "")); w.Code != http.StatusSeeOther {
@@ -106,6 +108,7 @@ func TestHighlightAcrossElementsAndEscapedText(t *testing.T) {
 }
 
 func TestHighlightRejectsAdversarialInput(t *testing.T) {
+	t.Parallel()
 	h, story := highlightFixture(t)
 	path := fmt.Sprintf("/story/%d/highlights", story)
 	cases := []struct {
@@ -165,6 +168,7 @@ func TestHighlightRejectsAdversarialInput(t *testing.T) {
 }
 
 func TestHighlightOwnership(t *testing.T) {
+	t.Parallel()
 	h, story := highlightFixture(t)
 	if _, err := h.store.createHighlight(t.Context(), 2, story, textAnchor{Quote: "patience"}, "alice's private thought", time.Now()); err != nil {
 		t.Fatal(err)
@@ -219,6 +223,7 @@ func TestHighlightOwnership(t *testing.T) {
 }
 
 func TestOrphanedHighlightsAreListedNotLost(t *testing.T) {
+	t.Parallel()
 	h, story := highlightFixture(t)
 	if _, err := h.store.createHighlight(t.Context(), 2, story, textAnchor{Quote: "patience is the only tool"}, "keep this", time.Now()); err != nil {
 		t.Fatal(err)
@@ -261,6 +266,7 @@ func TestOrphanedHighlightsAreListedNotLost(t *testing.T) {
 }
 
 func TestHighlightLimitsHoldUnderConcurrency(t *testing.T) {
+	t.Parallel()
 	h, story := highlightFixture(t)
 	for i := range maxHighlightsPerStory - 1 {
 		if _, err := h.store.DB.Exec("INSERT INTO highlights(user_id,entry_id,quote,created,updated) VALUES(2,?,?,1,1)", story, fmt.Sprint("filler ", i)); err != nil {
@@ -294,6 +300,7 @@ func TestHighlightLimitsHoldUnderConcurrency(t *testing.T) {
 }
 
 func TestHighlightRoutes(t *testing.T) {
+	t.Parallel()
 	h, _ := highlightFixture(t)
 	for _, path := range []string{"/highlights", "/highlights?page=2"} {
 		if w := h.request(2, http.MethodGet, path, nil); w.Code != http.StatusOK {
@@ -317,6 +324,7 @@ func TestHighlightRoutes(t *testing.T) {
 }
 
 func TestHighlightsInReadingPack(t *testing.T) {
+	t.Parallel()
 	h, story := highlightFixture(t)
 	if _, err := h.store.createHighlight(t.Context(), 2, story, textAnchor{Quote: "patience is the only tool"}, "Note with <b>markup</b> & more\nsecond line", time.Now()); err != nil {
 		t.Fatal(err)
@@ -344,6 +352,7 @@ func TestHighlightsInReadingPack(t *testing.T) {
 }
 
 func TestHighlightsExportAndRestore(t *testing.T) {
+	t.Parallel()
 	h, story := highlightFixture(t)
 	if _, err := h.store.createHighlight(t.Context(), 2, story, textAnchor{Quote: "Water in the morning"}, "before work", time.Now()); err != nil {
 		t.Fatal(err)
@@ -391,6 +400,7 @@ func TestHighlightsExportAndRestore(t *testing.T) {
 }
 
 func TestHighlightMigrationFromSchema19(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	if _, err := s.DB.Exec(dropSavedSearch + "DROP TABLE highlights; PRAGMA user_version=19"); err != nil {
 		t.Fatal(err)
@@ -427,6 +437,7 @@ func TestHighlightMigrationFromSchema19(t *testing.T) {
 }
 
 func TestRestoredStoryKeepsHighlightsWhenPublisherReturns(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	feed := recommendationSource(t, s, 2, "restored-highlight", false)
 	restored := recommendationStory(t, s, feed.ID, 2, "Restored copy", time.Now())
@@ -467,6 +478,7 @@ func randomArticle(r *rand.Rand) []string {
 }
 
 func TestHighlightAnchoringRoundTripsProperty(t *testing.T) {
+	t.Parallel()
 	property := func(seed uint64) bool {
 		r := rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
 		paragraphs := randomArticle(r)
@@ -512,6 +524,7 @@ func TestHighlightAnchoringRoundTripsProperty(t *testing.T) {
 }
 
 func TestMarkingPreservesArticleTextProperty(t *testing.T) {
+	t.Parallel()
 	property := func(seed uint64) bool {
 		r := rand.New(rand.NewPCG(seed, 7))
 		paragraphs := randomArticle(r)
@@ -550,6 +563,7 @@ func TestMarkingPreservesArticleTextProperty(t *testing.T) {
 }
 
 func TestMarkingTopLevelTextAndPlainArticles(t *testing.T) {
+	t.Parallel()
 	for _, rendered := range []string{
 		"Plain feed text with no markup at all.",
 		string(renderArticle(Entry{Body: "Plain feed text with no markup at all."}, false)),
@@ -563,6 +577,7 @@ func TestMarkingTopLevelTextAndPlainArticles(t *testing.T) {
 }
 
 func TestLocateQuoteEdgeCases(t *testing.T) {
+	t.Parallel()
 	text := []rune("one two three. one two four. ONE TWO five.")
 	// Context chooses between repeated passages.
 	span := locateQuote(text, textAnchor{Quote: "one two", Prefix: "three.", Suffix: "four"})

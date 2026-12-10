@@ -15,6 +15,7 @@ import (
 )
 
 func TestFetchStatusShowsOnSourcesAndOnlyBrieflyOnHome(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "mine", false)
 	id := entryID(t, h.store, f)
@@ -45,6 +46,7 @@ func TestFetchStatusShowsOnSourcesAndOnlyBrieflyOnHome(t *testing.T) {
 }
 
 func TestFetchFailuresAppearOnSourceRowsNotHome(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "mine", false)
 	if _, err := h.store.DB.Exec("UPDATE feeds SET error='publisher returned HTTP 503',checked=? WHERE id=?", time.Now().Unix(), f.ID); err != nil {
@@ -65,6 +67,7 @@ func TestFetchFailuresAppearOnSourceRowsNotHome(t *testing.T) {
 }
 
 func TestHomeShowsFetchWhileReadersOwnRefreshIsPending(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	h.app.refreshMu.Lock()
 	h.app.refreshPending = map[int64]bool{2: true}
@@ -104,6 +107,7 @@ func TestHomeShowsFetchWhileReadersOwnRefreshIsPending(t *testing.T) {
 }
 
 func TestHomeFiltersSitInADisclosureThatOpensWhenActive(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "mine", false)
 	closed := h.request(2, "GET", "/", nil).Body.String()
@@ -134,6 +138,7 @@ func TestHomeFiltersSitInADisclosureThatOpensWhenActive(t *testing.T) {
 }
 
 func TestEachActionHasOneHome(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	ownerAccount := h.request(1, "GET", "/account", nil).Body.String()
 	for _, household := range []string{`action="/account/invite"`, "Household members", "Suggested sources", "Instance backups", "Fetch all feeds now", "Feed images", `href="/account/invitations"`} {
@@ -167,6 +172,7 @@ func TestEachActionHasOneHome(t *testing.T) {
 }
 
 func TestKeyboardShortcutGuideHasOneSource(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	if _, err := h.store.DB.Exec("UPDATE users SET keyboard_shortcuts=1 WHERE id=2"); err != nil {
 		t.Fatal(err)
@@ -186,6 +192,7 @@ func TestKeyboardShortcutGuideHasOneSource(t *testing.T) {
 }
 
 func TestArticleHasOnePrimaryAction(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	id := entryID(t, h.store, testSource(t, h.store, 2, "mine", false))
 	page := h.request(2, "GET", fmt.Sprintf("/story/%d", id), nil).Body.String()
@@ -204,6 +211,7 @@ func TestArticleHasOnePrimaryAction(t *testing.T) {
 }
 
 func TestTemplateVoiceUsesPlainHouseholdWords(t *testing.T) {
+	t.Parallel()
 	var all strings.Builder
 	for _, name := range []string{"templates/pages.html", "templates/groups.html", "templates/metrics.html"} {
 		data, err := assets.ReadFile(name)
@@ -226,6 +234,7 @@ func TestTemplateVoiceUsesPlainHouseholdWords(t *testing.T) {
 }
 
 func TestRejectedFormsUseTheStyledLayout(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, tc := range []struct {
 		uid    int64
@@ -263,6 +272,7 @@ func cookieFor(h *harness, uid int64) *http.Cookie {
 }
 
 func TestRateLimitedSignInAndJoinStayOnTheirForms(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	var w *httptest.ResponseRecorder
 	for range 25 {
@@ -280,6 +290,7 @@ func TestRateLimitedSignInAndJoinStayOnTheirForms(t *testing.T) {
 // Comfylib owns the password rule; Tidings applies it everywhere an account
 // chooses a password and keeps its own username rule.
 func TestAccountsUseTheSharedPasswordRule(t *testing.T) {
+	t.Parallel()
 	if err := ValidateCredentials("reader", "short"); !errors.Is(err, password.ErrTooShort) {
 		t.Fatal(err)
 	}

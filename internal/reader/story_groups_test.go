@@ -18,6 +18,7 @@ const ferryHeadline = "Harbor commission approves electric ferry service after p
 const ferryUpdate = "After public consultation, harbor commission approves new electric ferry service"
 
 func TestStoryRepeatEvidence(t *testing.T) {
+	t.Parallel()
 	summary := strings.Repeat("The commission approved the service at its weekly meeting. ", 5)
 	for _, tc := range []struct {
 		label, a, b, firstURL, secondURL, body string
@@ -73,6 +74,7 @@ func repeatID(t *testing.T, s *Store, f Feed, key string) int64 {
 }
 
 func TestStoryGroupsOnShelvesAndReadingActions(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	s := h.store
 	f := recommendationSource(t, s, 2, "harbor-news", false)
@@ -153,6 +155,7 @@ func TestStoryGroupsOnShelvesAndReadingActions(t *testing.T) {
 }
 
 func TestStoryGroupsRankBeforeCursorAndAfterFilters(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	f := recommendationSource(t, s, 2, "harbor-source", false)
 	const stamp = 2000
@@ -189,6 +192,7 @@ func TestStoryGroupsRankBeforeCursorAndAfterFilters(t *testing.T) {
 }
 
 func TestStoryGroupsUpgradeAndRefreshAtomicity(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	f := recommendationSource(t, s, 2, "older-source", false)
 	other := recommendationSource(t, s, 2, "other-source", false)
@@ -267,6 +271,7 @@ func FuzzStoryRepeat(f *testing.F) {
 }
 
 func TestStoryGroupingAcrossPublishersAndPrivateShelves(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	s := h.store
 	a := recommendationSource(t, s, 2, "harbor-gazette", false)
@@ -359,6 +364,7 @@ func TestStoryGroupingAcrossPublishersAndPrivateShelves(t *testing.T) {
 }
 
 func TestExistingStoryGroupsMergeOnUpgrade(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	a := recommendationSource(t, s, 2, "first-publisher", false)
 	b := recommendationSource(t, s, 2, "second-publisher", false)

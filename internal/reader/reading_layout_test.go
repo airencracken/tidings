@@ -8,6 +8,7 @@ import (
 )
 
 func TestReadingLayoutPersistsForOnlyTheCurrentReader(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	const path = "/account/layout"
 	checkWidth := func(uid int64, page, width string) {

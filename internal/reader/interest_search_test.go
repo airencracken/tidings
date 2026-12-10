@@ -21,6 +21,7 @@ func (search webSearchFunc) Search(ctx context.Context, query string) ([]string,
 }
 
 func TestInterestProviderContract(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"https://", "file:///search", "https://user:secret@example.org/search",
 		"https://example.org/search?key=value", "http://example.org/search#token"} {
 		if _, err := newInterestSearch(Config{SearXNGURL: bad}); err == nil {
@@ -97,6 +98,7 @@ const interestTestSearch = "/sources/search"
 const interestTestFollow = "/sources/search/follow"
 
 func TestInterestDiscoveryFlow(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	seed := Feed{URL: "https://example.com/subscribed", Tags: []string{"education", "community reporting"}}
 	other := Feed{URL: "https://example.com/private", Tags: []string{"private outsider tag"}}
@@ -198,6 +200,7 @@ func TestInterestDiscoveryFlow(t *testing.T) {
 }
 
 func TestInterestSearchAuthorizationAndFailures(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, path := range []string{interestTestSearch, interestTestFollow} {
 		if got := h.request(2, "GET", path, nil); got.Code != http.StatusMethodNotAllowed {
@@ -264,6 +267,7 @@ func TestInterestSearchAuthorizationAndFailures(t *testing.T) {
 }
 
 func TestInterestFollowIsAtomic(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	search, err := newInterestSearch(Config{SearXNGURL: "http://127.0.0.1:8080/search"})
 	if err != nil {
@@ -314,6 +318,7 @@ func interestResponse(r *http.Request, status int, payload string) *http.Respons
 }
 
 func TestRankInterestFeedsUsesPreviewEvidence(t *testing.T) {
+	t.Parallel()
 	results := []interestResult{
 		{Title: "Birmingham Radio archive"},
 		{Title: "Workbench", Headlines: []Entry{{Title: "Fixing a ham-radio receiver"}, {Title: "An antenna for ham radio"}}},
@@ -329,6 +334,7 @@ func TestRankInterestFeedsUsesPreviewEvidence(t *testing.T) {
 }
 
 func TestChooseConfiguredInterestSearchProvider(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	if got := h.request(1, "GET", "/sources", nil); !strings.Contains(got.Body.String(), "/admin#interest-provider") {
 		t.Fatal("an owner without a provider cannot find setup")

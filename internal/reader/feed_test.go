@@ -17,6 +17,7 @@ var fixtureTime = time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)
 const rssFixture = `<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>A &amp; B</title><item><title>A good story</title><link>https://example.org/story#tracking</link><guid>first</guid><pubDate>Thu, 05 Nov 2026 12:00:00 +0000</pubDate><description><![CDATA[<p>Hello <b>world</b>.</p><script>alert('x')</script><img src="https://tracker.example/pixel">]]></description></item></channel></rss>`
 
 func TestParseFeedFormats(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ name, xml, title, body, link string }{
 		{"rss", rssFixture, "A & B", "Hello world.", "https://example.org/story"},
 		{"atom", `<feed xmlns="http://www.w3.org/2005/Atom"><title>Atom</title><entry><id>tag:example,1</id><title>Story</title><link rel="self" href="https://example.org/api"/><link rel="alternate" href="/story"/><published>2026-11-05T12:00:00Z</published><content type="html">&lt;p&gt;Hello atom&lt;/p&gt;</content></entry></feed>`, "Atom", "Hello atom", "https://example.org/story"},
@@ -44,6 +45,7 @@ func TestParseFeedFormats(t *testing.T) {
 }
 
 func TestFeedAdversarial(t *testing.T) {
+	t.Parallel()
 	for name, data := range map[string]string{"empty": "", "html": "<html><title>Not a feed</title></html>", "broken": "<rss><channel>", "directive": `<!DOCTYPE rss [<!ENTITY x SYSTEM "file:///etc/passwd">]><rss><channel><title>&x;</title></channel></rss>`, "oversized": strings.Repeat("x", MaxFeedBytes+1), "deep": "<rss>" + strings.Repeat("<x>", 40) + strings.Repeat("</x>", 40) + "</rss>"} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ParseFeed([]byte(data), "https://example.org/", fixtureTime); err == nil {
@@ -61,6 +63,7 @@ func TestFeedAdversarial(t *testing.T) {
 }
 
 func TestWebURL(t *testing.T) {
+	t.Parallel()
 	for _, raw := range []string{"javascript:alert(1)", "file:///etc/passwd", "ftp://example.org/feed", "https://user:pass@example.org/", "https://example.org:8080/", "//example.org/feed", "https://[broken/", "https://example.org/\nInjected: x"} {
 		if _, err := WebURL(raw); err == nil {
 			t.Errorf("accepted %q", raw)
@@ -72,6 +75,7 @@ func TestWebURL(t *testing.T) {
 }
 
 func TestPublicIP(t *testing.T) {
+	t.Parallel()
 	for _, ip := range []string{"127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.100.100.200", "192.0.2.1", "198.18.0.1", "224.0.0.1", "0.0.0.0", "::1", "::ffff:127.0.0.1", "fd00::1", "fe80::1", "2001:db8::1", "2002:7f00:1::", "64:ff9b::7f00:1"} {
 		if publicIP(netip.MustParseAddr(ip)) {
 			t.Errorf("allowed private/special IP %s", ip)
@@ -85,6 +89,7 @@ func TestPublicIP(t *testing.T) {
 }
 
 func TestFetcherBlocksPrivateNetwork(t *testing.T) {
+	t.Parallel()
 	f := NewFetcher()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
@@ -100,6 +105,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestFetcherContract(t *testing.T) {
+	t.Parallel()
 	for _, status := range []int{200, 304, 429, 500} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			f := &Fetcher{Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -134,6 +140,7 @@ func TestFetcherContract(t *testing.T) {
 }
 
 func TestOPML(t *testing.T) {
+	t.Parallel()
 	want := []Feed{{Title: "A & B", URL: "https://example.org/a?x=1&y=2", Category: "AI"}, {Title: "Security", URL: "https://example.org/b", Category: "Infosec"}}
 	data, err := EncodeOPML(want)
 	if err != nil {
@@ -207,6 +214,7 @@ func FuzzOPML(f *testing.F) {
 }
 
 func TestFetchCanceled(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	_, err := NewFetcher().Fetch(ctx, "https://example.org/", "", "")

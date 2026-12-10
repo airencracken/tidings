@@ -13,6 +13,7 @@ import (
 )
 
 func TestSavedInterestsArePrivateAndSearchOnlyOnSubmit(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	search, err := newInterestSearch(Config{SearXNGURL: "https://search.example.org/search"})
 	if err != nil {
@@ -65,6 +66,7 @@ func TestSavedInterestsArePrivateAndSearchOnlyOnSubmit(t *testing.T) {
 }
 
 func TestSavedInterestLimitAndSchema(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for index := range maxSavedInterests {
 		if err := h.store.saveInterest(t.Context(), 2, fmt.Sprintf("interest %d", index)); err != nil {
@@ -92,6 +94,7 @@ func TestSavedInterestLimitAndSchema(t *testing.T) {
 }
 
 func TestConcurrentSavedInterestsRespectTheLimit(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	const total = maxSavedInterests + 8
 	results := make(chan error, total)

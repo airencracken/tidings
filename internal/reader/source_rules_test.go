@@ -13,6 +13,7 @@ import (
 )
 
 func TestSourceKeepRulesPreviewAndUnclearShelf(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	source := recommendationSource(t, h.store, 2, "car-listings", false)
 	if err := h.store.Subscribe(t.Context(), 3, []Feed{source}, false); err != nil {

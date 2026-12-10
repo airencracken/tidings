@@ -11,6 +11,7 @@ import (
 )
 
 func TestWishShowsEpisodeLinkAndDuration(t *testing.T) {
+	t.Parallel()
 	store := testStore(t)
 	feed := recommendationSource(t, store, 2, "ssh-radio", false)
 	applyRepeatStories(t, store, feed, Entry{Key: "ep", Title: "An episode", URL: "https://example.org/ep", Body: "Notes.", Published: time.Now().Unix(), AudioURL: episodeAddress, AudioType: "audio/mpeg", AudioDuration: 3723})

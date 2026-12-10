@@ -16,6 +16,7 @@ import (
 )
 
 func TestBrowserFirstOwnerContract(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	data := filepath.Join(t.TempDir(), "data")
 	if err := os.Mkdir(data, 0700); err != nil {
@@ -68,6 +69,7 @@ func TestBrowserFirstOwnerContract(t *testing.T) {
 	}
 }
 func TestBrowserFirstOwnerConcurrentCreation(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	data := filepath.Join(t.TempDir(), "data")
 	if err := os.Mkdir(data, 0700); err != nil {

@@ -21,7 +21,7 @@ const testPassword = "quiet mornings and books"
 
 func testStore(t testing.TB) *Store {
 	t.Helper()
-	s, err := OpenStore(filepath.Join(t.TempDir(), "data"))
+	s, err := openMigratedStore(filepath.Join(t.TempDir(), "data"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,6 +77,7 @@ func entries(t *testing.T, s *Store, uid int64, view string) []Entry {
 }
 
 func TestHouseholdOptInAndIsolation(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	personal := testSource(t, s, 1, "host-only", false)
@@ -132,6 +133,7 @@ func TestHouseholdOptInAndIsolation(t *testing.T) {
 }
 
 func TestStatePreservesOtherField(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 2, "feed", false)
@@ -163,6 +165,7 @@ func TestStatePreservesOtherField(t *testing.T) {
 }
 
 func TestRefreshIdempotentAndDatesStable(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 1, "feed", false)
@@ -194,6 +197,7 @@ func TestRefreshIdempotentAndDatesStable(t *testing.T) {
 }
 
 func TestSubscriptionAtomicity(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	_, err := s.DB.Exec(`CREATE TRIGGER fail_subscription BEFORE INSERT ON subscriptions WHEN NEW.feed_id=(SELECT id FROM feeds WHERE url='https://example.org/b') BEGIN SELECT RAISE(ABORT,'injected'); END`)
@@ -217,6 +221,7 @@ func TestSubscriptionAtomicity(t *testing.T) {
 }
 
 func TestRefreshAtomicity(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 1, "feed", false)
@@ -239,6 +244,7 @@ func TestRefreshAtomicity(t *testing.T) {
 }
 
 func TestMarkPageAtomicity(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 2, "feed", false)
@@ -258,6 +264,7 @@ func TestMarkPageAtomicity(t *testing.T) {
 }
 
 func TestSchemaValidationAndReopen(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "data")
 	s, err := OpenStore(dir)
 	if err != nil {
@@ -297,6 +304,7 @@ func TestSchemaValidationAndReopen(t *testing.T) {
 }
 
 func TestSearchPaginationAndTopics(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 2, "feed", false)
@@ -338,6 +346,7 @@ func TestSearchPaginationAndTopics(t *testing.T) {
 }
 
 func TestStateProperties(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 2, "shared", false)
@@ -376,6 +385,7 @@ func TestStateProperties(t *testing.T) {
 }
 
 func TestAuthAndSessionExpiry(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	raw, err := s.Login(ctx, "alice", testPassword)
@@ -420,6 +430,7 @@ func TestAuthAndSessionExpiry(t *testing.T) {
 }
 
 func TestInvitationAtomicityAndRace(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	raw, err := s.Invite(ctx)
@@ -467,6 +478,7 @@ func TestInvitationAtomicityAndRace(t *testing.T) {
 }
 
 func TestInvitationCustomExpiry(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := t.Context()
 	for _, days := range []int{0, 2} {

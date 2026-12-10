@@ -9,6 +9,7 @@ import (
 )
 
 func TestDisplayTimezoneAccountRoutesAndRendering(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	if w := h.request(2, "GET", "/account", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `value="UTC"`) {
 		t.Fatal("missing default preference", w.Code)

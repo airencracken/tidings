@@ -8,6 +8,7 @@ import (
 )
 
 func TestExplicitAndTagBasedGroups(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	u := User{ID: 2, Username: "alice"}
@@ -81,6 +82,7 @@ func TestExplicitAndTagBasedGroups(t *testing.T) {
 }
 
 func TestHouseholdGroupsRespectOptInAndTags(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	host := User{ID: 1, Owner: true}
@@ -128,6 +130,7 @@ func TestHouseholdGroupsRespectOptInAndTags(t *testing.T) {
 }
 
 func TestTagsAreScopedAndLiteral(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	u := User{ID: 2}

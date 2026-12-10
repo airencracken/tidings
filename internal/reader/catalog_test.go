@@ -17,6 +17,7 @@ import (
 )
 
 func TestCatalogSchema(t *testing.T) {
+	t.Parallel()
 	b, err := assets.ReadFile("catalog.json")
 	if err != nil {
 		t.Fatal(err)
@@ -87,6 +88,7 @@ func TestCatalogSchema(t *testing.T) {
 }
 
 func TestCatalogBrowseFollowAndScope(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	page := h.request(2, "GET", "/sources", nil)
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Source categories") ||
@@ -147,6 +149,7 @@ func TestCatalogBrowseFollowAndScope(t *testing.T) {
 }
 
 func TestCatalogEnableAllAndKeepSavedChoices(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	if w := h.request(1, "POST", "/account/suggestions", nil); w.Code != http.StatusSeeOther {
 		t.Fatal(w.Code)
@@ -197,6 +200,7 @@ func TestCatalogEnableAllAndKeepSavedChoices(t *testing.T) {
 }
 
 func TestCatalogBundleImportAndLimit(t *testing.T) {
+	t.Parallel()
 	bundle, err := os.ReadFile(filepath.Join("..", "..", "feeds", "all.opml"))
 	if err != nil {
 		t.Fatal(err)
@@ -228,6 +232,7 @@ func TestCatalogBundleImportAndLimit(t *testing.T) {
 }
 
 func TestOPMLBundlesMatchCatalog(t *testing.T) {
+	t.Parallel()
 	b, err := assets.ReadFile("catalog.json")
 	if err != nil {
 		t.Fatal(err)
@@ -272,6 +277,7 @@ func TestOPMLBundlesMatchCatalog(t *testing.T) {
 // Opt-in live integration check uses exactly the parser and bounded public-only
 // HTTP client used by the application. It never subscribes anyone.
 func TestLiveCatalog(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("TIDINGS_LIVE_FEEDS") != "1" {
 		t.Skip("set TIDINGS_LIVE_FEEDS=1 for live publisher checks")
 	}

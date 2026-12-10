@@ -10,6 +10,7 @@ import (
 )
 
 func TestLocalNewsRequiresPlace(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	const local = "/sources?catalog_category=Local+News"
 	landing := h.request(2, "GET", local, nil)
@@ -59,6 +60,7 @@ func TestLocalNewsRequiresPlace(t *testing.T) {
 }
 
 func TestLocalNewsPreviewAndFollowKeepPlace(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	const address = "https://thetyee.ca/rss2.xml"
 	const rss = `<rss version="2.0"><channel><title>The Tyee</title><item><title>Local story</title><link>https://thetyee.ca/story</link></item></channel></rss>`
@@ -105,6 +107,7 @@ func TestLocalNewsPreviewAndFollowKeepPlace(t *testing.T) {
 }
 
 func TestLocalNewsStaysOutOfGeneralRecommendations(t *testing.T) {
+	t.Parallel()
 	feeds := []Suggestion{
 		{Title: "California feed", URL: "https://example.org/california", Language: "English", Category: localNewsCategory, Country: "United States"},
 		{Title: "Chicago feed", URL: "https://example.org/chicago", Language: "English", Category: localNewsCategory, Country: "United States"},

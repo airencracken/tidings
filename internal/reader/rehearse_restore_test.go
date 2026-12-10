@@ -10,6 +10,7 @@ import (
 )
 
 func TestRestoreRehearsalCleansUpAndLeavesBackupAlone(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := t.Context()
 	feed := testSource(t, s, 2, "rehearsal", false)

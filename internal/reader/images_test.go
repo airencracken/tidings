@@ -39,6 +39,7 @@ func imageFixture(t *testing.T, width, height int) []byte {
 }
 
 func TestFeedSuppliedImagesAndAdversarialURLs(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, xml, want string }{
 		{"rss thumbnail", `<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><item><link>https://example.org/story</link><media:thumbnail url="/picture.png"/></item></channel></rss>`, "https://example.org/picture.png"},
 		{"media content", `<rss xmlns:media="http://search.yahoo.com/mrss/"><channel><item><link>https://example.org/story</link><description>Story text</description><media:content url="https://cdn.example.org/picture.jpg" medium="image"/></item></channel></rss>`, "https://cdn.example.org/picture.jpg"},
@@ -59,6 +60,7 @@ func TestFeedSuppliedImagesAndAdversarialURLs(t *testing.T) {
 }
 
 func TestImageCacheSharedPrivateAndExpired(t *testing.T) {
+	t.Parallel()
 	cache := newImageCache(t.TempDir())
 	data := imageFixture(t, 1600, 800)
 	var calls atomic.Int32
@@ -110,6 +112,7 @@ func TestImageCacheSharedPrivateAndExpired(t *testing.T) {
 }
 
 func TestImageLimitsFailuresAndPruning(t *testing.T) {
+	t.Parallel()
 	for _, data := range [][]byte{[]byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`), imageFixture(t, 1, 1), imageFixture(t, 8193, 2)} {
 		if _, err := previewImage(data); err == nil {
 			t.Fatal("unsafe or excessive image accepted")
@@ -160,6 +163,7 @@ func TestImageLimitsFailuresAndPruning(t *testing.T) {
 }
 
 func TestImagesRequireOptInAndStoryAuthorization(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "pictures", false)
 	id := entryID(t, h.store, f)
@@ -220,6 +224,7 @@ func TestImagesRequireOptInAndStoryAuthorization(t *testing.T) {
 }
 
 func TestEnablingImagesRefreshesOlderFeedMetadata(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "older-parser", false)
 	previousID := entryID(t, h.store, f)
@@ -273,6 +278,7 @@ func TestEnablingImagesRefreshesOlderFeedMetadata(t *testing.T) {
 }
 
 func TestImageFetcherRejectsPrivateNetworks(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	if _, err := newImageCache(t.TempDir()).get(ctx, "http://127.0.0.1/image.png", NewFetcher().Client); err == nil || !strings.Contains(err.Error(), "public internet") {
@@ -281,6 +287,7 @@ func TestImageFetcherRejectsPrivateNetworks(t *testing.T) {
 }
 
 func TestImageSchemaUpgradeIsAtomicAndDisabledByDefault(t *testing.T) {
+	t.Parallel()
 	for _, conflict := range []bool{false, true} {
 		t.Run(fmt.Sprint(conflict), func(t *testing.T) {
 			directory := filepath.Join(t.TempDir(), "reader")

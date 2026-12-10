@@ -17,6 +17,7 @@ import (
 )
 
 func TestOwnerForceFetchContract(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	mine := testSource(t, h.store, 1, "owner", false)
 	other := testSource(t, h.store, 2, "member", false)
@@ -89,6 +90,7 @@ func TestOwnerForceFetchContract(t *testing.T) {
 }
 
 func TestForcedFetchQueuedAndCoalesced(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "queued", false)
 	if _, err := h.store.DB.Exec("UPDATE feeds SET checked=0"); err != nil {
@@ -153,6 +155,7 @@ func TestForcedFetchQueuedAndCoalesced(t *testing.T) {
 }
 
 func TestSuggestionCategoriesDefaultAuthorizationAndAtomicity(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	ctx := context.Background()
 	available, err := h.app.catalogSettings(ctx)
@@ -236,6 +239,7 @@ func TestSuggestionCategoriesDefaultAuthorizationAndAtomicity(t *testing.T) {
 }
 
 func TestSuggestionCategorySubsetsAndPreservedSubscriptions(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "keep", false)
 	ctx := context.Background()
@@ -267,6 +271,7 @@ func TestSuggestionCategorySubsetsAndPreservedSubscriptions(t *testing.T) {
 }
 
 func TestV2MigrationPreservesDataAndStartsSuggestionsDisabled(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "reader")
 	s, err := OpenStore(dir)
 	if err != nil {
@@ -299,6 +304,7 @@ func TestV2MigrationPreservesDataAndStartsSuggestionsDisabled(t *testing.T) {
 }
 
 func TestInvitationPageAndConfiguredOriginContract(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	if w := h.request(2, "GET", "/account/invitations", nil); w.Code != 403 {
 		t.Fatal(w.Code)
@@ -349,6 +355,7 @@ func TestInvitationPageAndConfiguredOriginContract(t *testing.T) {
 }
 
 func TestPublicOriginAdversarialInputs(t *testing.T) {
+	t.Parallel()
 	for _, raw := range []string{"", "//evil.example", "http://example.org", "http://8.8.8.8", "https://user@example.org", "https://example.org/path", "https://example.org?", "https://example.org?q=x", "https://example.org#fragment", "https://example.org\n"} {
 		if _, err := PublicOrigin(raw); err == nil {
 			t.Fatal("bad origin accepted", raw)

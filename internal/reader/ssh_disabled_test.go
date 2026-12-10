@@ -7,6 +7,7 @@ package reader
 import "testing"
 
 func TestSSHDisabledBuild(t *testing.T) {
+	t.Parallel()
 	var app *App
 	listener, err := app.SSHServer("", "")
 	if listener != nil || err == nil {

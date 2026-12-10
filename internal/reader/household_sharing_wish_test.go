@@ -11,6 +11,7 @@ import (
 )
 
 func TestWishSharedShelf(t *testing.T) {
+	t.Parallel()
 	store := testStore(t)
 	feed := testSource(t, store, 2, "alice-ssh-feed", false)
 	story := entryID(t, store, feed)

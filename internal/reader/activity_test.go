@@ -23,6 +23,7 @@ func routeHits(t *testing.T, s *Store, route string) int64 {
 // Tidings measures site health per route. Nothing it stores names an account
 // or a story, whichever way a member signs in or reads.
 func TestSiteHealthIsCountedPerRouteWithoutNamingAnyone(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	feed := testSource(t, h.store, 2, "personal", false)
 	id := entryID(t, h.store, feed)
@@ -89,6 +90,7 @@ func TestSiteHealthIsCountedPerRouteWithoutNamingAnyone(t *testing.T) {
 }
 
 func TestSecurityEventsAreCounted(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	security := func() (failed, limited, rejected int64) {
 		t.Helper()
@@ -129,6 +131,7 @@ func TestSecurityEventsAreCounted(t *testing.T) {
 }
 
 func TestSharedSignInStillRejectsSuspendedAccounts(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	request := httptest.NewRequest("GET", "http://example.test/auth/shared/callback", nil)
 	var before int
@@ -157,6 +160,7 @@ func TestSharedSignInStillRejectsSuspendedAccounts(t *testing.T) {
 // Rows stored by 0.7.0 and 0.8.0, including in restored backups, go away the
 // next time the database opens. Other data is untouched.
 func TestOpeningDatabaseRemovesStoredMemberActivity(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "reader")
 	s, err := OpenStore(dir)
 	if err != nil {

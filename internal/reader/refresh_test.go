@@ -10,6 +10,7 @@ import (
 )
 
 func TestRefreshScopeAndConditionalPersistence(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	mine := testSource(t, h.store, 2, "mine", false)
 	testSource(t, h.store, 3, "not-mine", false)
@@ -48,6 +49,7 @@ func TestRefreshScopeAndConditionalPersistence(t *testing.T) {
 }
 
 func TestOnlyOneRefreshRuns(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	testSource(t, h.store, 2, "mine", false)
 	if _, err := h.store.DB.Exec("UPDATE feeds SET checked=0"); err != nil {

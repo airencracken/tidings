@@ -67,6 +67,7 @@ func (h *harness) request(uid int64, method, path string, data url.Values) *http
 }
 
 func TestRoutesAndSecurityHeaders(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "personal", false)
 	id := entryID(t, h.store, f)
@@ -103,6 +104,7 @@ func TestRoutesAndSecurityHeaders(t *testing.T) {
 }
 
 func TestAllMutationRoutesRequireCSRF(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	for _, path := range []string{"/login", "/join", "/logout", "/refresh", "/read-page", "/story/1/state", "/sources", "/sources/1/remove", "/sources/1/tags", "/sources/import", "/groups", "/groups/1", "/groups/1/delete", "/account/household", "/account/password", "/account/invite"} {
 		w := h.request(2, "POST", path, url.Values{"csrf": {"forged"}})
@@ -123,6 +125,7 @@ func TestAllMutationRoutesRequireCSRF(t *testing.T) {
 }
 
 func TestHTTPIsolationAndRoleChecks(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 1, "private-sentinel", false)
 	id := entryID(t, h.store, f)
@@ -149,6 +152,7 @@ func TestHTTPIsolationAndRoleChecks(t *testing.T) {
 }
 
 func TestReadingHTTPFlowAndExportContract(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "personal", false)
 	id := entryID(t, h.store, f)
@@ -193,6 +197,7 @@ func TestReadingHTTPFlowAndExportContract(t *testing.T) {
 }
 
 func TestLoginSignupLogoutFlow(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	w := h.request(0, "GET", "/login", nil)
 	if !strings.Contains(w.Body.String(), "Read your RSS and Atom feeds") {
@@ -238,6 +243,7 @@ func TestLoginSignupLogoutFlow(t *testing.T) {
 }
 
 func TestHTTPFeedGroupsAndTags(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "ai", false)
 	w := h.request(2, "POST", "/groups", url.Values{"name": {"My AI"}, "kind": {"tag"}, "tag": {"research"}})
@@ -266,6 +272,7 @@ func TestHTTPFeedGroupsAndTags(t *testing.T) {
 }
 
 func TestTemplateEscapesUntrustedText(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "feed", false)
 	if _, err := h.store.DB.Exec("UPDATE entries SET title=?,body=? WHERE feed_id=?", `<script>alert('x')</script>`, `<img src=x onerror=alert(1)>`, f.ID); err != nil {

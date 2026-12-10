@@ -10,6 +10,7 @@ import (
 )
 
 func TestSourceDetailsRespectVisibilityAndAllowFollowing(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	private := testSource(t, h.store, 2, "alice-private-feed", false)
 	shared := testSource(t, h.store, 1, "shared-feed", true)

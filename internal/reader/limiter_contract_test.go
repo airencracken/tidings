@@ -6,6 +6,7 @@ import (
 )
 
 func TestLimiterPreservesKnownClientAtCapacity(t *testing.T) {
+	t.Parallel()
 	var limit limiter
 	for i := range 4096 {
 		if !limit.allow(fmt.Sprint(i)) {

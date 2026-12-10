@@ -14,6 +14,7 @@ import (
 )
 
 func TestStoryNeighborsKeepFiltersAcrossPageBoundaries(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	s := h.store
 	feed := recommendationSource(t, s, 2, "radio-shelf", false)
@@ -83,6 +84,7 @@ func TestStoryNeighborsKeepFiltersAcrossPageBoundaries(t *testing.T) {
 }
 
 func TestReadingPositionAfterStoryActions(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	feed := recommendationSource(t, h.store, 2, "reading-position", false)
 	now := time.Now().Unix()
@@ -144,6 +146,7 @@ func TestReadingPositionAfterStoryActions(t *testing.T) {
 }
 
 func TestReadingPositionRejectsUnsafeReturn(t *testing.T) {
+	t.Parallel()
 	for _, target := range []string{
 		"https://evil.example/?resume=1#reading-position", "//evil.example/", "/%2f/evil.example",
 		"/account?resume=1#reading-position", "/?resume=1#something", "/?resume=0#reading-position",

@@ -22,6 +22,7 @@ func hasEntry(list []Entry, id int64) bool {
 }
 
 func TestSkipLeavesShelvesWithoutMarkingReadOrSaved(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 2, "skipping", false)
@@ -68,6 +69,7 @@ func TestSkipLeavesShelvesWithoutMarkingReadOrSaved(t *testing.T) {
 }
 
 func TestSavingASkippedStoryUnskipsIt(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	id := entryID(t, s, testSource(t, s, 2, "unskip", false))
@@ -100,6 +102,7 @@ func TestSavingASkippedStoryUnskipsIt(t *testing.T) {
 }
 
 func TestSkipStateRejectsBadFieldsValuesAndStrangers(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	id := entryID(t, h.store, testSource(t, h.store, 2, "adversarial", false))
 	path := fmt.Sprintf("/story/%d/state", id)
@@ -142,6 +145,7 @@ func TestSkipStateRejectsBadFieldsValuesAndStrangers(t *testing.T) {
 }
 
 func TestSkippedViewRouteAndLabels(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	id := entryID(t, h.store, testSource(t, h.store, 2, "routes", false))
 	empty := h.request(2, "GET", "/?view=skipped", nil)
@@ -179,6 +183,7 @@ func TestSkippedViewRouteAndLabels(t *testing.T) {
 }
 
 func TestSkipMigrationAddsColumnAndKeepsState(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "reader")
 	s, err := OpenStore(dir)
 	if err != nil {
@@ -221,6 +226,7 @@ func TestSkipMigrationAddsColumnAndKeepsState(t *testing.T) {
 }
 
 func TestSkipMigrationIsAtomic(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "reader")
 	s, err := OpenStore(dir)
 	if err != nil {
@@ -247,6 +253,7 @@ func TestSkipMigrationIsAtomic(t *testing.T) {
 }
 
 func TestSkipSurvivesExportAndRestore(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 2, "roundtrip", false)
@@ -312,6 +319,7 @@ func TestSkipSurvivesExportAndRestore(t *testing.T) {
 }
 
 func TestSkipFollowsTheStoryLifecycle(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	ctx := context.Background()
 	f := testSource(t, s, 2, "lifecycle", false)

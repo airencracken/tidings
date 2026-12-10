@@ -36,6 +36,7 @@ func podcastFixture(t *testing.T) (*harness, Feed, int64, int64) {
 }
 
 func TestParseFeedFindsEpisodes(t *testing.T) {
+	t.Parallel()
 	feed := `<?xml version="1.0"?><rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>Radio</title>
 <item><title>RSS</title><link>https://example.org/1</link><enclosure url="https://cdn.example.org/a.mp3" type="audio/mpeg" length="100"/><itunes:duration>1:02:03</itunes:duration></item>
 <item><title>Image first</title><link>https://example.org/2</link><enclosure url="https://cdn.example.org/cover.jpg" type="image/jpeg"/><media:content url="/audio/b.m4a" type="audio/x-m4a" medium="audio" duration="754"/></item>
@@ -72,6 +73,7 @@ func TestParseFeedFindsEpisodes(t *testing.T) {
 }
 
 func TestEpisodeURLRejectsAdversarialAddresses(t *testing.T) {
+	t.Parallel()
 	for _, raw := range []string{
 		"javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "data:audio/mpeg;base64,AAAA", "file:///etc/passwd",
 		"ftp://example.org/a.mp3", "blob:https://example.org/x", "vbscript:x", "about:blank", "//",
@@ -98,6 +100,7 @@ func TestEpisodeURLRejectsAdversarialAddresses(t *testing.T) {
 }
 
 func TestEpisodeDuration(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string]int64{
 		"3600": 3600, "3600.9": 3600, "45:00": 2700, "1:02:03": 3723, "01:02:03": 3723, " 95 ": 95, "0": 0, "": 0,
 		"-5": 0, "1:60": 0, "1:-1:00": 0, "1:1.5:00": 0, "NaN": 0, "Inf": 0, "1e3": 0, "1:2:3:4": 0, "abc": 0,
@@ -124,6 +127,7 @@ func TestEpisodeDuration(t *testing.T) {
 }
 
 func TestListeningInputParsing(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string]int{"1": 100, "1x": 100, "0.5": 50, "1.25": 125, "2": 200, "1.75": 175} {
 		if got, err := parseSpeed(raw); err != nil || got != want {
 			t.Errorf("speed %q gave %d %v", raw, got, err)
@@ -159,6 +163,7 @@ func TestListeningInputParsing(t *testing.T) {
 }
 
 func TestEpisodeThroughRouter(t *testing.T) {
+	t.Parallel()
 	h, _, episodeID, plain := podcastFixture(t)
 	path := fmt.Sprintf("/story/%d", episodeID)
 	w := h.request(2, http.MethodGet, path, nil)
@@ -235,6 +240,7 @@ func TestEpisodeThroughRouter(t *testing.T) {
 }
 
 func TestListeningRejectsAdversarialInput(t *testing.T) {
+	t.Parallel()
 	h, _, episodeID, plain := podcastFixture(t)
 	path := fmt.Sprintf("/story/%d/listening", episodeID)
 	cases := []struct {
@@ -284,6 +290,7 @@ func TestListeningRejectsAdversarialInput(t *testing.T) {
 }
 
 func TestListeningSpeedIsPerMember(t *testing.T) {
+	t.Parallel()
 	h, _, episodeID, _ := podcastFixture(t)
 	story := fmt.Sprintf("/story/%d", episodeID)
 	w := h.request(2, http.MethodPost, "/account/listening", url.Values{"speed": {"1.5"}, "return_to": {story}})
@@ -315,6 +322,7 @@ func TestListeningSpeedIsPerMember(t *testing.T) {
 }
 
 func TestHTTPEpisodePolicyNamesOneHost(t *testing.T) {
+	t.Parallel()
 	if got, ok := storyPolicy("http://audio.example.org/a.mp3"); !ok || got != basePolicy+"; media-src http://audio.example.org https:" {
 		t.Fatal(got)
 	}
@@ -336,6 +344,7 @@ func TestHTTPEpisodePolicyNamesOneHost(t *testing.T) {
 }
 
 func TestListeningShelfIsFiniteAndFollowsAccess(t *testing.T) {
+	t.Parallel()
 	h, feed, episodeID, _ := podcastFixture(t)
 	var stories []Entry
 	for i := range listeningPerPage + 1 {
@@ -368,6 +377,7 @@ func TestListeningShelfIsFiniteAndFollowsAccess(t *testing.T) {
 }
 
 func TestListeningSavesAreAtomicAndBounded(t *testing.T) {
+	t.Parallel()
 	h, feed, episodeID, _ := podcastFixture(t)
 	var wg sync.WaitGroup
 	for i := range 20 {
@@ -406,6 +416,7 @@ func TestListeningSavesAreAtomicAndBounded(t *testing.T) {
 }
 
 func TestListeningExportAndRestore(t *testing.T) {
+	t.Parallel()
 	h, _, episodeID, _ := podcastFixture(t)
 	if err := h.store.saveListening(t.Context(), 2, episodeID, 321, 0, time.Now()); err != nil {
 		t.Fatal(err)
@@ -465,6 +476,7 @@ func TestListeningExportAndRestore(t *testing.T) {
 }
 
 func TestEpisodeMigrationFromSchema20(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	feed := testSource(t, s, 2, "before-episodes", false)
 	entry := entryID(t, s, feed)
@@ -504,6 +516,7 @@ func TestEpisodeMigrationFromSchema20(t *testing.T) {
 }
 
 func TestRestoredStoryKeepsListeningWhenPublisherReturns(t *testing.T) {
+	t.Parallel()
 	s := testStore(t)
 	feed := recommendationSource(t, s, 2, "restored-episode", false)
 	restored := recommendationStory(t, s, feed.ID, 2, "Restored episode", time.Now())
@@ -521,6 +534,7 @@ func TestRestoredStoryKeepsListeningWhenPublisherReturns(t *testing.T) {
 }
 
 func TestEpisodeURLProperty(t *testing.T) {
+	t.Parallel()
 	schemes := []string{"https", "http", "javascript", "data", "file", "ftp", "HTTPS", "jav&#x61;script", ""}
 	hosts := []string{"example.org", "127.0.0.1", "localhost", "10.1.2.3", "[::1]", "cdn.example.net", "user@example.org", "example.org:8080", "a"}
 	property := func(seed uint64) bool {

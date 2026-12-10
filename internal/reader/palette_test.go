@@ -11,6 +11,7 @@ import (
 )
 
 func TestOwnerChoosesTheSitePalette(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	if p, err := h.store.SitePalette(t.Context()); err != nil || p != ui.Sage {
 		t.Fatal("default palette", p, err)
@@ -58,6 +59,7 @@ func TestOwnerChoosesTheSitePalette(t *testing.T) {
 }
 
 func TestSharedPageHelpersAreUsed(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	account := h.request(2, "GET", "/account", nil).Body.String()
 	if !strings.Contains(account, "Tidings JSON file, up to "+ui.Size(MaxRestoreBytes)) {
@@ -96,6 +98,7 @@ func TestSharedPageHelpersAreUsed(t *testing.T) {
 // A 0.8.0 database (schema 5, no site_palette table) gains the table when it
 // opens, keeps its data, and starts on Tidings' default palette.
 func TestSitePaletteReachesUpgradedDatabases(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "reader")
 	s, err := OpenStore(dir)
 	if err != nil {

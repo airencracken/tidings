@@ -7,6 +7,7 @@ import (
 )
 
 func TestOwnerMetricsTotalsPermissionsAndFailure(t *testing.T) {
+	t.Parallel()
 	h := webHarness(t)
 	metrics, err := h.store.Metrics(t.Context(), time.Now())
 	if err != nil || len(metrics) < 6 || metrics[0].Value != 3 {
