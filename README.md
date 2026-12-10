@@ -225,6 +225,19 @@ excerpt, the highlight is listed as not found in the current text instead of
 being lost. Selecting text needs JavaScript; typing the passage and the
 Highlights list work without it.
 
+## Muted words
+
+Open **Muted words** from the reading table to hide stories whose headline
+contains a word or phrase, everywhere or only in sources and groups you choose,
+and optionally when the feed's summary contains it. Matching ignores case and
+works on whole words in any script, so muting "cup" hides "World Cup" but not
+"cupboard"; phrases in scripts written without spaces, such as Japanese, match
+anywhere in the headline. Muted stories leave your reading pages, groups,
+household table, followed-story updates and morning edition, and each shelf
+shows how many it hid with a link to see them. Saved, skipped and search
+results still show everything. You can mute up to 50 words or phrases of up to
+60 characters and 6 words each.
+
 ## Morning edition
 
 Turn on **Morning edition** under **Your account** for a short daily page of

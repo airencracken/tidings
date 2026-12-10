@@ -17,6 +17,7 @@ type followCandidate struct {
 
 var followerVisible = strings.ReplaceAll(followedStoryAccess, "?", "f.user_id")
 var followerMuted = strings.ReplaceAll(storyMuted, "?", "f.user_id")
+var followerKeywordMuted = strings.ReplaceAll(keywordMuted, "?", "f.user_id")
 var followerOutsideKeeps = strings.ReplaceAll(outsideSourceKeeps, "?", "f.user_id")
 
 func storyFollowCandidates(ctx context.Context, tx *sql.Tx, feedID int64, now time.Time) ([]followCandidate, error) {
@@ -108,7 +109,7 @@ func recordStoryFollowUpdates(ctx context.Context, tx *sql.Tx, fid int64, articl
    WHERE previous.follow_id=f.id AND coalesce(variant.anchor_id,previous.entry_id)=?
  ) THEN 'version' ELSE ? END
  FROM entries e JOIN followed_stories f ON f.id=? WHERE e.id=?
- AND NOT `+followerMuted+` AND NOT `+followerOutsideKeeps+`
+ AND NOT `+followerMuted+` AND NOT `+followerKeywordMuted+` AND NOT `+followerOutsideKeeps+`
  ON CONFLICT(follow_id,entry_id) DO NOTHING`, article.anchor, kind, seed.id, article.id); err != nil {
 				return err
 			}

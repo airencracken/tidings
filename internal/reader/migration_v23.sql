@@ -118,3 +118,26 @@ CREATE TABLE IF NOT EXISTS morning_edition_groups (
  PRIMARY KEY(user_id,group_id)
 );
 CREATE INDEX IF NOT EXISTS morning_edition_groups_group ON morning_edition_groups(group_id);
+
+-- Muted words: per member, hide stories whose title, and optionally feed
+-- summary, contains a word or phrase, everywhere or only in chosen sources
+-- and groups. words is the phrase normalised for whole-word matching.
+CREATE TABLE IF NOT EXISTS muted_keywords (
+ id INTEGER PRIMARY KEY,
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ phrase TEXT NOT NULL CHECK(length(phrase) BETWEEN 1 AND 240),
+ words TEXT NOT NULL CHECK(length(words) BETWEEN 1 AND 240),
+ in_summary INTEGER NOT NULL DEFAULT 0 CHECK(in_summary IN(0,1)),
+ everywhere INTEGER NOT NULL DEFAULT 1 CHECK(everywhere IN(0,1)),
+ UNIQUE(user_id,words)
+);
+CREATE TABLE IF NOT EXISTS muted_keyword_scopes (
+ keyword_id INTEGER NOT NULL REFERENCES muted_keywords(id) ON DELETE CASCADE,
+ feed_id INTEGER REFERENCES feeds(id) ON DELETE CASCADE,
+ group_id INTEGER REFERENCES feed_groups(id) ON DELETE CASCADE,
+ CHECK((feed_id IS NULL)<>(group_id IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS muted_keyword_scope_feeds ON muted_keyword_scopes(keyword_id,feed_id) WHERE feed_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS muted_keyword_scope_groups ON muted_keyword_scopes(keyword_id,group_id) WHERE group_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS muted_keyword_scope_feed ON muted_keyword_scopes(feed_id) WHERE feed_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS muted_keyword_scope_group ON muted_keyword_scopes(group_id) WHERE group_id IS NOT NULL;

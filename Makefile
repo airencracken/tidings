@@ -29,6 +29,7 @@ scale:
 fuzz-smoke:
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzParseFeed$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzSavedSearchTerms$$' -fuzztime 3s -parallel 2
+	go test ./internal/reader -run '^$$' -fuzz '^FuzzMutedKeyword$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzOPML$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzDecodeExport$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzArticleMarkup$$' -fuzztime 3s -parallel 2

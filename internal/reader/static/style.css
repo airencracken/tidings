@@ -458,3 +458,12 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .edition-end form { margin: 8px 0; }
 .edition-settings fieldset { border: 0; padding: 0; margin: 8px 0; display: grid; gap: 4px; }
 .edition-groups { display: grid; gap: 2px; padding-left: 24px; }
+
+.muted-link { font-size: 14px; color: var(--muted); }
+.muted-banner { background: var(--soft); border: 1px solid var(--line); border-radius: var(--comfy-radius-small); padding: 8px 12px; margin: 0 0 12px; font-size: 14px; }
+.muted-words { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 6px; }
+.muted-words li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.muted-words .field-help { display: block; margin: 2px 0 0; }
+.mute-form fieldset { border: 0; padding: 0; margin: 8px 0; display: grid; gap: 4px; }
+.mute-scopes { display: grid; gap: 2px; padding-left: 24px; max-height: 320px; overflow-y: auto; }
+.mute-scopes .field-help { margin: 8px 0 2px; }

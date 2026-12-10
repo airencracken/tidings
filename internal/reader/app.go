@@ -97,6 +97,11 @@ type page struct {
 	SavedResults []savedSearchResult
 	// EditionPage is the morning edition; EditionSettings and EditionGroups
 	// fill its settings form and the reading table's link to it.
+	// Mutes is the muted words page. MutedCount and MutedLink tell a shelf
+	// how many stories muted words hid and where to see them.
+	Mutes           *mutesPage
+	MutedCount      int
+	MutedLink       string
 	EditionPage     *editionPage
 	EditionSettings editionSettings
 	EditionGroups   []FeedGroup
@@ -418,6 +423,9 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /story/{id}/highlights", a.addHighlight)
 	a.mux.HandleFunc("GET /highlights", a.highlightsPage)
 	a.mux.HandleFunc("GET /edition", a.edition)
+	a.mux.HandleFunc("GET /mutes", a.mutesPage)
+	a.mux.HandleFunc("POST /mutes", a.addMute)
+	a.mux.HandleFunc("POST /mutes/{id}/remove", a.removeMute)
 	a.mux.HandleFunc("POST /account/edition", a.saveEdition)
 	a.mux.HandleFunc("POST /highlights/{id}/{action}", a.changeHighlight)
 	a.mux.HandleFunc("POST /story/{id}/listening", a.saveListeningPosition)
@@ -617,7 +625,7 @@ func back(r *http.Request) string {
 	return u.RequestURI()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -640,6 +648,16 @@ func parseFilter(r *http.Request) (Filter, error) {
 	}
 	if f.View == interestView && (q.Has("page") || q.Has("cursor") || q.Has("direction")) {
 		return f, errors.New("Interest matches has one page of results")
+	}
+	switch q.Get("muted") {
+	case "":
+	case "1":
+		if len(q["muted"]) > 1 || !mutesApply(f) {
+			return f, errors.New("this shelf has no muted stories")
+		}
+		f.Muted = true
+	default:
+		return f, errors.New("invalid muted filter")
 	}
 	if len(f.Query) > 300 || len(f.Tag) > 160 {
 		return f, errors.New("search or tag is too long")
@@ -804,6 +822,15 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.fail(w, r, err)
 		return
+	}
+	p.MutedCount, err = a.Store.mutedCount(r.Context(), u.ID, f, p.Entries, p.More)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	p.MutedLink = mutedLink(f)
+	if f.Muted {
+		p.Title = "Muted stories"
 	}
 	p.Feeds, err = a.Store.Feeds(r.Context(), u.ID, false)
 	if err != nil {

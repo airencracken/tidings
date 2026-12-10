@@ -22,7 +22,9 @@ Search what you saved. The search box on Saved for later finds stories by their 
 
 Turn on a morning edition under Your account: a short daily page of what arrived since your last edition, a few stories from each of your groups picked by the sources you save from and open, and then "That's everything." Choose when a new edition starts, in your display time zone, and which groups it draws from. Editions are made when you open them; nothing is emailed.
 
-Back up your data directory before upgrading to schema 23. Schema 23 adds indexes for the Saved and Skipped shelves, fetch-politeness columns to sources, a full-text index of each member's saved stories, highlights and notes, built during the upgrade, and morning edition settings.
+Mute words and phrases. Stories whose headline, and optionally summary, contains a muted word leave your reading pages, groups, household table, followed-story updates and morning edition, everywhere or only in the sources and groups you choose. Matching ignores case and works on whole words in any script. Each shelf says how many stories it hid and links to them. Up to 50 per member.
+
+Back up your data directory before upgrading to schema 23. Schema 23 adds indexes for the Saved and Skipped shelves, fetch-politeness columns to sources, a full-text index of each member's saved stories, highlights and notes, built during the upgrade, morning edition settings, and muted words.
 
 ## 0.19.0
 

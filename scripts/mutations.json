@@ -2118,5 +2118,173 @@
     "after": "<a href=\"/edition\">Morning edition</a>",
     "package": "./internal/reader",
     "run": "^TestMorningEditionThroughRouter$"
+  },
+  {
+    "name": "muted words match whole words",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "\t\tif rule.match.matches(titleField) {",
+    "after": "\t\tif strings.Contains(titleField, strings.TrimSpace(rule.match.Words)) {",
+    "package": "./internal/reader",
+    "run": "^TestMutedKeywordsMatchWholeWordsAcrossScripts$"
+  },
+  {
+    "name": "muted words check summaries only when asked",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "\t\tif rule.summary {\n",
+    "after": "\t\tif true {\n",
+    "package": "./internal/reader",
+    "run": "^TestMutedKeywordsMatchWholeWordsAcrossScripts$"
+  },
+  {
+    "name": "muted words in unspaced scripts match anywhere",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "return !unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Thai)\n\t})\n\treturn readingInterest",
+    "after": "return true\n\t})\n\treturn readingInterest",
+    "package": "./internal/reader",
+    "run": "^TestMutedKeywordsMatchWholeWordsAcrossScripts$"
+  },
+  {
+    "name": "muted words are limited in length",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "utf8.RuneCountInString(phrase) > maxMutedKeywordLen",
+    "after": "utf8.RuneCountInString(phrase) > maxMutedKeywordLen*2",
+    "package": "./internal/reader",
+    "run": "^TestCleanMutedKeywordLimits$"
+  },
+  {
+    "name": "muted phrases are limited in words",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "len(strings.Fields(words)) > maxMutedKeywordWord",
+    "after": "len(strings.Fields(words)) > maxMutedKeywordWord*2",
+    "package": "./internal/reader",
+    "run": "^TestCleanMutedKeywordLimits$"
+  },
+  {
+    "name": "members keep at most 50 muted words",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "\tif count >= maxMutedKeywords {",
+    "after": "\tif count >= maxMutedKeywords*2 {",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsRejectAdversarialInput$"
+  },
+  {
+    "name": "a phrase is muted once",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "\tif twice {\n\t\treturn errMutedKeywordTwice",
+    "after": "\tif false {\n\t\treturn errMutedKeywordTwice",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsRejectAdversarialInput$"
+  },
+  {
+    "name": "scoped mutes need a source or group",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "if !everywhere && len(feeds)+len(groups) == 0 ||",
+    "after": "if false ||",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsRejectAdversarialInput$"
+  },
+  {
+    "name": "scoped mutes name only the member's sources",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "\t\t\tif !ok {\n\t\t\t\treturn errMutedScope\n\t\t\t}\n\t\t\tif _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO muted_keyword_scopes(keyword_id,feed_id)",
+    "after": "\t\t\tif false {\n\t\t\t\treturn errMutedScope\n\t\t\t}\n\t\t\tif _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO muted_keyword_scopes(keyword_id,feed_id)",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsRejectAdversarialInput$"
+  },
+  {
+    "name": "scoped mutes name only the member's groups",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "\t\t\tif !ok {\n\t\t\t\treturn errMutedScope\n\t\t\t}\n\t\t\tif _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO muted_keyword_scopes(keyword_id,group_id)",
+    "after": "\t\t\tif false {\n\t\t\t\treturn errMutedScope\n\t\t\t}\n\t\t\tif _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO muted_keyword_scopes(keyword_id,group_id)",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsRejectAdversarialInput$"
+  },
+  {
+    "name": "muted words are private",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "FROM muted_keywords k WHERE k.user_id=? AND ` + keywordApplies",
+    "after": "FROM muted_keywords k WHERE k.user_id>=? AND ` + keywordApplies",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsThroughRouter$"
+  },
+  {
+    "name": "source scopes limit a mute",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "(k.everywhere=1 OR EXISTS(SELECT 1 FROM muted_keyword_scopes sc WHERE sc.keyword_id=k.id AND (sc.feed_id=e.feed_id",
+    "after": "(1 OR EXISTS(SELECT 1 FROM muted_keyword_scopes sc WHERE sc.keyword_id=k.id AND (sc.feed_id=e.feed_id",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsSummaryAndScopes$"
+  },
+  {
+    "name": "group scopes follow group members",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "(kg.tag='' AND EXISTS(SELECT 1 FROM feed_group_members km WHERE km.group_id=kg.id AND km.feed_id=e.feed_id))",
+    "after": "(kg.tag='' AND 0)",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsSummaryAndScopes$"
+  },
+  {
+    "name": "group scopes follow group tags",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "OR (kg.tag<>'' AND kg.user_id IS NOT NULL AND EXISTS(",
+    "after": "OR (0 AND EXISTS(",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsSummaryAndScopes$"
+  },
+  {
+    "name": "reading shelves hide muted stories",
+    "file": "internal/reader/store.go",
+    "before": "where += \" AND NOT \" + storyMuted + \" AND NOT \" + keywordMuted",
+    "after": "where += \" AND NOT \" + storyMuted + \" AND 1\"",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsThroughRouter$"
+  },
+  {
+    "name": "the muted view shows only muted stories",
+    "file": "internal/reader/store.go",
+    "before": "\t\tif f.Muted {\n\t\t\twhere += \" AND \" + keywordMuted",
+    "after": "\t\tif f.Muted {\n\t\t\twhere += \" AND 1+?\"",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsThroughRouter$"
+  },
+  {
+    "name": "muted counts are capped",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "`+where+` LIMIT ?)`,",
+    "after": "`+where+` LIMIT ?*10)`,",
+    "package": "./internal/reader",
+    "run": "^TestMutedCountIsBoundedAndCheapWithoutMutes$"
+  },
+  {
+    "name": "members without muted words skip counting",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "err != nil || !has {",
+    "after": "err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestMutedCountIsBoundedAndCheapWithoutMutes$"
+  },
+  {
+    "name": "saved and search ignore muted words",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "\tcase storySearchView, \"saved\", \"skipped\", sourceReviewView, interestView:\n\t\treturn false",
+    "after": "\tcase interestView:\n\t\treturn false",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsRejectAdversarialInput$"
+  },
+  {
+    "name": "only the owner removes a mute",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "`DELETE FROM muted_keywords WHERE id=? AND user_id=?`",
+    "after": "`DELETE FROM muted_keywords WHERE id=? AND user_id>=?`",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsThroughRouter$"
+  },
+  {
+    "name": "muted word scopes save atomically",
+    "file": "internal/reader/muted_keywords.go",
+    "before": "\t\t\tif _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO muted_keyword_scopes(keyword_id,group_id) VALUES(?,?)`, id, group); err != nil {\n\t\t\t\treturn err",
+    "after": "\t\t\tif _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO muted_keyword_scopes(keyword_id,group_id) VALUES(?,?)`, id, group); err != nil {\n\t\t\t\treturn tx.Commit()",
+    "package": "./internal/reader",
+    "run": "^TestMutedWordsSchemaAndAtomicity$"
   }
 ]

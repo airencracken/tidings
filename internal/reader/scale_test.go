@@ -250,7 +250,7 @@ func scaleExtraPages(f *scaleFixture, uid int64) []string {
 	if err := f.h.store.saveEditionSettings(context.Background(), User{ID: uid}, editionSettings{Enabled: true, StartMinute: 360, EveryGroup: true}); err != nil {
 		panic(err)
 	}
-	return []string{
+	pages := []string{
 		// The morning edition draws a few stories from each of the member's
 		// groups.
 		"/edition",
@@ -259,6 +259,23 @@ func scaleExtraPages(f *scaleFixture, uid int64) []string {
 		"/?view=saved&q=harbour", "/?view=saved&q=lantern+granite", "/?view=saved&q=harb",
 		"/?view=saved&q=remember", "/?view=saved&q=zzzz", "/?view=saved&q=the&page=10",
 	}
+	// Muted words: unless TIDINGS_SCALE_NOMUTES is set, the member mutes
+	// eight words, two only in chosen groups and one in summaries too, so
+	// every shelf above pays for them and counts what they hid.
+	if os.Getenv("TIDINGS_SCALE_NOMUTES") == "" {
+		ctx := context.Background()
+		for i, word := range []string{"storm", "election", "football", "budget", "thunder", "quarry", "falcon", "ember"} {
+			var groups []int64
+			if i < 2 {
+				groups = f.groups[uid][:1]
+			}
+			if err := f.h.store.addMutedKeyword(ctx, uid, word, i == 2, len(groups) == 0, nil, groups); err != nil {
+				panic(err)
+			}
+		}
+		pages = append(pages, "/?view=all&muted=1", "/?muted=1")
+	}
+	return pages
 }
 
 func scaleExtraPlans(_ *scaleFixture, uid int64) []scaleQuery {

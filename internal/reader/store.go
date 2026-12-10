@@ -168,6 +168,8 @@ type Filter struct {
 	Reverse                   bool
 	// Since and Until, when set, keep stories published in [Since, Until).
 	Since, Until int64
+	// Muted shows only the stories the member's muted words hide.
+	Muted bool
 }
 
 func OpenStore(dir string) (store *Store, failure error) {
@@ -520,8 +522,13 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 	switch f.View {
 	case storySearchView, "saved", "skipped":
 	default:
-		where += " AND NOT " + storyMuted
-		args = append(args, uid, uid, uid, uid, uid)
+		if f.Muted {
+			where += " AND " + keywordMuted
+			args = append(args, uid)
+		} else {
+			where += " AND NOT " + storyMuted + " AND NOT " + keywordMuted
+			args = append(args, uid, uid, uid, uid, uid, uid)
+		}
 		if f.View == sourceReviewView {
 			// Only sources with keep phrases can have unclear stories.
 			where += " AND e.feed_id IN (SELECT feed_id FROM source_keeps WHERE user_id=? AND phrases<>'[]') AND " + outsideSourceKeeps
