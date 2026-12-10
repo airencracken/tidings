@@ -4,6 +4,12 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.20.1
+
+Tidings 0.20.0 was tagged but never published, so 0.20.1 is the first release of this series and contains everything listed under 0.20.0. Its binaries are built with Go 1.26.12, which fixes the standard library vulnerabilities GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052. GO-2026-7038, in encoding/json, is fixed only in Go 1.27.5; govulncheck finds no path from Tidings to it. If you build from source, use Go 1.26.12 or later on 1.26, or 1.27.5 or later on 1.27.
+
+This release uses Comfylib 0.15.1.
+
 ## 0.20.0
 
 Send a story to someone in your household with a short note. It waits on their From your people shelf, and they can read that story without following its source. Recipients can dismiss it, senders can withdraw it until it is opened, and anyone can turn off receiving stories under Your account. The SSH reader and the reading-shelf API (`shelf=shared`) include the new shelf, and personal exports list the stories you sent and received.

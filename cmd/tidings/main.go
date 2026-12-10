@@ -26,7 +26,7 @@ import (
 	"github.com/gofrs/flock"
 )
 
-var version = "0.20.0"
+var version = "0.20.1"
 
 var instanceCommands = map[string]bool{"setup": true, "create-owner": true, "set-password": true, "backup": true, "restore": true}
 var serviceSettings = []string{
