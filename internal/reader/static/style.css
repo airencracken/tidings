@@ -56,7 +56,7 @@ input, select { display: block; width: 100%; min-width: 0; border: 1px solid var
 label { display: block; font-size: 13px; font-weight: 650; margin: 18px 0 6px; }
 label input, label select { margin-top: 7px; }
 input::placeholder { color: var(--muted); opacity: .9; }
-input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green); flex-shrink: 0; margin: 0; }
+input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-color: var(--green); flex-shrink: 0; margin: 0; padding: 0; }
 .checkbox { display: flex; align-items: center; gap: 12px; margin: 24px 0; }
 :focus-visible { outline: 3px solid var(--comfy-accent); outline-offset: 4px; }
 .skip-link { position: absolute; top: -80px; left: 12px; padding: 10px; background: var(--paper); z-index: 5; }
@@ -467,3 +467,8 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .mute-form fieldset { border: 0; padding: 0; margin: 8px 0; display: grid; gap: 4px; }
 .mute-scopes { display: grid; gap: 2px; padding-left: 24px; max-height: 320px; overflow-y: auto; }
 .mute-scopes .field-help { margin: 8px 0 2px; }
+.mutes-page h1 { margin-top: 0; }
+.mutes-page .unmute { white-space: nowrap; }
+.mute-form fieldset .checkbox, .edition-settings fieldset .checkbox { margin: 6px 0; }
+.mute-form > .checkbox, .edition-settings > .checkbox { margin: 14px 0; }
+.mute-form legend, .edition-settings legend { font-size: 13px; font-weight: 650; padding: 0; margin: 12px 0 4px; }
