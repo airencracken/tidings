@@ -1450,16 +1450,16 @@
   {
     "name": "only episode pages allow media",
     "file": "internal/reader/podcasts.go",
-    "before": "\tif address == \"\" {\n\t\treturn policy, false",
-    "after": "\tif address == \"\" {\n\t\treturn policy + \"; media-src https:\", true",
+    "before": "\tif address == \"\" {\n\t\treturn basePolicy, false",
+    "after": "\tif address == \"\" {\n\t\treturn basePolicy + \"; media-src https:\", true",
     "package": "./internal/reader",
     "run": "^TestHTTPEpisodePolicyNamesOneHost$"
   },
   {
     "name": "plain HTTP media names one host",
     "file": "internal/reader/podcasts.go",
-    "before": "media = \"http://\" + host + \" https:\"",
-    "after": "media = \"http:\" + host[:0] + \" https:\"",
+    "before": "sources = []string{origin, \"https:\"}",
+    "after": "sources = []string{\"http:\", \"https:\"}",
     "package": "./internal/reader",
     "run": "^TestHTTPEpisodePolicyNamesOneHost$"
   },
@@ -1472,18 +1472,10 @@
     "run": "^TestHTTPEpisodePolicyNamesOneHost$"
   },
   {
-    "name": "podcast policy hosts refuse CSP separators",
+    "name": "addresses csp.Origin refuses drop the player",
     "file": "internal/reader/podcasts.go",
-    "before": "if c != '-' && !hostChar(c) {",
-    "after": "if c != '-' && c != ';' && !hostChar(c) {",
-    "package": "./internal/reader",
-    "run": "^TestStoryPolicyRefusesHostsThatEndMediaSrc$"
-  },
-  {
-    "name": "podcast policy ports are decimal and in range",
-    "file": "internal/reader/podcasts.go",
-    "before": "n < 1 || n > 65535",
-    "after": "n < 0 || n > 65536",
+    "before": "\torigin, err := csp.Origin(address)\n\tif err != nil {\n\t\treturn basePolicy, false",
+    "after": "\torigin, err := csp.Origin(address)\n\tif err != nil {\n\t\treturn basePolicy, true",
     "package": "./internal/reader",
     "run": "^TestStoryPolicyRefusesHostsThatEndMediaSrc$"
   },
@@ -1498,8 +1490,8 @@
   {
     "name": "episode addresses must be nameable in the media policy",
     "file": "internal/reader/podcasts.go",
-    "before": "if _, ok := mediaHost(u.Host); !ok {",
-    "after": "if _, ok := mediaHost(u.Host); ok && !ok {",
+    "before": "if _, err := csp.Origin(clean); err != nil {",
+    "after": "if _, err := csp.Origin(clean); err != nil && false {",
     "package": "./internal/reader",
     "run": "^TestEpisodeURLRefusesHostsThatCannotBeNamedInPolicy$"
   },

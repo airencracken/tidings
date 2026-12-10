@@ -8,13 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/airencracken/comfylib/admin"
-	"github.com/airencracken/comfylib/analytics"
-	"github.com/airencracken/comfylib/apiscope"
-	"github.com/airencracken/comfylib/displaytime"
-	"github.com/airencracken/comfylib/problem"
-	"github.com/airencracken/comfylib/suite"
-	"github.com/airencracken/comfylib/twofactor"
 	"html/template"
 	"io"
 	"log/slog"
@@ -26,9 +19,17 @@ import (
 	"sync"
 	"time"
 
+	"github.com/airencracken/comfylib/admin"
+	"github.com/airencracken/comfylib/analytics"
+	"github.com/airencracken/comfylib/apiscope"
 	"github.com/airencracken/comfylib/autobackup"
 	"github.com/airencracken/comfylib/clientip"
+	"github.com/airencracken/comfylib/csp"
+	"github.com/airencracken/comfylib/displaytime"
+	"github.com/airencracken/comfylib/problem"
+	"github.com/airencracken/comfylib/suite"
 	"github.com/airencracken/comfylib/token"
+	"github.com/airencracken/comfylib/twofactor"
 	"github.com/airencracken/comfylib/ui"
 )
 
@@ -298,6 +299,9 @@ func (a *App) cookie(w http.ResponseWriter, name, value string, age int) {
 // basePolicy is the Content-Security-Policy for every response. Story pages
 // with a podcast episode extend it with media-src; see storyPolicy.
 const basePolicy = "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+
+// baseCSP is basePolicy parsed, for pages that widen one directive.
+var baseCSP = csp.MustParse(basePolicy)
 
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", basePolicy)

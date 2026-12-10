@@ -9,13 +9,14 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"path"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/airencracken/comfylib/csp"
 )
 
 const (
@@ -67,14 +68,10 @@ func episodeURL(raw, base string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	u, err := url.Parse(clean)
-	if err != nil {
-		return "", false
-	}
 	if !publicWebAddress(clean) {
 		return "", false
 	}
-	if _, ok := mediaHost(u.Host); !ok {
+	if _, err := csp.Origin(clean); err != nil {
 		return "", false
 	}
 	return clean, true
@@ -393,100 +390,29 @@ func restoreListening(ctx context.Context, tx *sql.Tx, uid int64, items []listen
 	return nil
 }
 
-// storyPolicy is the Content-Security-Policy for a story page. Pages with an
-// episode may load media from the publisher; every other page keeps the
-// default policy with no media sources at all. The second result reports
-// whether the episode may play inline: an address whose host is not a plain
-// DNS name or IP literal never reaches the header, and its page gets no
-// player, because a feed could otherwise end media-src early and add
-// directives of its own.
+// storyPolicy widens the base policy's media-src for one episode: any
+// HTTPS host, since publishers redirect through tracking and CDN hosts, and
+// for a plain HTTP episode its own origin too. csp.Origin and With refuse an
+// address that cannot be named safely in the header, such as a host that
+// would end the directive; the page then drops the player and keeps the
+// base policy.
 func storyPolicy(address string) (string, bool) {
-	policy := basePolicy
 	if address == "" {
-		return policy, false
+		return basePolicy, false
 	}
-	u, err := url.Parse(address)
-	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Opaque != "" || u.User != nil {
-		return policy, false
+	origin, err := csp.Origin(address)
+	if err != nil {
+		return basePolicy, false
 	}
-	host, ok := mediaHost(u.Host)
-	if !ok {
-		return policy, false
+	sources := []string{"https:"}
+	if strings.HasPrefix(origin, "http://") {
+		sources = []string{origin, "https:"}
 	}
-	media := "https:"
-	if u.Scheme == "http" {
-		// Allow only this publisher's host over plain HTTP; redirects to
-		// HTTPS hosts stay covered by https:.
-		media = "http://" + host + " https:"
+	policy, err := baseCSP.With("media-src", sources...)
+	if err != nil {
+		return basePolicy, false
 	}
-	return policy + "; media-src " + media, true
-}
-
-// hostChar reports whether c is an ASCII letter or digit.
-func hostChar(c byte) bool {
-	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9'
-}
-
-// mediaHost validates a URL host for use as a CSP host-source: a DNS name of
-// letters, digits and inner hyphens, an IPv4 literal, or a bracketed IPv6
-// literal without a zone, each with an optional decimal port. It returns the
-// host in lower case. Anything else, including characters CSP treats as
-// separators, wildcards or quotes, is refused.
-func mediaHost(raw string) (string, bool) {
-	if raw == "" || len(raw) > 262 {
-		return "", false
-	}
-	name, port := raw, ""
-	if strings.HasPrefix(raw, "[") {
-		end := strings.IndexByte(raw, ']')
-		if end < 0 {
-			return "", false
-		}
-		name, port = raw[:end+1], raw[end+1:]
-		ip, err := netip.ParseAddr(name[1 : len(name)-1])
-		if err != nil || !ip.Is6() || ip.Zone() != "" {
-			return "", false
-		}
-	} else {
-		if i := strings.LastIndexByte(raw, ':'); i >= 0 {
-			name, port = raw[:i], raw[i:]
-		}
-		if !dnsName(name) {
-			return "", false
-		}
-	}
-	if port != "" {
-		digits := strings.TrimPrefix(port, ":")
-		if digits == port || digits == "" || len(digits) > 5 || strings.Trim(digits, "0123456789") != "" {
-			return "", false
-		}
-		if n, err := strconv.Atoi(digits); err != nil || n < 1 || n > 65535 {
-			return "", false
-		}
-	}
-	return strings.ToLower(name + port), true
-}
-
-// dnsName reports whether s is a DNS name or IPv4 literal made only of
-// letters, digits, dots and hyphens, with labels of 1 to 63 characters that
-// neither start nor end with a hyphen. A single trailing dot is refused
-// because CSP host-sources do not allow it.
-func dnsName(s string) bool {
-	if s == "" || len(s) > 253 {
-		return false
-	}
-	for _, label := range strings.Split(s, ".") {
-		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-			return false
-		}
-		for i := 0; i < len(label); i++ {
-			c := label[i]
-			if c != '-' && !hostChar(c) {
-				return false
-			}
-		}
-	}
-	return true
+	return policy.String(), true
 }
 
 // saveListeningPosition stores a position sent while an episode plays.
