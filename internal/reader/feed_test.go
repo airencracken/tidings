@@ -236,6 +236,7 @@ func TestFetchCanceled(t *testing.T) {
 }
 
 func TestWebURLKeepsInternationalHostsAndRefusesPrivateOnes(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string]string{
 		"https://Bücher.example.org/feed":        "https://xn--bcher-kva.example.org/feed",
 		"https://bücher.example.org:443/a?b=c#d": "https://xn--bcher-kva.example.org:443/a?b=c",

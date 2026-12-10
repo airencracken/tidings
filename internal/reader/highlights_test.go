@@ -611,6 +611,7 @@ func TestLocateQuoteEdgeCases(t *testing.T) {
 // breaks, trailing spaces, extra blank lines and the byte order mark go, and
 // both limits hold.
 func TestNotesAreCleanedLikeEveryComfyNote(t *testing.T) {
+	t.Parallel()
 	for _, clean := range []struct {
 		name  string
 		fn    func(string) (string, error)
