@@ -1,7 +1,7 @@
 PORT ?= 8085
 .DEFAULT_GOAL := help
 
-.PHONY: help demo build run test check test-mutations test-browser fuzz-smoke scale
+.PHONY: help demo build run test check check-base test-mutations test-mutation-shard test-browser fuzz-smoke scale
 help:
 	@printf 'Tidings\n\n  make demo [PORT=9000]  Disposable demo with sample stories and logins\n  make build             Build the standalone server\n  make run               Run your instance using TIDINGS_* settings\n  make check             Formatting, vet, race tests, and mutations\n  make test-browser      Browser checks\n  make fuzz-smoke        Feed and OPML parser fuzzing\n  make scale             Time reading pages on a 200,000-story household\n'
 demo:
@@ -12,16 +12,31 @@ run:
 	go run ./cmd/tidings serve
 test:
 	go test -race ./...
-check: test-suite-assets test-config test-cli
+# check is check-base and test-mutations, run CHECK_JOBS steps at a time with
+# each step's output printed whole. CI runs check-base and the mutation
+# shards in parallel jobs instead.
+CHECK_JOBS ?= 4
+check:
+	@$(MAKE) --no-print-directory -j$(CHECK_JOBS) --output-sync=target check-base test-mutations
+check-base: test-suite-assets test-config test-cli
 	python3 scripts/comfy.py test-containers
 	python3 scripts/release/test_config.py
 	python3 scripts/test_project.py
+	python3 scripts/test_mutation_shard.py
 	test -z "$$(gofmt -l cmd internal deploy scripts/demo)"
 	go vet ./...
 	go test -race ./...
-	python3 scripts/comfy.py mutate scripts/mutations.json scripts/audit-mutations.json
 test-mutations:
 	python3 scripts/comfy.py mutate scripts/mutations.json scripts/audit-mutations.json
+# Shard MUTATION_SHARD=I/N of the entries test-mutations tests; shards 0 to
+# N-1 together test every entry once. See scripts/mutation_shard.py.
+test-mutation-shard:
+	@dir=$$(mktemp -d) || exit 1; \
+		table=$$(python3 scripts/mutation_shard.py "$(MUTATION_SHARD)" "$$dir" scripts/mutations.json scripts/audit-mutations.json); \
+		status=$$?; \
+		if [ "$$status" -eq 0 ]; then python3 scripts/comfy.py mutate "$$table"; status=$$?; fi; \
+		rm -r -- "$$dir" || exit 1; \
+		exit "$$status"
 test-browser: build
 	node scripts/browser/check.mjs
 scale:
