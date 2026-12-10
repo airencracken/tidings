@@ -93,7 +93,9 @@ type page struct {
 
 	Highlights       []highlight
 	HighlightStories []highlightStory
-	ArticleHTML      template.HTML
+	// SavedResults is a page of the member's saved search on the Saved page.
+	SavedResults []savedSearchResult
+	ArticleHTML  template.HTML
 	// Podcast listening: the Listening shelf, and on a story page the
 	// member's saved position and playback speed in percent.
 	Listening         []listeningEpisode
@@ -181,6 +183,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		},
 		"article":         renderArticle,
 		"storyLocation":   storyLocation,
+		"lower":           strings.ToLower,
 		"cleanLink":       CleanArticleURL,
 		"catalogLocation": catalogLocation,
 		"catalogCategory": func(f catalogFilter, category string, group bool) string {
@@ -765,6 +768,10 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	p.Groups, err = a.Store.Groups(r.Context(), u)
 	if err != nil {
 		a.fail(w, r, err)
+		return
+	}
+	if f.View == "saved" && f.Query != "" {
+		a.savedSearchPage(w, r, p)
 		return
 	}
 	p.Entries, p.More, err = a.Store.Entries(r.Context(), u.ID, f)

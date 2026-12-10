@@ -28,6 +28,7 @@ scale:
 	TIDINGS_SCALE=1 go test ./internal/reader -run '^TestScale' -count=1 -v -timeout 30m
 fuzz-smoke:
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzParseFeed$$' -fuzztime 3s -parallel 2
+	go test ./internal/reader -run '^$$' -fuzz '^FuzzSavedSearchTerms$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzOPML$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzDecodeExport$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzArticleMarkup$$' -fuzztime 3s -parallel 2

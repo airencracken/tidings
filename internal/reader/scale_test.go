@@ -246,9 +246,20 @@ type scaleQuery struct {
 
 // scaleExtraPages and scaleExtraPlans name pages and queries added by later
 // features, so they are measured with the rest.
-func scaleExtraPages(*scaleFixture, int64) []string { return nil }
+func scaleExtraPages(*scaleFixture, int64) []string {
+	return []string{
+		// Saved search: a common word, a two-word search, a prefix, a note
+		// word, and a word nothing contains.
+		"/?view=saved&q=harbour", "/?view=saved&q=lantern+granite", "/?view=saved&q=harb",
+		"/?view=saved&q=remember", "/?view=saved&q=zzzz", "/?view=saved&q=the&page=10",
+	}
+}
 
-func scaleExtraPlans(*scaleFixture, int64) []scaleQuery { return nil }
+func scaleExtraPlans(_ *scaleFixture, uid int64) []scaleQuery {
+	return []scaleQuery{
+		{"saved search", `SELECT i.entry_id,bm25(saved_search,4.0,1.0,2.0,2.0) FROM saved_search JOIN saved_search_items i ON i.id=saved_search.rowid WHERE saved_search MATCH ? AND i.user_id=?`, []any{`"harbour"*`, uid}},
+	}
+}
 
 func scalePlan(t *testing.T, s *Store, q string, args ...any) string {
 	t.Helper()

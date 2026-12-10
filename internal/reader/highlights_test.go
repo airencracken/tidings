@@ -392,7 +392,7 @@ func TestHighlightsExportAndRestore(t *testing.T) {
 
 func TestHighlightMigrationFromSchema19(t *testing.T) {
 	s := testStore(t)
-	if _, err := s.DB.Exec("DROP TABLE highlights; PRAGMA user_version=19"); err != nil {
+	if _, err := s.DB.Exec(dropSavedSearch + "DROP TABLE highlights; PRAGMA user_version=19"); err != nil {
 		t.Fatal(err)
 	}
 	dir := s.Directory

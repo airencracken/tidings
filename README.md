@@ -225,6 +225,16 @@ excerpt, the highlight is listed as not found in the current text instead of
 being lost. Selecting text needs JavaScript; typing the passage and the
 Highlights list work without it.
 
+## Searching what you saved
+
+The search box on **Saved for later** looks through the titles of stories you
+saved, the text you saved (your full-story copy when you fetched one, otherwise
+the feed's text), and your highlights and notes. Each result says where it
+matched, with a short excerpt. Every word must appear somewhere in the story's
+saved text, highlights or notes, word beginnings count, and accents and case are
+ignored, so "cafe" finds "Café" and "garden" finds "gardening". Highlights stay
+searchable after you unsave a story. Search is private to your account.
+
 ## Podcasts
 
 When a feed attaches an audio file to a story, the story page shows a player

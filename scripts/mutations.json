@@ -1814,5 +1814,149 @@
     "after": "`INSERT INTO group_feeds(feed_id,category) SELECT ?1,category FROM group_feeds WHERE 0 AND feed_id=?2 ON CONFLICT",
     "package": "./internal/reader",
     "run": "^TestHouseholdMoveNeedsAnOwner$"
+  },
+  {
+    "name": "saved search folds case and diacritics",
+    "file": "internal/reader/saved_search.go",
+    "before": "strings.FieldsFunc(foldSearch(raw),",
+    "after": "strings.FieldsFunc(raw,",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchTermsNeutraliseQuerySyntax$"
+  },
+  {
+    "name": "saved search caps its words",
+    "file": "internal/reader/saved_search.go",
+    "before": "if len(terms) == savedSearchMaxWords {",
+    "after": "if len(terms) == savedSearchMaxWords*10 {",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchTermsNeutraliseQuerySyntax$"
+  },
+  {
+    "name": "saved search matches word beginnings",
+    "file": "internal/reader/saved_search.go",
+    "before": "parts[i] = `\"` + term + `\"*`",
+    "after": "parts[i] = `\"` + term + `\"`",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFindsTitlesTextHighlightsAndNotes$"
+  },
+  {
+    "name": "saved search needs every word",
+    "file": "internal/reader/saved_search.go",
+    "before": "\tif len(terms) > 1 {\n\t\tfor _, term := range terms {",
+    "after": "\tif false {\n\t\tfor _, term := range terms {",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFindsTitlesTextHighlightsAndNotes$"
+  },
+  {
+    "name": "saved search is private to the member",
+    "file": "internal/reader/saved_search.go",
+    "before": "WHERE saved_search MATCH ? AND i.user_id=?),",
+    "after": "WHERE saved_search MATCH ? AND ?>0),",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFindsTitlesTextHighlightsAndNotes$"
+  },
+  {
+    "name": "saved search names note matches",
+    "file": "internal/reader/saved_search.go",
+    "before": "if part := excerpt(note, terms, false); part != nil && !noteHit {",
+    "after": "if part := excerpt(quote, terms, false); part != nil && !noteHit {",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFindsTitlesTextHighlightsAndNotes$"
+  },
+  {
+    "name": "saved search shows story text only for saved stories",
+    "file": "internal/reader/saved_search.go",
+    "before": "\t\tif r.Saved {\n",
+    "after": "\t\tif true {\n",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFollowsChanges$"
+  },
+  {
+    "name": "excerpts match from the start of words",
+    "file": "internal/reader/saved_search.go",
+    "before": "if strings.HasPrefix(folded, term) {",
+    "after": "if strings.Contains(folded, term) {",
+    "package": "./internal/reader",
+    "run": "^TestExcerptMarksMatchesAroundTheFirstHit$"
+  },
+  {
+    "name": "excerpts are trimmed around the match",
+    "file": "internal/reader/saved_search.go",
+    "before": "\tif !whole {\n\t\tfrom = words[first].start",
+    "after": "\tif whole {\n\t\tfrom = words[first].start",
+    "package": "./internal/reader",
+    "run": "^TestExcerptMarksMatchesAroundTheFirstHit$"
+  },
+  {
+    "name": "saved search pages stay bounded",
+    "file": "internal/reader/saved_search.go",
+    "before": "if page < 0 || page > savedSearchMaxPage {",
+    "after": "if page > savedSearchMaxPage {",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchAdversarialQueriesNeverFail$"
+  },
+  {
+    "name": "unsaving removes a story from saved search",
+    "file": "internal/reader/migration_v23.sql",
+    "before": "WHEN NEW.saved=0 AND OLD.saved=1 BEGIN",
+    "after": "WHEN 0 BEGIN",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFollowsChanges$"
+  },
+  {
+    "name": "full-story copies are searched",
+    "file": "internal/reader/migration_v23.sql",
+    "before": "saved_search_copy_added AFTER INSERT ON article_copies BEGIN",
+    "after": "saved_search_copy_added AFTER INSERT ON article_copies WHEN 0 BEGIN",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFollowsChanges$"
+  },
+  {
+    "name": "saved search prefers the member's copy",
+    "file": "internal/reader/migration_v23.sql",
+    "before": "CASE WHEN i.highlight_id=0 THEN coalesce(c.body,e.body) ELSE",
+    "after": "CASE WHEN i.highlight_id=0 THEN e.body ELSE",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFollowsChanges$"
+  },
+  {
+    "name": "edited notes are searched",
+    "file": "internal/reader/migration_v23.sql",
+    "before": "AFTER UPDATE OF quote,note ON highlights BEGIN",
+    "after": "AFTER UPDATE OF quote ON highlights BEGIN",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFollowsChanges$"
+  },
+  {
+    "name": "edited stories are searched",
+    "file": "internal/reader/migration_v23.sql",
+    "before": "WHEN OLD.title IS NOT NEW.title OR OLD.body IS NOT NEW.body BEGIN",
+    "after": "WHEN 0 BEGIN",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFollowsChanges$"
+  },
+  {
+    "name": "removed highlights leave saved search",
+    "file": "internal/reader/migration_v23.sql",
+    "before": "BEGIN\n DELETE FROM saved_search_items WHERE highlight_id=OLD.id;",
+    "after": "BEGIN\n SELECT 1;",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchFollowsChanges$"
+  },
+  {
+    "name": "schema 23 indexes existing saved stories",
+    "file": "internal/reader/migration_v23.sql",
+    "before": "SELECT user_id,entry_id FROM states WHERE saved=1;",
+    "after": "SELECT user_id,entry_id FROM states WHERE 0;",
+    "package": "./internal/reader",
+    "run": "^TestSchema23AddsSavedSearchWithBackfillAtomically$"
+  },
+  {
+    "name": "the Saved page has one search box",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{if ne .Filter.View \"saved\"}}<div class=\"search-row\">",
+    "after": "{{if true}}<div class=\"search-row\">",
+    "package": "./internal/reader",
+    "run": "^TestSavedSearchThroughRouter$"
   }
 ]

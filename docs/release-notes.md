@@ -18,7 +18,9 @@ Stories keep their real publication dates when a feed writes them as `Mon, 2 Jan
 
 Fetching is politer. Checks are spread out so sources added together drift apart, a failing source waits longer between tries (up to six hours) and its error says how long, a publisher's `Retry-After` holds even for **Refresh feeds** and **Fetch all feeds now**, `410 Gone` stops checks until your host refreshes all sources, and when three fetches in a row end at the same public address through permanent redirects, a source moves there itself only within the same site (same host, `https` upgrade, or `www.`). Other addresses are shown on the source with **Use the new address**, for the subscriber's own subscription or an owner's household listing. A moved source starts fresh and joins any existing source at that address. After downtime, scheduled checks catch up 60 sources a minute, most overdue first.
 
-Back up your data directory before upgrading to schema 23. Schema 23 adds indexes for the Saved and Skipped shelves and fetch-politeness columns to sources.
+Search what you saved. The search box on Saved for later finds stories by their title, the text you saved, and your highlights and notes, says which of those matched, and shows a short excerpt with the words marked. Accents and case are ignored and word beginnings count. Search is private to each member. On the 200,000-story test household it answers in 1 to 8 ms.
+
+Back up your data directory before upgrading to schema 23. Schema 23 adds indexes for the Saved and Skipped shelves, fetch-politeness columns to sources, and a full-text index of each member's saved stories, highlights and notes, built during the upgrade.
 
 ## 0.19.0
 

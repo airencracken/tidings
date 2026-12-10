@@ -272,7 +272,7 @@ func TestV2MigrationPreservesDataAndStartsSuggestionsDisabled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.Exec("DROP TABLE article_copies;DROP INDEX states_skipped;ALTER TABLE states DROP COLUMN skipped;ALTER TABLE subscription_tags DROP COLUMN position;ALTER TABLE household_tags DROP COLUMN position;ALTER TABLE users DROP COLUMN keyboard_shortcuts;ALTER TABLE entries DROP COLUMN body_html;ALTER TABLE feeds DROP COLUMN next_check;ALTER TABLE feeds DROP COLUMN poll_interval;ALTER TABLE feeds DROP COLUMN failures;ALTER TABLE entries DROP COLUMN image_url;DROP TABLE instance_options;DROP TABLE catalog_categories; PRAGMA user_version=2; INSERT INTO users(username,password,owner) VALUES('existing','hash',1)"); err != nil {
+	if _, err := s.DB.Exec(dropSavedSearch + "DROP TABLE article_copies;DROP INDEX states_skipped;ALTER TABLE states DROP COLUMN skipped;ALTER TABLE subscription_tags DROP COLUMN position;ALTER TABLE household_tags DROP COLUMN position;ALTER TABLE users DROP COLUMN keyboard_shortcuts;ALTER TABLE entries DROP COLUMN body_html;ALTER TABLE feeds DROP COLUMN next_check;ALTER TABLE feeds DROP COLUMN poll_interval;ALTER TABLE feeds DROP COLUMN failures;ALTER TABLE entries DROP COLUMN image_url;DROP TABLE instance_options;DROP TABLE catalog_categories; PRAGMA user_version=2; INSERT INTO users(username,password,owner) VALUES('existing','hash',1)"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {
