@@ -72,6 +72,9 @@ class MutationShardTest(unittest.TestCase):
             self.assertEqual([int(x) for x in matrix[1].split(",")], list(range(count)), workflow)
             self.assertIn('make test-mutation-shard MUTATION_SHARD="${{ matrix.shard }}/${{ matrix.shards }}" || exit 1',
                           text, workflow)
+            # comfy.py runs the pinned Comfylib's tooling, which a fresh
+            # runner has only after the modules are downloaded.
+            self.assertRegex(text, r"run: go mod download \|\| exit 1\n\s+- name: Mutations, shard ", workflow)
 
 
 if __name__ == "__main__":
