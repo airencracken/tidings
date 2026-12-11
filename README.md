@@ -356,7 +356,12 @@ Every reason a link stops working gives the same "This link has expired or is
 no longer available" page: it expired, you or the owner revoked it, the owner
 turned sharing by link off, you can no longer open the story (for example after
 unfollowing its source), or your account was suspended or removed. Suspension
-revokes your working links for good. Tidings does not delete old stories, so a
+revokes your working links for good. Changing your own password keeps your
+links, because they are stories you chose to publish rather than ways to sign
+in; an owner resetting your password with `tidings set-password`, the way to
+recover an account, revokes them, since whoever had the account could have
+shared stories with it. **Revoke all my links** on **Your share links** stops
+every working link you made at once. Tidings does not delete old stories, so a
 link does not end because a story ages; a story removed from the database
 takes its links with it.
 
@@ -380,6 +385,7 @@ Owners have an **Admin** link in the main navigation:
 - **Household members:** suspend, resume or remove a member. At least one active
   owner must remain. To reset a forgotten password, run
   `tidings set-password --username NAME` on the server. There is no email.
+  A reset also revokes the member's working share links.
 - **Household sources:** the shared sources behind the household table. Create
   household feed groups under **Feed groups**.
 - **Suggested sources** lets owners choose which of the 42 catalog categories

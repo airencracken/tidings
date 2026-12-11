@@ -890,3 +890,71 @@ func TestStoryShareableBy(t *testing.T) {
 	}
 	check("after the sharer unfollows the source", f.story, 2, false)
 }
+
+// Changing your own password keeps your share links; an account recovery
+// with ResetPassword revokes your working links, and only yours, in the same
+// transaction as the new password.
+func TestPasswordChangeKeepsLinksAndResetRevokesThem(t *testing.T) {
+	t.Parallel()
+	f := newShareFixture(t)
+	s := f.h.store
+	tok := f.makeLink(t, 2, nil)
+	if w := f.h.request(2, http.MethodPost, "/account/password", url.Values{"current": {testPassword}, "password": {"another quiet morning"}, "confirm": {"another quiet morning"}}); w.Code != http.StatusSeeOther {
+		t.Fatalf("password change: %d", w.Code)
+	}
+	if visit(f.h, http.MethodGet, tok).Code != http.StatusOK {
+		t.Fatal("an ordinary password change stopped a share link")
+	}
+	if _, err := s.DB.Exec("INSERT INTO subscriptions(user_id,feed_id) VALUES(3,?)", f.feed); err != nil {
+		t.Fatal(err)
+	}
+	_, bobs := storeLink(t, s, 3, f.story, time.Now(), time.Now().Add(time.Hour))
+	expired, _ := storeLink(t, s, 2, f.story, time.Now().Add(-48*time.Hour), time.Now().Add(-24*time.Hour))
+	if err := s.ResetPassword(t.Context(), "alice", "short"); err == nil {
+		t.Fatal("a short password was accepted")
+	}
+	if visit(f.h, http.MethodGet, tok).Code != http.StatusOK {
+		t.Fatal("a failed reset revoked a share link")
+	}
+	if err := s.ResetPassword(t.Context(), "alice", "a recovered quiet morning"); err != nil {
+		t.Fatal(err)
+	}
+	if visit(f.h, http.MethodGet, tok).Code != http.StatusNotFound {
+		t.Fatal("an account reset kept a share link working")
+	}
+	if visit(f.h, http.MethodGet, bobs).Code != http.StatusOK {
+		t.Fatal("resetting alice's password stopped bob's link")
+	}
+	if got, err := s.shareLinks().Lookup(t.Context(), expired.Key); err != nil || !got.Revoked.IsZero() {
+		t.Fatalf("the reset touched an expired link: %+v %v", got.Revoked, err)
+	}
+}
+
+func TestRevokeAllMyShareLinks(t *testing.T) {
+	t.Parallel()
+	f := newShareFixture(t)
+	s := f.h.store
+	first, second := f.makeLink(t, 2, nil), f.makeLink(t, 2, nil)
+	if _, err := s.DB.Exec("INSERT INTO subscriptions(user_id,feed_id) VALUES(3,?)", f.feed); err != nil {
+		t.Fatal(err)
+	}
+	_, bobs := storeLink(t, s, 3, f.story, time.Now(), time.Now().Add(time.Hour))
+	if !strings.Contains(f.h.request(2, http.MethodGet, "/shared/links", nil).Body.String(), "Revoke all my links") {
+		t.Fatal("the list has no revoke-all action")
+	}
+	if w := f.h.request(2, http.MethodPost, "/shared/links/revoke-all", url.Values{"csrf": {"forged"}}); w.Code != http.StatusForbidden {
+		t.Fatalf("revoke all without CSRF: %d", w.Code)
+	}
+	w := f.h.request(2, http.MethodPost, "/shared/links/revoke-all", nil)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/shared/links?notice=links-revoked" {
+		t.Fatalf("revoke all: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	for _, tok := range []string{first, second} {
+		if visit(f.h, http.MethodGet, tok).Code != http.StatusNotFound {
+			t.Fatal("revoke all left a link working")
+		}
+	}
+	if visit(f.h, http.MethodGet, bobs).Code != http.StatusOK {
+		t.Fatal("revoke all stopped another member's link")
+	}
+}

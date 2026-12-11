@@ -58,7 +58,24 @@ func (s *Store) CreateOwner(ctx context.Context, username, password string) erro
 	return err
 }
 
+// SetPassword changes a member's password, as the member does under Your
+// account. It signs out every session and, through a trigger, revokes the
+// reading token, but keeps the member's share links: those are stories the
+// member chose to publish, not ways to sign in.
 func (s *Store) SetPassword(ctx context.Context, username, password string) error {
+	return s.setPassword(ctx, username, password, false)
+}
+
+// ResetPassword is SetPassword for recovering an account, as
+// "tidings set-password" does when a member has lost their password or it
+// may be known to someone else. It also revokes the member's working share
+// links in the same transaction, since whoever had the account could have
+// published stories with it.
+func (s *Store) ResetPassword(ctx context.Context, username, password string) error {
+	return s.setPassword(ctx, username, password, true)
+}
+
+func (s *Store) setPassword(ctx context.Context, username, password string, revokeLinks bool) error {
 	if err := ValidateCredentials(username, password); err != nil {
 		return err
 	}
@@ -84,6 +101,13 @@ func (s *Store) SetPassword(ctx context.Context, username, password string) erro
 	}
 	if _, err = tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE username=?)", username); err != nil {
 		return err
+	}
+	if revokeLinks {
+		now := time.Now().Unix()
+		if _, err = tx.ExecContext(ctx, `UPDATE share_links SET revoked_at=max(?,created_at)
+ WHERE user_id=(SELECT id FROM users WHERE username=?) AND revoked_at IS NULL AND expires_at>?`, now, username, now); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

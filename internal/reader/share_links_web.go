@@ -309,6 +309,17 @@ func (a *App) shareLinksPage(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, p, http.StatusOK)
 }
 
+// revokeAllShareLinks stops every working link the member made, for a
+// member who wants a clean slate, such as after changing a password they
+// think someone else knew.
+func (a *App) revokeAllShareLinks(w http.ResponseWriter, r *http.Request) {
+	if _, err := a.links.RevokeMember(r.Context(), current(r).User.ID); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/shared/links?notice=links-revoked", http.StatusSeeOther)
+}
+
 // ownerShareLinks fills the admin page's share link section: the switch and
 // every member's working links.
 func (a *App) ownerShareLinks(r *http.Request, p *page) error {

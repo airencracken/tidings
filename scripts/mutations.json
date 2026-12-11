@@ -2574,5 +2574,45 @@
     "after": "AND EXISTS(SELECT 1 FROM users WHERE id=?)`,\n\t\tmember, entry,",
     "package": "./internal/reader",
     "run": "^TestStoryShareableBy$"
+  },
+  {
+    "name": "recovering an account revokes the member's share links",
+    "file": "internal/reader/auth.go",
+    "before": "\tif revokeLinks {\n",
+    "after": "\tif false && revokeLinks {\n",
+    "package": "./internal/reader",
+    "run": "^TestPasswordChangeKeepsLinksAndResetRevokesThem$"
+  },
+  {
+    "name": "an ordinary password change keeps share links",
+    "file": "internal/reader/auth.go",
+    "before": "return s.setPassword(ctx, username, password, false)",
+    "after": "return s.setPassword(ctx, username, password, true)",
+    "package": "./internal/reader",
+    "run": "^TestPasswordChangeKeepsLinksAndResetRevokesThem$"
+  },
+  {
+    "name": "an account reset revokes only working share links",
+    "file": "internal/reader/auth.go",
+    "before": "AND revoked_at IS NULL AND expires_at>?`, now, username, now)",
+    "after": "AND revoked_at IS NULL AND (expires_at>? OR 1)`, now, username, now)",
+    "package": "./internal/reader",
+    "run": "^TestPasswordChangeKeepsLinksAndResetRevokesThem$"
+  },
+  {
+    "name": "tidings set-password revokes the member's share links",
+    "file": "cmd/tidings/setup.go",
+    "before": "err = s.ResetPassword(context.Background(), *username, secret)",
+    "after": "err = s.SetPassword(context.Background(), *username, secret)",
+    "package": "./cmd/tidings",
+    "run": "^TestSetPasswordRevokesShareLinks$"
+  },
+  {
+    "name": "revoke all stops the member's own share links",
+    "file": "internal/reader/share_links_web.go",
+    "before": "a.links.RevokeMember(r.Context(), current(r).User.ID)",
+    "after": "a.links.RevokeMember(r.Context(), 0)",
+    "package": "./internal/reader",
+    "run": "^TestRevokeAllMyShareLinks$"
   }
 ]

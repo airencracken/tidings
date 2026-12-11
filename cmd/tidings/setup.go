@@ -88,7 +88,9 @@ func accountCommand(command string, args []string, in io.Reader, out io.Writer, 
 	if command == "create-owner" {
 		err = s.CreateOwner(context.Background(), *username, secret)
 	} else {
-		err = s.SetPassword(context.Background(), *username, secret)
+		// The command is how an owner recovers an account, so it also
+		// revokes the member's share links.
+		err = s.ResetPassword(context.Background(), *username, secret)
 	}
 	if err != nil {
 		return err

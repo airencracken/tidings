@@ -150,3 +150,43 @@ func TestInterestProvidersReachService(t *testing.T) {
 		}
 	}
 }
+
+// set-password is how an owner recovers an account, so it revokes the
+// member's working share links along with the new password.
+func TestSetPasswordRevokesShareLinks(t *testing.T) {
+	dir := t.TempDir()
+	data := filepath.Join(dir, "data")
+	t.Setenv("TIDINGS_DATA_DIR", data)
+	args := os.Args
+	t.Cleanup(func() { os.Args = args })
+	s, err := reader.OpenStore(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.CreateOwner(context.Background(), "host", "quiet mornings and books"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.DB.Exec(`INSERT INTO feeds(id,url,title) VALUES(1,'https://example.org/f','F');
+INSERT INTO entries(id,feed_id,key,title,url,body,published) VALUES(1,1,'k','T','https://example.org/s','',1);
+INSERT INTO share_links(entry_id,user_id,prefix,digest,created_at,expires_at) SELECT 1,id,'abcdefghijkl','` + strings.Repeat("a", 64) + `',1,4102444800 FROM users`); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	password := filepath.Join(dir, "password")
+	if err = os.WriteFile(password, []byte("a brand new quiet morning"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	os.Args = []string{"tidings", "set-password", "--username", "host", "--password-file", password}
+	if err = run(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = reader.OpenStore(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var working int
+	if err = s.DB.QueryRow("SELECT count(*) FROM share_links WHERE revoked_at IS NULL").Scan(&working); err != nil || working != 0 {
+		t.Fatalf("set-password left %d working share links: %v", working, err)
+	}
+}

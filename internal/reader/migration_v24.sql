@@ -22,8 +22,12 @@ CREATE INDEX IF NOT EXISTS share_links_entry ON share_links(entry_id,created_at 
 
 -- Suspending a member ends their working links for good, in the same
 -- transaction as the suspension, as reading tokens end. Reinstating the
--- member does not bring them back.
-CREATE TRIGGER IF NOT EXISTS share_links_suspended AFTER UPDATE OF password,suspended ON users
+-- member does not bring them back. Unlike reading tokens, an ordinary
+-- password change keeps share links: they are stories the member chose to
+-- publish, not credentials. Recovering an account with "tidings
+-- set-password" revokes them in Store.ResetPassword, and a member can
+-- revoke all their own links at once from Your share links.
+CREATE TRIGGER IF NOT EXISTS share_links_suspended AFTER UPDATE OF suspended ON users
 WHEN NEW.suspended=1 AND OLD.suspended IS NOT NEW.suspended
 BEGIN
  UPDATE share_links SET revoked_at=max(unixepoch(),created_at)
