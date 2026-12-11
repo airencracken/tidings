@@ -383,8 +383,36 @@ Owners have an **Admin** link in the main navigation:
 
 - **Invitations:** each link admits one person. Choose the expiry in days.
   The default is seven days. Leave it blank or enter zero for no expiry.
-  There is no public sign-up.
-- **Household members:** suspend, resume or remove a member. At least one active
+  An invitation always makes an account at once, without approval.
+- **Requests to join:** off by default, so Tidings stays invitation-only. Tick
+  **Let people ask to join** in the members panel to let anybody ask at
+  `/ask`; the sign-in page then links there. A request is a username, a
+  password (12 characters or more) and a message to the owners of up to 500
+  characters. It makes a pending account that can do nothing: signing in
+  with it shows only "Your request is waiting for an owner to approve it",
+  with buttons to sign out or withdraw the request. A pending account gets
+  no session, reading token, share links, sent stories, household table,
+  morning edition or SSH reader, and nobody can pick it under **Send to
+  someone**. Owners see a count beside **Admin** and the queue in the
+  members panel, with each username, message and request time, and choose
+  **Approve** or **Decline**. Approval makes an ordinary member, never an
+  owner; their entry in the panel then says who approved them and when,
+  with their message. Declining deletes the account and frees the username.
+  Requests nobody answers are deleted after 30 days. Tidings sends no
+  email, so check the badge.
+
+  | Setting | Who can make an account |
+  | --- | --- |
+  | Off (the default) | Only people with an invitation |
+  | **Let people ask to join** on | Anybody can ask, an owner approves each one; invitations still skip approval |
+
+  **Limits on requests** sets how many requests may wait at once (default
+  50, 1 to 1000; beyond it the form says requests are paused) and how many
+  one visitor's network may send an hour (default 5, 1 to 60). Changes
+  apply at once. `tidings set-password` works on a pending account and
+  leaves it pending.
+- **Household members:** suspend, resume or remove a member. Pending
+  requests are answered in the queue above the list instead. At least one active
   owner must remain. To reset a forgotten password, run
   `tidings set-password --username NAME` on the server. There is no email.
   A reset also revokes the member's working share links.

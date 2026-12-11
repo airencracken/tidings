@@ -14,6 +14,7 @@ Read feeds and manage your subscriptions from the web or SSH.
 
 @menu
 * Start the service::
+* Requests to join::
 * Reading preferences::
 * Followed stories::
 * Reading packs::
@@ -34,6 +35,18 @@ tidings set-password --username alice
 @end example
 
 The password command prompts for a new local account password without echoing it.
+
+@node Requests to join
+@chapter Requests to join
+
+Tidings is invitation-only unless an owner ticks Let people ask to join in the members panel under Admin.
+Then anybody can ask at /ask, linked from the sign-in page, with a username, a password of 12 characters or more and a message to the owners of up to 500 characters.
+That makes a pending account, which can do nothing until an owner approves it: signing in shows only the waiting page, with Sign out and Withdraw and delete my request.
+A pending account gets no session, reading token, share links, sent stories, household table, morning edition or SSH reader.
+Owners see a count beside Admin and choose Approve or Decline in the queue. Approval makes an ordinary member, never an owner, and records who approved them and when.
+Declining deletes the account; requests nobody answers are deleted after 30 days. Invitations still make accounts at once, without approval.
+Limits on requests sets how many may wait at once (default 50, 1 to 1000) and how many one network may send an hour (default 5, 1 to 60).
+tidings set-password works on a pending account and leaves it pending. Tidings sends no email about requests.
 
 @node Reading preferences
 @chapter Reading preferences
