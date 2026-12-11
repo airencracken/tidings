@@ -4,6 +4,14 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## Unreleased
+
+Share a story by link with someone who has no account. Open a story, choose **Share by link**, pick how long it works (1 day, 1 week, 1 month, 3 months or 1 year), add a note and any of your highlights, and copy the link, which is shown once. The visitor sees the full story if you fetched it with **Get full story**, otherwise a preview with the feed's summary, plus your note, your chosen highlights, your username, the expiry and a link to the original article; never pictures, and nothing else about your household. Your links are listed on the story and under **Your share links**, where you can revoke them. A story can have 10 working links at a time and each member 100. Owners see every member's working links under **Admin**, can revoke any, and can turn sharing by link off, which stops every existing link until it is back on. Suspending a member revokes their links. Personal exports list your share links without the links themselves.
+
+For the person who runs the server: this release upgrades the database to schema 24, adding the `share_links` table and the `outside_sharing` setting (on). Stop Tidings and back up the data directory before upgrading; older versions refuse to open the upgraded database. Sharing by link needs `TIDINGS_BASE_URL`. The public page is `GET /share/{token}`, outside the signed-in area; if a proxy limits which paths reach Tidings, let `/share/` through. Visits are rate limited per client network, so set `TIDINGS_TRUSTED_PROXIES` correctly behind a proxy.
+
+This release uses Comfylib 0.16.0.
+
 ## 0.20.1
 
 Tidings 0.20.0 was tagged but never published, so 0.20.1 is the first release of this series and contains everything listed under 0.20.0. Its binaries are built with Go 1.27.5, which fixes the standard library vulnerabilities GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052. If you build from source, use Go 1.26.12 or later on 1.26, or 1.27.5 or later on 1.27.

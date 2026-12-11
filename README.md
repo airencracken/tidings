@@ -322,8 +322,9 @@ can download another pack from the next page of your shelf.
 Under **Your account** you can download your subscriptions as OPML or all your
 reading data, including subscriptions, tags, groups, reading markers, text
 from stories you marked, your highlights and notes, podcast listening positions
-and speed, and the stories you sent or received with their notes.
-Importing a file never recreates stories passed between members. Small downloads are a single JSON file. For a large
+and speed, the stories you sent or received with their notes, and the share
+links you made (their stories, notes and dates, never the links themselves).
+Importing a file never recreates stories passed between members or share links. Small downloads are a single JSON file. For a large
 ZIP download, unzip it and merge the numbered JSON files in order.
 Each import supports up to 16 MiB, 10,000 marked stories, 2,000 sources and 100
 groups.
@@ -331,6 +332,43 @@ Your existing choices win when they conflict. Exports never include passwords
 or other members' data.
 
 Whoever runs the server can read everything in its database.
+
+## Share a story by link
+
+To show a story to someone who has no account, open it and choose **Share by
+link**. Choose how long the link works (1 day, 1 week, 1 month, 3 months or 1
+year; 1 week unless you pick another), add a note if you like, and tick any of
+your highlights on that story to include. The link is shown once, with a
+**Copy link** button; Tidings keeps only a fingerprint of it, so it cannot show
+it again. If you lose it, make another and revoke the first.
+
+Whoever opens the link sees the headline, the publisher, the publication date,
+your note, the highlights you chose, your username, when the link stops working
+and **Read the original article**. If you fetched the full story with **Get
+full story**, they see that text, cleaned the same way Tidings shows it to you;
+otherwise they see the feed's own summary. Pictures in the article are left
+out: the page loads nothing from other sites, and Tidings' image cache stays
+for signed-in readers. Nothing else about your household is shown: no other
+members, groups, tags, reading state or other stories. The page sends no
+referrer, asks search engines not to index it, and runs no script.
+
+Every reason a link stops working gives the same "This link has expired or is
+no longer available" page: it expired, you or the owner revoked it, the owner
+turned sharing by link off, you can no longer open the story (for example after
+unfollowing its source), or your account was suspended or removed. Suspension
+revokes your working links for good. Tidings does not delete old stories, so a
+link does not end because a story ages; a story removed from the database
+takes its links with it.
+
+A story can have 10 working links at a time across the household, and each
+member up to 100. Your links to a story are listed on its page, and **Your
+share links** (linked from **Stories you sent**) lists all of them with
+**Revoke** buttons. Revoked and expired links stay listed so you can see what
+you shared and when it stopped.
+
+Links look like `https://reader.example/share/tdl_...`. The `tdl_` start tells
+them apart from `tds_` reading tokens. Sharing by link needs `TIDINGS_BASE_URL`
+set to the instance's public address. Visits are limited per client network.
 
 ## For owners
 
@@ -357,6 +395,10 @@ Owners have an **Admin** link in the main navigation:
   household immediately, including ones not yet due, failing ones, and ones
   the publisher called gone. It still waits for a publisher's `Retry-After`.
 - **Site colours:** the palette everyone sees unless they pick their own.
+- **Sharing by link:** on by default. Turn it off to stop members making links
+  and to stop every existing link working until you turn it back on; links
+  still expire on their own dates meanwhile. The section lists every member's
+  working links, and you can revoke any of them.
 - **Instance metrics:** member, source and story totals, sources with errors,
   database size and backup status, plus site health: requests, errors and
   response times per kind of page, and counts of failed sign-ins. Tidings does

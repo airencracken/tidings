@@ -64,6 +64,14 @@ Highlights on those stories appear as marks with a notes section at the
 end of each chapter.
 
 @node Restore rehearsal
+@chapter Share links
+
+Open a story and choose Share by link to make a link someone without an account can open until it expires: 1 day, 1 week (the default), 1 month, 3 months or 1 year.
+The visitor sees the story, your note, the highlights you chose and your username; the full text only if you fetched it, otherwise the feed summary, and never pictures.
+The link starts with tdl_ and is shown once. Your share links, linked from Stories you sent, lists and revokes them.
+The owner can revoke any link and turn sharing by link off under Admin, which stops every link until it is turned back on.
+Suspending a member revokes their links. Sharing by link needs TIDINGS_BASE_URL.
+
 @chapter Restore rehearsal
 
 @example
