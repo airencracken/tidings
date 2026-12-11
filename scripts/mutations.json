@@ -170,8 +170,8 @@
   {
     "name": "story shelf learns from repeated reading activity",
     "file": "internal/reader/reading_habits.go",
-    "before": "if term.count >= 2 {",
-    "after": "if term.count >= 3 {",
+    "before": "if term.count >= 2 && !covered[key]",
+    "after": "if term.count >= 3 && !covered[key]",
     "package": "./internal/reader",
     "run": "^TestRecommendationsStartWithExistingReadingMarkers$"
   },
@@ -217,8 +217,8 @@
   },
   {
     "name": "source matches share the skip feedback",
-    "file": "internal/reader/app.go",
-    "before": "a.Store.skipFeedback(r.Context(), u.ID, interests, time.Now())",
+    "file": "internal/reader/recommendations.go",
+    "before": "s.skipFeedback(ctx, uid, interests, now)",
     "after": "error(nil)",
     "package": "./internal/reader",
     "run": "^TestCatalogMatchesExplicitInterestsAndUsesSkips$"
@@ -290,8 +290,8 @@
   {
     "name": "interest search excludes feeds with no headlines",
     "file": "internal/reader/interest_search.go",
-    "before": "if err != nil || len(result.Feed.Entries) == 0 {",
-    "after": "if err != nil {",
+    "before": "if len(result.Feed.Entries) == 0 {",
+    "after": "if false {",
     "package": "./internal/reader",
     "run": "^TestInterestDiscoveryFlow$"
   },
@@ -825,9 +825,9 @@
   },
   {
     "name": "polled hosts have one request in flight",
-    "file": "internal/reader/app.go",
-    "before": "gates[u.Hostname()] = make(chan struct{}, 1)",
-    "after": "gates[u.Hostname()] = make(chan struct{}, 2)",
+    "file": "internal/reader/scheduling.go",
+    "before": "i, ok := index[host]",
+    "after": "i, ok := index[host+f.URL]",
     "package": "./internal/reader",
     "run": "^TestRefreshHostConcurrency$"
   },
@@ -2514,8 +2514,8 @@
   {
     "name": "visitors see the full story only from a cached copy",
     "file": "internal/reader/share_links_web.go",
-    "before": "\tif e.FullStory {\n\t\tcard.Body",
-    "after": "\tif !e.FullStory {\n\t\tcard.Body",
+    "before": "} else if e.FullStory {",
+    "after": "} else if !e.FullStory {",
     "package": "./internal/reader",
     "run": "^TestShareLinkVisitorSeesFullStoryWhenCached$"
   },
@@ -2902,5 +2902,53 @@
     "after": "if false {\n\t\t\t\t\t\twish.Fatalln",
     "package": "./internal/reader",
     "run": "^TestWishSSHAuthenticatesAndNavigates$"
+  },
+  {
+    "name": "finder ignores feed language",
+    "file": "internal/reader/finder.go",
+    "before": "v.Language != \"\" && v.Language != item.Language",
+    "after": "false",
+    "package": "./internal/reader",
+    "run": "^TestFinderRoutesAndPrivacy$"
+  },
+  {
+    "name": "finder reveals another reader’s subscriptions",
+    "file": "internal/reader/finder.go",
+    "before": "a.Store.Feeds(ctx, uid, false)",
+    "after": "a.Store.Feeds(ctx, 2, false)",
+    "package": "./internal/reader",
+    "run": "^TestFinderSimilarSourceScope$"
+  },
+  {
+    "name": "comparison allows duplicate choices",
+    "file": "internal/reader/finder_compare.go",
+    "before": "err != nil || seen[address]",
+    "after": "err != nil",
+    "package": "./internal/reader",
+    "run": "^TestFinderCompareFollowAndRollback$"
+  },
+  {
+    "name": "starter choice can repeat",
+    "file": "internal/reader/starters.go",
+    "before": "delete(allowed, name)",
+    "after": "// duplicate choice accepted",
+    "package": "./internal/reader",
+    "run": "^TestStarterSchemaAndSelection$"
+  },
+  {
+    "name": "headline phrases degrade into isolated words",
+    "file": "internal/reader/reading_habits.go",
+    "before": "term.count >= 2 && !covered[key]",
+    "after": "term.count >= 2 && (!covered[key] || key == \"landscape\")",
+    "package": "./internal/reader",
+    "run": "^TestLearnedPhraseAndPin$"
+  },
+  {
+    "name": "slow publisher blocks others",
+    "file": "internal/reader/scheduling.go",
+    "before": "const slots = 4",
+    "after": "const slots = 1",
+    "package": "./internal/reader",
+    "run": "^TestPublisherQueueProgress$"
   }
 ]

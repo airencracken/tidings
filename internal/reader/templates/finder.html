@@ -1,0 +1,114 @@
+{{define "finder"}}
+{{$v := .Finder}}
+<div class="page-heading">
+  <div><h1>{{.Title}}</h1></div>
+  <a href="{{if $v.Comparing}}/discover{{else}}/sources{{end}}">{{if $v.Comparing}}Discover more{{else}}Your sources{{end}}</a>
+</div>
+{{if not $v.Comparing}}
+<section class="paper finder-search" aria-label="Find sources">
+  <form action="/discover" method="get" class="finder-row" role="search">
+    {{if $v.Like}}
+    <input type="hidden" name="like" value="{{$v.Like}}">
+    <a href="/discover?language={{urlquery $v.Language}}">Search for a different topic</a>
+    {{else}}
+    <label>Topic or publisher
+      <input type="search" name="q" maxlength="200" value="{{$v.Query}}" placeholder="Try home lab, film photography or Quanta">
+    </label>
+    {{end}}
+    <label>Language
+      <select name="language">
+        <option value="" {{if not $v.Language}}selected{{end}}>All languages</option>
+        <option value="English" {{if eq $v.Language "English"}}selected{{end}}>English</option>
+        {{range .CatalogLanguages}}{{if ne . "English"}}<option value="{{.}}" {{if eq . $v.Language}}selected{{end}}>{{.}}</option>{{end}}{{end}}
+      </select>
+    </label>
+    <button>{{if $v.Like}}Update similar sources{{else}}Search directory{{end}}</button>
+  </form>
+  {{if and (not $v.Query) (or (not $v.Like) $v.Topics)}}
+  <div class="finder-ideas">
+    {{if $v.Topics}}
+      {{range $v.Topics}}<a href="/discover?q={{urlquery .}}&amp;language={{urlquery $v.Language}}">{{.}}</a>{{end}}
+    {{else}}
+      <a href="/discover?q=home+lab&amp;language={{urlquery $v.Language}}">Home lab</a><a href="/discover?q=photography&amp;language={{urlquery $v.Language}}">Photography</a>
+      <a href="/discover?q=music&amp;language={{urlquery $v.Language}}">Music</a><a href="/discover?q=space&amp;language={{urlquery $v.Language}}">Space</a><a href="/discover?q=long+reads&amp;language={{urlquery $v.Language}}">Long reads</a>
+    {{end}}
+  </div>
+  {{end}}
+  {{if and $v.Query .InterestSearchEnabled}}
+  <form class="finder-web" method="post" action="/sources/search">
+    {{template "interest-form-context" .}}
+    <input type="hidden" name="interest" value="{{$v.Query}}">
+    <span>Send “{{$v.Query}}” to the selected provider</span>
+    {{template "interest-provider-picker" .}}
+    <button class="button secondary small">Search the web</button>
+  </form>
+  {{end}}
+  <details class="finder-sites">
+    <summary>Find feeds on websites you like</summary>
+    <form method="post" action="/discover/compare">
+      {{template "interest-form-context" .}}
+      <input type="hidden" name="website" value="1">
+      <label>Paste up to six website, article or feed addresses, one per line
+        <textarea required rows="4" name="sites" maxlength="12300" placeholder="example.org&#10;https://example.net/blog" spellcheck="false"></textarea>
+      </label>
+      <p class="field-help">Tidings will check those sites for RSS or Atom feeds. You can review the headlines before following.</p>
+      <button type="submit">Check websites</button>
+    </form>
+  </details>
+</section>
+{{end}}
+
+<section class="finder-results" aria-labelledby="find-title">
+  <div class="catalog-heading">
+    <h2 id="find-title">{{if $v.Comparing}}Recent headlines{{else if $v.Similar}}More like {{$v.Similar}}{{else if $v.Query}}Results for “{{$v.Query}}”{{else}}Ideas for your reading list{{end}}</h2>
+    {{if not $v.Comparing}}<a href="/sources?catalog=1{{if $v.Query}}&amp;catalog_q={{urlquery $v.Query}}{{end}}#suggested-sources">Browse all languages</a>{{end}}
+  </div>
+  {{if $v.Suggestions}}
+  {{if not $v.Comparing}}<p class="field-help">Showing sources you don’t follow. Pick up to six on this page to compare headlines or follow together.</p>{{end}}
+  <form data-finder method="post" action="{{if $v.Comparing}}/discover/follow{{else}}/discover/compare{{end}}">
+    {{template "interest-form-context" .}}
+    {{if $v.Websites}}<input type="hidden" name="website" value="1">{{end}}
+    <div class="finder-grid">
+      {{range $v.Suggestions}}
+      <article class="paper finder-card">
+        <small>{{if .Category}}{{.Category}} · {{end}}{{.Host}}{{if and .Language (ne .Language "English")}} · {{.Language}}{{end}}</small>
+        <h3>{{.Title}}</h3>
+        {{if .Description}}<p>{{.Description}}</p>{{end}}
+        {{if .Reason}}<small>{{.Reason}}</small>{{end}}
+        {{if .Failed}}<p class="feed-error">No recent stories found. Check the address or try again later.</p>
+        {{else}}
+          {{if .Headlines}}
+          <ol>{{range .Headlines}}<li><a href="{{cleanLink .URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a> <time datetime="{{isoDate .Published}}">{{date .Published}}</time></li>{{end}}</ol>
+          {{end}}
+          {{if .Following}}<span>Already following</span>{{else}}
+          <label class="check"><input name="pick" value="{{.URL}}" type="checkbox" {{if $v.Comparing}}checked{{end}}> Select <span class="sr-only">{{.Title}}</span></label>
+          {{end}}
+        {{end}}
+      </article>
+      {{end}}
+    </div>
+    {{if or (not $v.Comparing) $v.CanFollow}}
+    <div class="finder-actions paper">
+      <span data-finder-count role="status"></span>
+      {{if $v.Comparing}}
+        <label>Optional tags<input name="tags" placeholder="weekend, ideas"></label>
+        <button>Follow selected</button>
+      {{else}}
+        <button>Compare headlines</button>
+        <button class="button secondary" formaction="/discover/follow">Follow selected</button>
+      {{end}}
+    </div>
+    {{end}}
+  </form>
+  {{else}}
+  <p>No new sources found. Try a shorter topic, change the language or check a website above.</p>
+  {{end}}
+  {{if or $v.Previous $v.Next}}
+  <nav class="pagination" aria-label="Discovery results">
+    {{if $v.Previous}}<a href="{{$v.Previous}}">Previous</a>{{end}}
+    <span>{{$v.Total}} sources</span>
+    {{if $v.Next}}<a href="{{$v.Next}}">Next</a>{{end}}
+  </nav>
+  {{end}}
+</section>
+{{end}}

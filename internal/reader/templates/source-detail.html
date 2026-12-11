@@ -12,6 +12,7 @@
     <a class="button secondary" href="/?view=all&amp;feed={{$source.ID}}">View stories</a>
     {{end}}
     {{if $source.Following}}
+    <a class="button secondary" href="/discover?like={{$source.ID}}">Find similar sources</a>
     <form method="post" action="/sources/{{$source.ID}}/remove">
       <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="from" value="source">
       <button class="button secondary" type="submit">Unfollow source</button>

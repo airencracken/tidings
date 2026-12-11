@@ -67,6 +67,22 @@ can follow in Tidings.
 In **Local News**, choose a country or territory, then search by city or
 region. The choice applies to the current catalog view and uses no device
 location. You can add a local outlet by its website or feed address.
+
+Open **Discover** to search the directory by topic or publisher. Results
+start in English and leave out your current subscriptions. Pick another
+language or **All languages** to broaden the search. From a personal
+subscription, choose **Find similar sources** to use its tags and recent
+stories as a starting point.
+
+Choose up to six results and **Compare headlines** before following.
+For sites outside the directory, expand **Find feeds on websites you like**
+and paste one website, article or feed address per line. Tidings checks those
+sites directly. Uncheck any results you want to skip, optionally add tags,
+then **Follow selected** to add them to your personal subscriptions.
+Neither directory search nor website lookup needs a search provider.
+If one is configured, **Search the web** sends your query to that provider
+only when you choose it.
+
 On **Sources**, filter subscriptions by name, address or tag, or select
 **Needs attention** for failed checks and pending moves. Open a collection
 in **Suggested sources**, uncheck any publishers you don't want and choose

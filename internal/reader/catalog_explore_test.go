@@ -134,9 +134,10 @@ func TestCatalogMatchesExplicitInterestsAndUsesSkips(t *testing.T) {
 	t.Parallel()
 	h := webHarness(t)
 	feed := recommendationSource(t, h.store, 2, "mine", false)
+	// Keep language preference tied so only skip feedback can move film ahead.
 	saveTestInterests(t, h.store, 2, "radio", "film")
 	h.app.Catalog = []Suggestion{
-		{Title: "Radio libre", URL: "https://example.org/radio", Category: "Electronics", Language: "French"},
+		{Title: "Radio libre", URL: "https://example.org/radio", Category: "Electronics", Language: "English"},
 		{Title: "Film archive", URL: "https://example.org/film", Category: "Film & TV", Language: "English"},
 		{Title: "Hidden radio", URL: "https://example.org/hidden", Category: "Disabled", Language: "English"},
 		{Title: "Local radio", URL: "https://example.org/local-radio", Category: localNewsCategory, Language: "English"},

@@ -136,6 +136,7 @@
       <input type="hidden" name="from" value="interests">
       <input type="hidden" name="interest" value="{{.}}">
       <span class="saved-interest-name">{{.}}</span>
+      <a href="/discover?q={{urlquery .}}">Find in directory</a>
       {{if $.InterestSearchEnabled}}{{if gt (len $.InterestProviders) 1}}{{template "interest-provider-picker" $}}{{end}}<button class="text-button" formaction="/sources/search" aria-label="Find feeds for {{.}}">Find feeds</button>{{end}}
       <button class="text-button" aria-label="Remove {{.}}">Remove</button>
     </form></li>{{end}}
