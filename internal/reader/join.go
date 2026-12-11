@@ -64,7 +64,7 @@ func (j joinStore) Create(ctx context.Context, account join.NewAccount, limit in
 	if err != nil {
 		return join.Request{}, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }() // a no-op after Commit
 	var taken bool
 	if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM users WHERE username=?)", account.Username).Scan(&taken); err != nil {
 		return join.Request{}, err
@@ -139,7 +139,7 @@ func (j joinStore) List(ctx context.Context, since time.Time) ([]join.Request, e
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }() // read-only; rows.Err reports failures
 	var out []join.Request
 	for rows.Next() {
 		r, err := scanJoin(rows)
