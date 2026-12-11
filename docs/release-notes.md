@@ -4,13 +4,13 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
-## Unreleased
+## 0.22.0
 
 Let people ask to join. Tidings is still invitation-only unless an owner turns on **Let people ask to join** in the members panel under **Admin**. Then anybody can ask at `/ask`, linked from the sign-in page: they choose a username and a password of 12 characters or more and write a message to the owners of up to 500 characters. That makes a pending account, which can do nothing: signing in with it shows only the waiting page, where the person can sign out or withdraw and delete the request. It gets no session, reading token, share links, sent stories, household table, morning edition or SSH reader, and is never offered under **Send to someone**. Owners see a count of waiting requests beside **Admin** and the queue in the members panel, and choose **Approve** or **Decline** for each. Approval makes an ordinary member, never an owner, and their entry in the members panel records who approved them, when, and their message. Declining deletes the account and frees the username, and requests nobody answers are deleted after 30 days. Owners can change how many requests may wait at once (default 50) and how many one visitor may send an hour (default 5). Invitations work as before and need no approval. `tidings set-password` works on a pending account and leaves it pending. Tidings sends no email about requests.
 
 For the person who runs the server: this release upgrades the database to schema 25, adding request columns to `users` (`join_nonce`, `join_requested_at`, `join_message`, `join_via`, `join_approved_at`, `join_approved_by`), the `ask_to_join` switch (off) and the two limits to `instance_options`, an index, and triggers that refuse a pending account a session, reading token, share link, sent story or morning edition. Existing accounts stay members. Stop Tidings and back up the data directory before upgrading; older versions refuse to open the upgraded database. Waiting tickets are signed with a new key, `join-ticket.key`, which Tidings creates in the data directory on first start; backups do not include it, and a restored instance makes a new one, which only sends anybody waiting back to the sign-in page. If a proxy limits which paths reach Tidings, let `/ask` and `/ask/` through. The request form is rate limited per client network, so set `TIDINGS_TRUSTED_PROXIES` correctly behind a proxy.
 
-This release uses Comfylib 0.18.0 and its OIDC module 0.1.1.
+This release uses Comfylib 0.18.0 and its OIDC module 0.1.1, and its binaries are built with Go 1.27.5.
 
 ## 0.21.0
 
