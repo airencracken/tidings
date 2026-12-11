@@ -27,6 +27,8 @@ import (
 	"github.com/airencracken/comfylib/csp"
 	"github.com/airencracken/comfylib/displaytime"
 	"github.com/airencracken/comfylib/problem"
+	"github.com/airencracken/comfylib/ratelimit"
+	"github.com/airencracken/comfylib/sharelink"
 	"github.com/airencracken/comfylib/suite"
 	"github.com/airencracken/comfylib/token"
 	"github.com/airencracken/comfylib/twofactor"
@@ -64,6 +66,8 @@ type App struct {
 	api                 *apiscope.Router
 	tokenPaths          *http.ServeMux
 	limit               limiter
+	links               *sharelink.Links
+	shareLimit          *ratelimit.Limiter
 	refreshMu           sync.Mutex
 	refreshRunning      bool
 	refreshPending      map[int64]bool
@@ -94,6 +98,10 @@ type page struct {
 	ShareRecipients []User
 	SharedNew       bool
 	ShareAccept     bool
+	// ShareLink is the story page's "Share by link" panel; ShareLinks is a
+	// list of links with, for the owner, the outside-sharing switch.
+	ShareLink  *shareLinkView
+	ShareLinks *shareLinkView
 
 	Highlights       []highlight
 	HighlightStories []highlightStory
@@ -268,6 +276,10 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 	if a.Catalog, err = loadCatalog(); err != nil {
 		return nil, err
 	}
+	if a.links, err = a.newShareLinks(); err != nil {
+		return nil, err
+	}
+	a.shareLimit = newShareLimit()
 	a.routes()
 	a.api = a.apiRoutes()
 	// Site health: requests, status classes and latency per route pattern.
@@ -327,6 +339,11 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/favicon.ico" {
 		a.mux.ServeHTTP(w, r)
+		return
+	}
+	// Share links are public: no session is read and no cookie set.
+	if strings.HasPrefix(r.URL.Path, sharePath) {
+		a.serveShareLink(w, r)
 		return
 	}
 	// Token-authenticated API routes never see the session cookie.
@@ -426,6 +443,12 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /following/{id}/{action}", a.changeFollowing)
 	a.mux.HandleFunc("POST /story/{id}/state", a.state)
 	a.mux.HandleFunc("POST /story/{id}/send", a.sendStory)
+	a.mux.HandleFunc("POST /story/{id}/share-link", a.createShareLink)
+	a.mux.HandleFunc("GET /shared/links", a.shareLinksPage)
+	a.mux.HandleFunc("POST /share-links/{id}/revoke", a.revokeShareLink)
+	a.mux.HandleFunc("POST /admin/share-links", a.saveOutsideSharing)
+	// The public route; ServeHTTP sends /share/ here without a session.
+	a.mux.Handle(sharePath+"{token...}", a.publicShareHandler())
 	a.mux.HandleFunc("GET /shared", a.sharedShelf)
 	a.mux.HandleFunc("GET /shared/sent", a.sentShelf)
 	a.mux.HandleFunc("POST /shared/{id}/{action}", a.changeShare)
@@ -635,7 +658,7 @@ func back(r *http.Request) string {
 	return u.RequestURI()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -925,6 +948,13 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 			slog.Warn("could not record a shared story opening", "error", err)
 		}
 	}
+	a.renderStory(w, r, e, http.StatusOK, nil)
+}
+
+// renderStory writes the story page. adjust, when set, changes the "Share by
+// link" panel after a create, and opens it.
+func (a *App) renderStory(w http.ResponseWriter, r *http.Request, e Entry, status int, adjust func(*sharelink.Form, *shareLinkView)) {
+	id := e.ID
 	follow, err := storyFollowForEntry(r.Context(), a.Store.DB, current(r).User.ID, id)
 	if err != nil {
 		a.fail(w, r, err)
@@ -950,6 +980,10 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.ArticleHTML, p.Highlights = markHighlights(string(renderArticle(e, images)), highlights)
+	if p.ShareLink, err = a.shareLinkPanel(r.Context(), r, e, highlights, adjust); err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	policy, playable := storyPolicy(e.AudioURL)
 	if !playable {
 		// An episode whose address cannot be named safely in the policy
@@ -967,15 +1001,18 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Security-Policy", policy)
 	}
-	if r.URL.Query().Get("notice") == "sent" {
+	switch r.URL.Query().Get("notice") {
+	case "sent":
 		p.Notice = "Sent. It will wait on their From your people shelf."
+	case "link-revoked":
+		p.Notice = linkRevokedNotice
 	}
 	if !e.FullStory && (e.articleBlocked || r.URL.Query().Get("notice") == "article-blocked") {
 		p.Notice = articleBlockedNotice
 	} else if r.URL.Query().Get("notice") == "article-feed" && !e.FullStory {
 		p.Notice = "The full story could not load. You can read the feed’s copy or try Fetch full story."
 	}
-	a.render(w, r, p, 200)
+	a.render(w, r, p, status)
 }
 func (a *App) state(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r)
@@ -1259,6 +1296,8 @@ func (a *App) admin(w http.ResponseWriter, r *http.Request) {
 	a.accountPage(w, r, "admin", "Admin settings")
 }
 
+const linkRevokedNotice = "Link revoked. It no longer works."
+
 func (a *App) accountPage(w http.ResponseWriter, r *http.Request, kind, title string) {
 	p := page{Title: title, Kind: kind, Notice: notice(r)}
 	var err error
@@ -1277,6 +1316,12 @@ func (a *App) accountPage(w http.ResponseWriter, r *http.Request, kind, title st
 		if err != nil {
 			a.fail(w, r, err)
 			return
+		}
+		if kind == "admin" {
+			if err = a.ownerShareLinks(r, &p); err != nil {
+				a.fail(w, r, err)
+				return
+			}
 		}
 	}
 	a.render(w, r, p, 200)

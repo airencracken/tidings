@@ -75,7 +75,7 @@ func TestRoutesAndSecurityHeaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/", "/?view=all", "/?view=saved", "/?view=group", "/sources", "/sources?scope=household", "/account", "/groups", fmt.Sprintf("/groups/%d", g), fmt.Sprintf("/story/%d", id), "/subscriptions.opml", "/api/v1/export"} {
+	for _, path := range []string{"/", "/?view=all", "/?view=saved", "/?view=group", "/sources", "/sources?scope=household", "/account", "/groups", fmt.Sprintf("/groups/%d", g), fmt.Sprintf("/story/%d", id), "/subscriptions.opml", "/api/v1/export", "/shared/links"} {
 		t.Run(path, func(t *testing.T) {
 			w := h.request(2, "GET", path, nil)
 			if w.Code != 200 {
@@ -106,7 +106,7 @@ func TestRoutesAndSecurityHeaders(t *testing.T) {
 func TestAllMutationRoutesRequireCSRF(t *testing.T) {
 	t.Parallel()
 	h := webHarness(t)
-	for _, path := range []string{"/login", "/join", "/logout", "/refresh", "/read-page", "/story/1/state", "/sources", "/sources/1/remove", "/sources/1/tags", "/sources/import", "/groups", "/groups/1", "/groups/1/delete", "/account/household", "/account/password", "/account/invite"} {
+	for _, path := range []string{"/login", "/join", "/logout", "/refresh", "/read-page", "/story/1/state", "/sources", "/sources/1/remove", "/sources/1/tags", "/sources/import", "/groups", "/groups/1", "/groups/1/delete", "/account/household", "/account/password", "/account/invite", "/story/1/share-link", "/share-links/1/revoke", "/admin/share-links"} {
 		w := h.request(2, "POST", path, url.Values{"csrf": {"forged"}})
 		if w.Code != 403 {
 			t.Errorf("%s bypassed CSRF: %d", path, w.Code)

@@ -1,0 +1,10 @@
+{{define "share-by-link"}}{{with .ShareLink}}<details class="share-story share-by-link" id="share-by-link"{{if or .Open .List}} open{{end}}><summary>Share by link</summary>
+<p class="field-help">Make a link someone without an account can open until it expires. They see this story, your note and the highlights you choose, and your name; nothing else about your household.</p>
+{{.Copy}}{{if .Enabled}}{{.Form}}{{else}}<p class="comfy-notice" role="status">Your household owner has turned off sharing by link. Existing links stop working until it is turned back on.</p>{{end}}
+{{if .List}}<h3>Your links to this story</h3>{{.List}}{{end}}<p><a href="/shared/links">All your share links</a></p></details>{{end}}{{end}}
+
+{{define "share-links"}}<p><a href="/shared/sent">Stories you sent</a></p>
+<div class="page-heading"><div><h1>Your share links</h1><p class="lede">Links you made for people outside your household. Revoke one to stop it working.</p></div></div>
+{{with .ShareLinks}}{{if not .Enabled}}<p class="comfy-notice" role="status">Your household owner has turned off sharing by link. Your links stop working until it is turned back on.</p>{{end}}<section class="paper">{{.List}}</section>{{end}}{{end}}
+
+{{define "admin-share-links"}}{{with .ShareLinks}}<section class="paper" id="share-links"><h2>Sharing by link</h2><p>Members can share a story with someone who has no account through a link that expires. Visitors see only that story.</p>{{.Form}}<h3>Working links</h3>{{.List}}</section>{{end}}{{end}}

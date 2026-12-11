@@ -2382,5 +2382,197 @@
     "after": "WHEN OLD.suspended",
     "package": "./internal/reader",
     "run": "^TestPasswordResetRevokesReadingTokens$"
+  },
+  {
+    "name": "share links stop at the per-story limit",
+    "file": "internal/reader/share_links.go",
+    "before": "case forItem >= limits.PerItem:",
+    "after": "case forItem > limits.PerItem:",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkStoreContract$"
+  },
+  {
+    "name": "share links stop at the per-member limit",
+    "file": "internal/reader/share_links.go",
+    "before": "case forMember >= limits.PerMember:",
+    "after": "case forMember > limits.PerMember:",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkStoreContract$"
+  },
+  {
+    "name": "the store refuses share links while outside sharing is off",
+    "file": "internal/reader/share_links.go",
+    "before": "\tcase !enabled:\n\t\treturn sharelink.Link{}, sharelink.ErrDisabled",
+    "after": "\tcase false && !enabled:\n\t\treturn sharelink.Link{}, sharelink.ErrDisabled",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkStoreRefusesWhileSharingIsOff$"
+  },
+  {
+    "name": "suspended and unknown members cannot make share links",
+    "file": "internal/reader/share_links.go",
+    "before": "\tcase !active:\n",
+    "after": "\tcase false && !active:\n",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkStoreListFiltersOtherKinds$"
+  },
+  {
+    "name": "members revoke only their own share links",
+    "file": "internal/reader/share_links.go",
+    "before": "WHERE id=? AND user_id=?`, at.Unix(), id, member))",
+    "after": "WHERE id=? AND (user_id=? OR 1)`, at.Unix(), id, member))",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkStoreContract$"
+  },
+  {
+    "name": "a second share link revoke keeps the first time",
+    "file": "internal/reader/share_links.go",
+    "before": "SET revoked_at=coalesce(revoked_at,max(?,created_at)) WHERE id=?`",
+    "after": "SET revoked_at=max(?,created_at) WHERE id=?`",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkStoreContract$"
+  },
+  {
+    "name": "revoking a member's share links counts only working ones",
+    "file": "internal/reader/share_links.go",
+    "before": "WHERE user_id=? AND revoked_at IS NULL AND expires_at>?`, at.Unix(), member, at.Unix())",
+    "after": "WHERE user_id=? AND revoked_at IS NULL AND (expires_at>? OR 1)`, at.Unix(), member, at.Unix())",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkStoreContract$"
+  },
+  {
+    "name": "listing working share links leaves out revoked ones",
+    "file": "internal/reader/share_links.go",
+    "before": "\"l.revoked_at IS NULL AND l.expires_at>?\"",
+    "after": "\"l.expires_at>?\"",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkStoreContract$"
+  },
+  {
+    "name": "a share link stops when its sharer can no longer open the story",
+    "file": "internal/reader/share_links.go",
+    "before": "WHERE e.id=? AND `+readableStory+`) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0)`",
+    "after": "WHERE e.id=? AND (`+readableStory+` OR 1)) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0)`",
+    "package": "./internal/reader",
+    "run": "^TestStoryShareableBy$"
+  },
+  {
+    "name": "share link cards show only the sharer's highlights",
+    "file": "internal/reader/share_links.go",
+    "before": "FROM highlights WHERE user_id=? AND entry_id=?`, member, entry)",
+    "after": "FROM highlights WHERE (user_id=? OR 1) AND entry_id=?`, member, entry)",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkCardShowsOnlySharersHighlightsOnThatStory$"
+  },
+  {
+    "name": "share link cards show only highlights on the shared story",
+    "file": "internal/reader/share_links.go",
+    "before": "FROM highlights WHERE user_id=? AND entry_id=?`, member, entry)",
+    "after": "FROM highlights WHERE user_id=? AND (entry_id=? OR 1)`, member, entry)",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkCardShowsOnlySharersHighlightsOnThatStory$"
+  },
+  {
+    "name": "only an active owner changes outside sharing",
+    "file": "internal/reader/share_links.go",
+    "before": "AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0)`, enabled, actor))",
+    "after": "AND (EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0) OR 1)`, enabled, actor))",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkOwnerSwitch$"
+  },
+  {
+    "name": "personal exports hold only the member's own share links",
+    "file": "internal/reader/share_links.go",
+    "before": "WHERE l.user_id=? ORDER BY l.created_at,l.id LIMIT ?",
+    "after": "WHERE l.user_id=? OR 1 ORDER BY l.created_at,l.id LIMIT ?",
+    "package": "./internal/reader",
+    "run": "^TestShareLinksInPersonalExport$"
+  },
+  {
+    "name": "imports refuse share links that expire before they were made",
+    "file": "internal/reader/share_links.go",
+    "before": "item.Expires < item.Created",
+    "after": "item.Expires < 0",
+    "package": "./internal/reader",
+    "run": "^TestShareLinksInPersonalExport$"
+  },
+  {
+    "name": "story references for share links must be canonical",
+    "file": "internal/reader/share_links.go",
+    "before": "if err != nil || id < 1 || strconv.FormatInt(id, 10) != item.ID {",
+    "after": "if err != nil || id < 1 {",
+    "package": "./internal/reader",
+    "run": "^TestStoryItemProperties$"
+  },
+  {
+    "name": "share links include only the member's highlights on the story",
+    "file": "internal/reader/share_links_web.go",
+    "before": "if hid, ok := highlightID(value); !ok || !mine[hid] {",
+    "after": "if hid, ok := highlightID(value); !ok && !mine[hid] {",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkCreateRejectsAdversarialInput$"
+  },
+  {
+    "name": "visitors see the full story only from a cached copy",
+    "file": "internal/reader/share_links_web.go",
+    "before": "\tif e.FullStory {\n\t\tcard.Body",
+    "after": "\tif !e.FullStory {\n\t\tcard.Body",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkVisitorSeesFullStoryWhenCached$"
+  },
+  {
+    "name": "public share pages never show article images",
+    "file": "internal/reader/share_links_web.go",
+    "before": "card.Body = renderArticle(e, false)",
+    "after": "card.Body = renderArticle(e, true)",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkVisitorSeesFullStoryWhenCached$"
+  },
+  {
+    "name": "only the owner revokes another member's share link",
+    "file": "internal/reader/share_links_web.go",
+    "before": "sharelink.Actor{Member: u.ID, Owner: u.Owner}, id)",
+    "after": "sharelink.Actor{Member: u.ID, Owner: true}, id)",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkRevokeAndLists$"
+  },
+  {
+    "name": "public share link visits are rate limited",
+    "file": "internal/reader/share_links_web.go",
+    "before": "if ok, retry := a.shareLimit.Allow(a.clientKey(r)); !ok {",
+    "after": "if ok, retry := a.shareLimit.Allow(a.clientKey(r)); !ok && false {",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkRouteExistenceAndRateLimit$"
+  },
+  {
+    "name": "suspending a member revokes their share links",
+    "file": "internal/reader/migration_v24.sql",
+    "before": "WHEN NEW.suspended=1 AND OLD.suspended",
+    "after": "WHEN NEW.suspended=2 AND OLD.suspended",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkSuspensionRevokesInTheSameTransaction$"
+  },
+  {
+    "name": "share links follow a restored story to the publisher's entry",
+    "file": "internal/reader/household_sharing.go",
+    "before": "UPDATE share_links SET entry_id=? WHERE",
+    "after": "UPDATE share_links SET entry_id=entry_id+0*? WHERE",
+    "package": "./internal/reader",
+    "run": "^TestRestoredStoryKeepsShareLinkWhenPublisherReturns$"
+  },
+  {
+    "name": "the public share route is served without signing in",
+    "file": "internal/reader/app.go",
+    "before": "\tif strings.HasPrefix(r.URL.Path, sharePath) {",
+    "after": "\tif strings.HasPrefix(r.URL.Path, sharePath) && false {",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkRouteExistenceAndRateLimit$"
+  },
+  {
+    "name": "a share link stops when its sharer is suspended",
+    "file": "internal/reader/share_links.go",
+    "before": "AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0)`,\n\t\tmember, entry,",
+    "after": "AND EXISTS(SELECT 1 FROM users WHERE id=?)`,\n\t\tmember, entry,",
+    "package": "./internal/reader",
+    "run": "^TestStoryShareableBy$"
   }
 ]
