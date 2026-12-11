@@ -8,6 +8,7 @@
       <outline text="The Conversation" title="The Conversation" type="rss" xmlUrl="https://theconversation.com/us/articles.atom" />
       <outline text="Reason" title="Reason" type="rss" xmlUrl="https://reason.com/feed/" />
       <outline text="The Dispatch" title="The Dispatch" type="rss" xmlUrl="https://thedispatch.com/feed/" />
+      <outline text="Pluralistic" title="Pluralistic" type="rss" xmlUrl="https://pluralistic.net/feed/" />
       <outline text="Mother Jones" title="Mother Jones" type="rss" xmlUrl="https://www.motherjones.com/feed/" />
       <outline text="Jacobin" title="Jacobin" type="rss" xmlUrl="https://jacobin.com/feed/" />
       <outline text="Current Affairs" title="Current Affairs" type="rss" xmlUrl="https://www.currentaffairs.org/news/rss.xml" />

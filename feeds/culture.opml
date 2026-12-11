@@ -8,6 +8,9 @@
       <outline text="Smithsonian Magazine" title="Smithsonian Magazine" type="rss" xmlUrl="https://www.smithsonianmag.com/rss/latest_articles/" />
       <outline text="Kottke.org" title="Kottke.org" type="rss" xmlUrl="https://feeds.kottke.org/main" />
       <outline text="Open Culture" title="Open Culture" type="rss" xmlUrl="https://www.openculture.com/feed" />
+      <outline text="Waxy.org" title="Waxy.org" type="rss" xmlUrl="https://waxy.org/feed/" />
+      <outline text="Austin Kleon" title="Austin Kleon" type="rss" xmlUrl="https://austinkleon.com/feed/" />
+      <outline text="Noema" title="Noema" type="rss" xmlUrl="https://www.noemamag.com/?feed=noemarss" />
       <outline text="Atlas Obscura" title="Atlas Obscura" type="rss" xmlUrl="https://www.atlasobscura.com/feeds/latest" />
       <outline text="Colossal" title="Colossal" type="rss" xmlUrl="https://www.thisiscolossal.com/feed/" />
       <outline text="Aeon" title="Aeon" type="rss" xmlUrl="https://aeon.co/feed.rss" />

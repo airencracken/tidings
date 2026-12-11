@@ -472,3 +472,31 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .mute-form fieldset .checkbox, .edition-settings fieldset .checkbox { margin: 6px 0; }
 .mute-form > .checkbox, .edition-settings > .checkbox { margin: 14px 0; }
 .mute-form legend, .edition-settings legend { font-size: 13px; font-weight: 650; padding: 0; margin: 12px 0 4px; }
+
+.starter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 12px;
+  align-items: start;
+  margin-block: 12px 24px;
+}
+.starter-grid .starter { padding: 14px 16px; margin: 0; overflow-wrap: anywhere; }
+.starter summary { color: var(--comfy-accent); cursor: pointer; }
+.starter summary span, .starter small {
+  display: block;
+  font: 400 .88rem/1.45 var(--comfy-font);
+  color: var(--muted);
+  margin-top: 4px;
+}
+.starter form { margin-top: 12px; }
+.starter label { display: flex; gap: .65rem; align-items: flex-start; padding-block: .7rem; border-top: 1px solid var(--comfy-border); }
+.starter input[type=checkbox] { flex: none; margin-top: .2rem; }
+.starter button { margin-top: .5rem; }
+.source-tools:not([hidden]) { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 16px; border-bottom: 1px solid var(--line); }
+.source-tools label:first-child { flex: 1 1 14rem; min-width: 0; }
+.source-tools label:nth-child(2) { display: flex; gap: 8px; align-items: center; }
+.source-row[hidden] { display: none; }
+.learned-topics { margin-top: 1rem; }
+.learned-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.learned-choices form { margin: 0; min-width: 0; }
+.learned-choices button { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }

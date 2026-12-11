@@ -30,11 +30,12 @@ type readingInterest struct {
 }
 
 func interestWords(text string) string {
-	words := strings.FieldsFunc(strings.ToLower(norm.NFC.String(text)), func(r rune) bool {
+	words := strings.FieldsFuncSeq(strings.ToLower(norm.NFC.String(text)), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r) && r != '+' && r != '#'
 	})
 	var normalized strings.Builder
-	for _, word := range words {
+	normalized.Grow(len(text))
+	for word := range words {
 		// Keep suffixes such as C++ and C#, and accept hashtags as words.
 		word = strings.TrimLeft(word, "+#")
 		if word == "" {
@@ -129,6 +130,12 @@ func (f *topicField) match(interest readingInterest) (score int, near bool) {
 		return 0, false
 	}
 	if f.positions == nil {
+		// Most fields have no match. Check a necessary prefix before building
+		// the full positional index. Both "stories" and "story" begin "stor".
+		prefix := strings.TrimSuffix(topicWord(words[0]), "y")
+		if !strings.Contains(f.text, " "+prefix) {
+			return 0, false
+		}
 		f.positions = make(map[string][]int)
 		for pos, word := range strings.Fields(f.text) {
 			key := topicWord(word)
@@ -276,17 +283,45 @@ func (s *Store) recommendations(ctx context.Context, uid int64, filter Filter, n
 	if err != nil {
 		return nil, err
 	}
+	return s.recommendWithProfile(ctx, uid, filter, now, phrases, nil)
+}
+
+// Keep one profile for this request. The shelf can show the very same
+// learned topics used to rank its stories without a second history query.
+func (s *Store) interestProfile(ctx context.Context, uid int64, now time.Time, phrases []string) ([]readingInterest, error) {
 	interests := readingInterests(phrases)
 	learned, err := s.readingHabits(ctx, uid, now)
 	if err != nil {
 		return nil, err
 	}
-	interests = append(interests, learned...)
-	if len(interests) == 0 {
-		return nil, nil
+	explicit := map[string]bool{}
+	for _, i := range interests {
+		explicit[i.Words] = true
 	}
-	if err := s.skipFeedback(ctx, uid, interests, now); err != nil {
+	for _, i := range learned {
+		if !explicit[i.Words] {
+			interests = append(interests, i)
+		}
+	}
+	if len(interests) > 0 {
+		if err := s.skipFeedback(ctx, uid, interests, now); err != nil {
+			return nil, err
+		}
+	}
+	return interests, nil
+}
+
+func (s *Store) recommendWithProfile(ctx context.Context, uid int64, filter Filter, now time.Time, phrases []string, learned *[]string) ([]Entry, error) {
+	interests, err := s.interestProfile(ctx, uid, now, phrases)
+	if err != nil || len(interests) == 0 {
 		return nil, err
+	}
+	if learned != nil {
+		for _, i := range interests {
+			if i.Learned && i.Penalty == 0 && len(*learned) < 6 {
+				*learned = append(*learned, i.Phrase)
+			}
+		}
 	}
 	encoded, err := json.Marshal(interests)
 	if err != nil {

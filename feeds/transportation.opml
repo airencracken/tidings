@@ -8,6 +8,7 @@
       <outline text="Streetsblog USA" title="Streetsblog USA" type="rss" xmlUrl="https://usa.streetsblog.org/feed" />
       <outline text="Human Transit" title="Human Transit" type="rss" xmlUrl="https://humantransit.org/feed" />
       <outline text="The War on Cars" title="The War on Cars" type="rss" xmlUrl="https://thewaroncars.org/feed/" />
+      <outline text="Strong Towns" title="Strong Towns" type="rss" xmlUrl="https://www.strongtowns.org/journal/rss.xml" />
       <outline text="The Transport Politic" title="The Transport Politic" type="rss" xmlUrl="https://www.thetransportpolitic.com/feed/" />
       <outline text="BikePortland" title="BikePortland" type="rss" xmlUrl="https://bikeportland.org/feed" />
       <outline text="Autocar" title="Autocar" type="rss" xmlUrl="https://www.autocar.co.uk/rss" />

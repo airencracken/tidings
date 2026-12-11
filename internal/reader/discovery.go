@@ -17,40 +17,51 @@ type DiscoveredFeed struct{ URL, Title string }
 // Discover uses the fetcher's public-address-only transport, including redirects.
 // It never follows discovered links automatically.
 func (f *Fetcher) Discover(ctx context.Context, raw string) ([]DiscoveredFeed, error) {
+	feeds, _, err := f.discoverPage(ctx, raw)
+	return feeds, err
+}
+
+// When a search result already is a feed, reuse that response for the
+// preview. Return no article bodies from the public discovery API.
+func (f *Fetcher) discoverPage(ctx context.Context, raw string) ([]DiscoveredFeed, *ParsedFeed, error) {
 	address, err := WebURL(raw)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, "GET", address, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	req.Header.Set("User-Agent", "Tidings/0.1 (+https://github.com/airencracken/tidings)")
 	req.Header.Set("Accept", "text/html, application/rss+xml, application/atom+xml")
 	res, err := f.Client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		return nil, errors.New("website did not return a successful response")
+		return nil, nil, errors.New("website did not return a successful response")
 	}
 	b, err := io.ReadAll(io.LimitReader(res.Body, MaxFeedBytes+1))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(b) > MaxFeedBytes {
-		return nil, errors.New("website is too large")
+		return nil, nil, errors.New("website is too large")
 	}
 	base := res.Request.URL
 	if parsed, err := ParseFeed(b, base.String(), time.Now()); err == nil {
-		return []DiscoveredFeed{{URL: base.String(), Title: parsed.Title}}, nil
+		return []DiscoveredFeed{{URL: base.String(), Title: parsed.Title}}, &parsed, nil
 	}
-	return discoverLinks(string(b), base)
+	feeds, err := discoverLinks(string(b), base)
+	return feeds, nil, err
 }
 func discoverLinks(body string, base *url.URL) ([]DiscoveredFeed, error) {
 	z := html.NewTokenizer(strings.NewReader(body))
 	out := []DiscoveredFeed{}
+	var fallback []DiscoveredFeed
+	origin := base.Host
+	hasBase := false
 	seen := map[string]bool{}
 	for {
 		tt := z.Next()
@@ -64,25 +75,59 @@ func discoverLinks(body string, base *url.URL) ([]DiscoveredFeed, error) {
 			continue
 		}
 		t := z.Token()
+		if t.Data != "link" && t.Data != "a" && t.Data != "base" {
+			continue
+		}
+		var href, rel, media, title string
+		for _, a := range t.Attr {
+			switch a.Key {
+			case "href":
+				href = strings.TrimSpace(a.Val)
+			case "rel":
+				rel = a.Val
+			case "type":
+				media = a.Val
+			case "title":
+				title = a.Val
+			}
+		}
+		if href == "" || strings.HasPrefix(href, "#") {
+			continue
+		}
+		if t.Data == "base" && !hasBase {
+			hasBase = true
+			if ref, err := url.Parse(href); err == nil {
+				if resolved, err := WebURL(base.ResolveReference(ref).String()); err == nil {
+					base, _ = url.Parse(resolved)
+				}
+			}
+			continue
+		}
+		// Some blogs advertise feeds only in a footer. Rank explicit metadata
+		// first and only infer conventional feed paths on the same host.
+		if t.Data == "a" {
+			if len(fallback) < 20 {
+				if address := footerFeed(base, origin, href); address != "" {
+					fallback = append(fallback, DiscoveredFeed{URL: address, Title: address})
+				}
+			}
+			continue
+		}
 		if t.Data != "link" {
 			continue
 		}
-		attrs := map[string]string{}
-		for _, a := range t.Attr {
-			attrs[a.Key] = a.Val
-		}
 		alternate := false
-		for _, rel := range strings.Fields(strings.ToLower(attrs["rel"])) {
+		for _, rel := range strings.Fields(strings.ToLower(rel)) {
 			if rel == "alternate" {
 				alternate = true
 			}
 		}
-		mime := strings.ToLower(strings.TrimSpace(strings.Split(attrs["type"], ";")[0]))
+		mime := strings.ToLower(strings.TrimSpace(strings.Split(media, ";")[0]))
 		if !alternate || (mime != "application/rss+xml" && mime != "application/atom+xml") {
 			continue
 		}
-		u, err := url.Parse(attrs["href"])
-		if err != nil || attrs["href"] == "" {
+		u, err := url.Parse(href)
+		if err != nil {
 			continue
 		}
 		address, err := WebURL(base.ResolveReference(u).String())
@@ -90,7 +135,7 @@ func discoverLinks(body string, base *url.URL) ([]DiscoveredFeed, error) {
 			continue
 		}
 		seen[address] = true
-		title := plainText(attrs["title"], 200)
+		title = plainText(title, 200)
 		if title == "" {
 			title = address
 		}
@@ -99,11 +144,45 @@ func discoverLinks(body string, base *url.URL) ([]DiscoveredFeed, error) {
 			break
 		}
 	}
+	for _, item := range fallback {
+		if len(out) >= 20 {
+			break
+		}
+		if !seen[item.URL] {
+			out = append(out, item)
+			seen[item.URL] = true
+		}
+	}
 	if len(out) == 0 {
 		return nil, errors.New("no RSS or Atom links found; try the site's direct feed address")
 	}
 	return out, nil
 }
+func footerFeed(base *url.URL, origin, href string) string {
+	ref, err := url.Parse(href)
+	if err != nil || ref.RawQuery != "" || ref.Fragment != "" {
+		return ""
+	}
+	name := strings.ToLower(strings.TrimRight(ref.Path, "/"))
+	if i := strings.LastIndexByte(name, '/'); i >= 0 {
+		name = name[i+1:]
+	}
+	switch name {
+	case "rss", "rss.xml", "feed", "feed.xml", "atom.xml", "index.rss", "index.atom", "index.xml":
+	default:
+		return ""
+	}
+	target := base.ResolveReference(ref)
+	if !strings.EqualFold(target.Host, origin) {
+		return ""
+	}
+	address, err := WebURL(target.String())
+	if err != nil || commentFeedAddress(address) {
+		return ""
+	}
+	return address
+}
+
 func (a *App) discover(w http.ResponseWriter, r *http.Request) {
 	if scope(r) && !current(r).User.Owner {
 		a.problem(w, r, http.StatusForbidden, "", nil)

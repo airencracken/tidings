@@ -144,6 +144,9 @@
       <outline text="Smithsonian Magazine" title="Smithsonian Magazine" type="rss" xmlUrl="https://www.smithsonianmag.com/rss/latest_articles/" />
       <outline text="Kottke.org" title="Kottke.org" type="rss" xmlUrl="https://feeds.kottke.org/main" />
       <outline text="Open Culture" title="Open Culture" type="rss" xmlUrl="https://www.openculture.com/feed" />
+      <outline text="Waxy.org" title="Waxy.org" type="rss" xmlUrl="https://waxy.org/feed/" />
+      <outline text="Austin Kleon" title="Austin Kleon" type="rss" xmlUrl="https://austinkleon.com/feed/" />
+      <outline text="Noema" title="Noema" type="rss" xmlUrl="https://www.noemamag.com/?feed=noemarss" />
       <outline text="Atlas Obscura" title="Atlas Obscura" type="rss" xmlUrl="https://www.atlasobscura.com/feeds/latest" />
       <outline text="Colossal" title="Colossal" type="rss" xmlUrl="https://www.thisiscolossal.com/feed/" />
       <outline text="Aeon" title="Aeon" type="rss" xmlUrl="https://aeon.co/feed.rss" />
@@ -164,6 +167,7 @@
       <outline text="Dezeen" title="Dezeen" type="rss" xmlUrl="https://www.dezeen.com/feed/" />
       <outline text="Smashing Magazine" title="Smashing Magazine" type="rss" xmlUrl="https://www.smashingmagazine.com/feed/" />
       <outline text="A List Apart" title="A List Apart" type="rss" xmlUrl="https://alistapart.com/main/feed/" />
+      <outline text="Creative Boom" title="Creative Boom" type="rss" xmlUrl="https://www.creativeboom.com/feed/" />
       <outline text="Design Milk" title="Design Milk" type="rss" xmlUrl="https://design-milk.com/feed/" />
       <outline text="Core77" title="Core77" type="rss" xmlUrl="https://www.core77.com/rss.xml" />
       <outline text="ArchDaily" title="ArchDaily" type="rss" xmlUrl="https://www.archdaily.com/feed" />
@@ -256,6 +260,7 @@
       <outline text="All About Circuits" title="All About Circuits" type="rss" xmlUrl="https://www.allaboutcircuits.com/rss/" />
       <outline text="EDN" title="EDN" type="rss" xmlUrl="https://www.edn.com/feed/" />
       <outline text="EE Times" title="EE Times" type="rss" xmlUrl="https://www.eetimes.com/feed/" />
+      <outline text="Ken Shirriff’s blog" title="Ken Shirriff’s blog" type="rss" xmlUrl="https://www.righto.com/feeds/posts/default" />
       <outline text="Electronic Design" title="Electronic Design" type="rss" xmlUrl="https://www.electronicdesign.com/rss.xml" />
       <outline text="Embedded.com" title="Embedded.com" type="rss" xmlUrl="https://www.embedded.com/feed/" />
       <outline text="Embedded Artistry" title="Embedded Artistry" type="rss" xmlUrl="https://embeddedartistry.com/feed/" />
@@ -381,6 +386,8 @@
       <outline text="Rock Paper Shotgun" title="Rock Paper Shotgun" type="rss" xmlUrl="https://www.rockpapershotgun.com/feed" />
       <outline text="Game Developer" title="Game Developer" type="rss" xmlUrl="https://www.gamedeveloper.com/rss.xml" />
       <outline text="PC Gamer" title="PC Gamer" type="rss" xmlUrl="https://www.pcgamer.com/rss/" />
+      <outline text="The Digital Antiquarian" title="The Digital Antiquarian" type="rss" xmlUrl="https://www.filfre.net/feed/" />
+      <outline text="Fabien Sanglard" title="Fabien Sanglard" type="rss" xmlUrl="https://fabiensanglard.net/rss.xml" />
       <outline text="BoardGameGeek News" title="BoardGameGeek News" type="rss" xmlUrl="https://boardgamegeek.com/rss/blog/1" />
       <outline text="Factorio Friday Facts" title="Factorio Friday Facts" type="rss" xmlUrl="https://factorio.com/blog/rss" />
       <outline text="Eurogamer" title="Eurogamer" type="rss" xmlUrl="https://www.eurogamer.net/feed" />
@@ -555,6 +562,8 @@
       <outline text="Hackaday" title="Hackaday" type="rss" xmlUrl="https://hackaday.com/feed/" />
       <outline text="Hackster.io" title="Hackster.io" type="rss" xmlUrl="https://www.hackster.io/news.atom" />
       <outline text="Make Magazine" title="Make Magazine" type="rss" xmlUrl="https://makezine.com/feed/" />
+      <outline text="Raspberry Pi Tutorials" title="Raspberry Pi Tutorials" type="rss" xmlUrl="https://www.raspberrypi.com/tutorials/feed/" />
+      <outline text="Low-tech Magazine" title="Low-tech Magazine" type="rss" xmlUrl="https://solar.lowtechmagazine.com/posts/index.xml" />
       <outline text="Arduino Blog" title="Arduino Blog" type="rss" xmlUrl="https://blog.arduino.cc/feed/" />
       <outline text="Raspberry Pi" title="Raspberry Pi" type="rss" xmlUrl="https://www.raspberrypi.com/news/feed/" />
       <outline text="Adafruit Blog" title="Adafruit Blog" type="rss" xmlUrl="https://blog.adafruit.com/feed/" />
@@ -576,6 +585,11 @@
       <outline text="Pitchfork" title="Pitchfork" type="rss" xmlUrl="https://pitchfork.com/feed/feed-news/rss" />
       <outline text="Stereogum" title="Stereogum" type="rss" xmlUrl="https://www.stereogum.com/feed/" />
       <outline text="BrooklynVegan" title="BrooklynVegan" type="rss" xmlUrl="https://www.brooklynvegan.com/feed/" />
+      <outline text="Bedroom Producers Blog" title="Bedroom Producers Blog" type="rss" xmlUrl="https://bedroomproducersblog.com/feed/" />
+      <outline text="Attack Magazine" title="Attack Magazine" type="rss" xmlUrl="https://www.attackmagazine.com/feed/" />
+      <outline text="LinuxMusicians" title="LinuxMusicians" type="rss" xmlUrl="https://linuxmusicians.com/app.php/feed" />
+      <outline text="CABBAGES" title="CABBAGES" type="rss" xmlUrl="https://www.cabbageshiphop.com/rss/" />
+      <outline text="Positive Feedback" title="Positive Feedback" type="rss" xmlUrl="https://www.positive-feedback.com/feed/" />
       <outline text="Bandcamp Daily" title="Bandcamp Daily" type="rss" xmlUrl="https://daily.bandcamp.com/feed" />
       <outline text="The Quietus" title="The Quietus" type="rss" xmlUrl="https://thequietus.com/feed/" />
       <outline text="Consequence" title="Consequence" type="rss" xmlUrl="https://consequence.net/feed/" />
@@ -715,6 +729,9 @@
       <outline text="Jeff Geerling" title="Jeff Geerling" type="rss" xmlUrl="https://www.jeffgeerling.com/blog.xml" />
       <outline text="lcamtuf’s Substack" title="lcamtuf’s Substack" type="rss" xmlUrl="https://lcamtuf.substack.com/feed" />
       <outline text="Faster Than Lime" title="Faster Than Lime" type="rss" xmlUrl="https://fasterthanli.me/index.xml" />
+      <outline text="ServeTheHome" title="ServeTheHome" type="rss" xmlUrl="https://www.servethehome.com/feed/" />
+      <outline text="Linux Journal" title="Linux Journal" type="rss" xmlUrl="https://www.linuxjournal.com/node/feed" />
+      <outline text="Xe Iaso" title="Xe Iaso" type="rss" xmlUrl="https://xeiaso.net/blog.rss" />
       <outline text="Drew DeVault" title="Drew DeVault" type="rss" xmlUrl="https://drewdevault.com/blog/index.xml" />
       <outline text="Tailscale Blog" title="Tailscale Blog" type="rss" xmlUrl="https://tailscale.com/blog/index.xml" />
       <outline text="Self-Hosted" title="Self-Hosted" type="rss" xmlUrl="https://selfhosted.show/rss" />
@@ -757,6 +774,10 @@
       <outline text="DPReview" title="DPReview" type="rss" xmlUrl="https://www.dpreview.com/feeds/news.xml" />
       <outline text="PetaPixel" title="PetaPixel" type="rss" xmlUrl="https://petapixel.com/feed/" />
       <outline text="Fstoppers" title="Fstoppers" type="rss" xmlUrl="https://fstoppers.com/rss.xml" />
+      <outline text="Kosmo Foto" title="Kosmo Foto" type="rss" xmlUrl="https://kosmofoto.com/feed/" />
+      <outline text="Japan Camera Hunter" title="Japan Camera Hunter" type="rss" xmlUrl="https://www.japancamerahunter.com/feed/" />
+      <outline text="Phillip Reeve" title="Phillip Reeve" type="rss" xmlUrl="https://phillipreeve.net/blog/feed/" />
+      <outline text="Strobist" title="Strobist" type="rss" xmlUrl="https://strobist.blogspot.com/feeds/posts/default" />
       <outline text="DIY Photography" title="DIY Photography" type="rss" xmlUrl="https://www.diyphotography.net/feed/" />
       <outline text="Photography Life" title="Photography Life" type="rss" xmlUrl="https://photographylife.com/feed" />
       <outline text="The Phoblographer" title="The Phoblographer" type="rss" xmlUrl="https://www.thephoblographer.com/feed/" />
@@ -783,6 +804,7 @@
       <outline text="The Conversation" title="The Conversation" type="rss" xmlUrl="https://theconversation.com/us/articles.atom" />
       <outline text="Reason" title="Reason" type="rss" xmlUrl="https://reason.com/feed/" />
       <outline text="The Dispatch" title="The Dispatch" type="rss" xmlUrl="https://thedispatch.com/feed/" />
+      <outline text="Pluralistic" title="Pluralistic" type="rss" xmlUrl="https://pluralistic.net/feed/" />
       <outline text="Mother Jones" title="Mother Jones" type="rss" xmlUrl="https://www.motherjones.com/feed/" />
       <outline text="Jacobin" title="Jacobin" type="rss" xmlUrl="https://jacobin.com/feed/" />
       <outline text="Current Affairs" title="Current Affairs" type="rss" xmlUrl="https://www.currentaffairs.org/news/rss.xml" />
@@ -815,6 +837,8 @@
       <outline text="NASA" title="NASA" type="rss" xmlUrl="https://www.nasa.gov/feed/" />
       <outline text="ScienceDaily" title="ScienceDaily" type="rss" xmlUrl="https://www.sciencedaily.com/rss/top/science.xml" />
       <outline text="Quanta Magazine" title="Quanta Magazine" type="rss" xmlUrl="https://www.quantamagazine.org/feed/" />
+      <outline text="Experimental History" title="Experimental History" type="rss" xmlUrl="https://www.experimental-history.com/feed" />
+      <outline text="Royal Meteorological Society" title="Royal Meteorological Society" type="rss" xmlUrl="https://www.rmets.org/rss.xml" />
       <outline text="Science News" title="Science News" type="rss" xmlUrl="https://www.sciencenews.org/feed" />
       <outline text="Phys.org" title="Phys.org" type="rss" xmlUrl="https://phys.org/rss-feed/" />
       <outline text="Eos" title="Eos" type="rss" xmlUrl="https://eos.org/feed" />
@@ -907,6 +931,7 @@
       <outline text="Space.com" title="Space.com" type="rss" xmlUrl="https://www.space.com/feeds/all" />
       <outline text="Universe Today" title="Universe Today" type="rss" xmlUrl="https://www.universetoday.com/feed" />
       <outline text="SpaceNews" title="SpaceNews" type="rss" xmlUrl="https://spacenews.com/feed/" />
+      <outline text="Astronomy Magazine" title="Astronomy Magazine" type="rss" xmlUrl="https://www.astronomy.com/feed/" />
       <outline text="Sky &amp; Telescope" title="Sky &amp; Telescope" type="rss" xmlUrl="https://skyandtelescope.org/feed/" />
       <outline text="Planetary Society" title="Planetary Society" type="rss" xmlUrl="https://www.planetary.org/rss/articles" />
       <outline text="NASA Science" title="NASA Science" type="rss" xmlUrl="https://science.nasa.gov/feed/" />
@@ -970,6 +995,12 @@
       <outline text="Ars Technica" title="Ars Technica" type="rss" xmlUrl="https://feeds.arstechnica.com/arstechnica/index" />
       <outline text="The Verge" title="The Verge" type="rss" xmlUrl="https://www.theverge.com/rss/index.xml" />
       <outline text="TechCrunch" title="TechCrunch" type="rss" xmlUrl="https://techcrunch.com/feed/" />
+      <outline text="matklad" title="matklad" type="rss" xmlUrl="https://matklad.github.io/feed.xml" />
+      <outline text="Scattered Thoughts" title="Scattered Thoughts" type="rss" xmlUrl="https://www.scattered-thoughts.net/atom.xml" />
+      <outline text="APNIC Blog" title="APNIC Blog" type="rss" xmlUrl="https://blog.apnic.net/feed/" />
+      <outline text="Tim Bray’s ongoing" title="Tim Bray’s ongoing" type="rss" xmlUrl="https://www.tbray.org/ongoing/ongoing.atom" />
+      <outline text="MIT Technology Review" title="MIT Technology Review" type="rss" xmlUrl="https://www.technologyreview.com/feed/" />
+      <outline text="IEEE Spectrum" title="IEEE Spectrum" type="rss" xmlUrl="https://spectrum.ieee.org/feeds/feed.rss" />
       <outline text="404 Media" title="404 Media" type="rss" xmlUrl="https://www.404media.co/rss/" />
       <outline text="LWN.net" title="LWN.net" type="rss" xmlUrl="https://lwn.net/headlines/rss" />
       <outline text="Phoronix" title="Phoronix" type="rss" xmlUrl="https://www.phoronix.com/rss.php" />
@@ -1014,6 +1045,7 @@
       <outline text="Streetsblog USA" title="Streetsblog USA" type="rss" xmlUrl="https://usa.streetsblog.org/feed" />
       <outline text="Human Transit" title="Human Transit" type="rss" xmlUrl="https://humantransit.org/feed" />
       <outline text="The War on Cars" title="The War on Cars" type="rss" xmlUrl="https://thewaroncars.org/feed/" />
+      <outline text="Strong Towns" title="Strong Towns" type="rss" xmlUrl="https://www.strongtowns.org/journal/rss.xml" />
       <outline text="The Transport Politic" title="The Transport Politic" type="rss" xmlUrl="https://www.thetransportpolitic.com/feed/" />
       <outline text="BikePortland" title="BikePortland" type="rss" xmlUrl="https://bikeportland.org/feed" />
       <outline text="Autocar" title="Autocar" type="rss" xmlUrl="https://www.autocar.co.uk/rss" />

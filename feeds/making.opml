@@ -8,6 +8,8 @@
       <outline text="Hackaday" title="Hackaday" type="rss" xmlUrl="https://hackaday.com/feed/" />
       <outline text="Hackster.io" title="Hackster.io" type="rss" xmlUrl="https://www.hackster.io/news.atom" />
       <outline text="Make Magazine" title="Make Magazine" type="rss" xmlUrl="https://makezine.com/feed/" />
+      <outline text="Raspberry Pi Tutorials" title="Raspberry Pi Tutorials" type="rss" xmlUrl="https://www.raspberrypi.com/tutorials/feed/" />
+      <outline text="Low-tech Magazine" title="Low-tech Magazine" type="rss" xmlUrl="https://solar.lowtechmagazine.com/posts/index.xml" />
       <outline text="Arduino Blog" title="Arduino Blog" type="rss" xmlUrl="https://blog.arduino.cc/feed/" />
       <outline text="Raspberry Pi" title="Raspberry Pi" type="rss" xmlUrl="https://www.raspberrypi.com/news/feed/" />
       <outline text="Adafruit Blog" title="Adafruit Blog" type="rss" xmlUrl="https://blog.adafruit.com/feed/" />

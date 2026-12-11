@@ -78,6 +78,30 @@
     </div>
   </section>
   {{end}}
+  {{if .Starters}}
+  <section class="starter-shelf" aria-labelledby="starter-title">
+    <h3 id="starter-title">Start with a collection</h3>
+    <p class="field-help">Open a collection to choose sources. New subscriptions share the collection tag. Your existing tags stay as they are.</p>
+    <div class="starter-grid">
+    {{range .Starters}}
+      <details class="paper starter">
+        <summary><strong>{{.Tag}}</strong><span>{{.Description}}</span></summary>
+        <form method="post" action="/sources/collection">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="starter" value="{{.Tag}}">
+          {{if $.GroupScope}}<input type="hidden" name="scope" value="household">{{end}}
+          {{range .Sources}}
+          <label><input type="checkbox" name="pick" value="{{.Title}}" checked{{if .FollowedID}} disabled{{end}}>
+            <span><strong>{{.Title}}</strong>{{if .FollowedID}} · Following{{end}}<small>{{.Description}}</small></span>
+          </label>
+          {{end}}
+          {{if .Available}}<button class="button small">{{if $.GroupScope}}Add selected to household{{else}}Follow selected{{end}}</button>{{else}}<p>Following all sources</p>{{end}}
+        </form>
+      </details>
+    {{end}}
+    </div>
+  </section>
+  {{end}}
   <ul class="catalog-topics" aria-label="Source categories">
     {{range .CatalogSections}}
     <li>

@@ -1000,6 +1000,30 @@
     "Language": "English"
   },
   {
+    "Title": "Waxy.org",
+    "URL": "https://waxy.org/feed/",
+    "Category": "Culture",
+    "Description": "Andy Baio’s discoveries from the creative web, digital archives and internet culture.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Austin Kleon",
+    "URL": "https://austinkleon.com/feed/",
+    "Category": "Culture",
+    "Description": "Sketchbooks, reading lists and small exercises for sustaining a creative practice.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Noema",
+    "URL": "https://www.noemamag.com/?feed=noemarss",
+    "Category": "Culture",
+    "Description": "Long essays on technology, politics, philosophy and the living world.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
     "Title": "Atlas Obscura",
     "URL": "https://www.atlasobscura.com/feeds/latest",
     "Category": "Culture",
@@ -1141,6 +1165,14 @@
     "Category": "Design",
     "Description": "Essays on web design, standards, and accessible publishing.",
     "verified": "2026-11-25",
+    "Language": "English"
+  },
+  {
+    "Title": "Creative Boom",
+    "URL": "https://www.creativeboom.com/feed/",
+    "Category": "Design",
+    "Description": "Illustration, graphic design and conversations with working artists and photographers.",
+    "verified": "2026-12-11",
     "Language": "English"
   },
   {
@@ -1813,6 +1845,14 @@
     "Category": "Electronics",
     "Description": "Semiconductor technology and electronics engineering news.",
     "verified": "2026-11-25",
+    "Language": "English"
+  },
+  {
+    "Title": "Ken Shirriff’s blog",
+    "URL": "https://www.righto.com/feeds/posts/default",
+    "Category": "Electronics",
+    "Description": "Microscope photos and reverse engineering of vintage processors and integrated circuits.",
+    "verified": "2026-12-11",
     "Language": "English"
   },
   {
@@ -2749,6 +2789,22 @@
     "Category": "Games",
     "Description": "PC games, hardware, reviews, and industry news.",
     "verified": "2026-11-25",
+    "Language": "English"
+  },
+  {
+    "Title": "The Digital Antiquarian",
+    "URL": "https://www.filfre.net/feed/",
+    "Category": "Games",
+    "Description": "A serial history of computer games, interactive fiction and the studios behind them.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Fabien Sanglard",
+    "URL": "https://fabiensanglard.net/rss.xml",
+    "Category": "Games",
+    "Description": "Illustrated deep dives into classic game engines, graphics programming and retro hardware.",
+    "verified": "2026-12-11",
     "Language": "English"
   },
   {
@@ -4156,6 +4212,22 @@
     "Language": "English"
   },
   {
+    "Title": "Raspberry Pi Tutorials",
+    "URL": "https://www.raspberrypi.com/tutorials/feed/",
+    "Category": "Making",
+    "Description": "Step-by-step projects for a home server, a camera or a first electronics build.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Low-tech Magazine",
+    "URL": "https://solar.lowtechmagazine.com/posts/index.xml",
+    "Category": "Making",
+    "Description": "Solar power, repairs and experiments in living with less energy. Published from a solar server.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
     "Title": "Arduino Blog",
     "URL": "https://blog.arduino.cc/feed/",
     "Category": "Making",
@@ -4305,6 +4377,46 @@
     "Category": "Music",
     "Description": "Independent music, tour announcements, and festival coverage.",
     "verified": "2026-11-25",
+    "Language": "English"
+  },
+  {
+    "Title": "Bedroom Producers Blog",
+    "URL": "https://bedroomproducersblog.com/feed/",
+    "Category": "Music",
+    "Description": "Free audio plugins, sample libraries and affordable tools for home recording.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Attack Magazine",
+    "URL": "https://www.attackmagazine.com/feed/",
+    "Category": "Music",
+    "Description": "Electronic music production, drum programming and interviews with the people behind the tracks.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "LinuxMusicians",
+    "URL": "https://linuxmusicians.com/app.php/feed",
+    "Category": "Music",
+    "Description": "Community discussions on recording, composing and making music on Linux.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "CABBAGES",
+    "URL": "https://www.cabbageshiphop.com/rss/",
+    "Category": "Music",
+    "Description": "Independent hip-hop criticism, underground releases and interviews with artists.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Positive Feedback",
+    "URL": "https://www.positive-feedback.com/feed/",
+    "Category": "Music",
+    "Description": "Listening notes, record reviews and long-form looks at hi-fi equipment.",
+    "verified": "2026-12-11",
     "Language": "English"
   },
   {
@@ -5324,6 +5436,30 @@
     "Language": "English"
   },
   {
+    "Title": "ServeTheHome",
+    "URL": "https://www.servethehome.com/feed/",
+    "Category": "Personal Computing",
+    "Description": "Home lab hardware under load, from tiny servers to network switches and NAS storage.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Linux Journal",
+    "URL": "https://www.linuxjournal.com/node/feed",
+    "Category": "Personal Computing",
+    "Description": "Linux administration, shell tools and practical open source tutorials.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Xe Iaso",
+    "URL": "https://xeiaso.net/blog.rss",
+    "Category": "Personal Computing",
+    "Description": "Operating a home lab, self-hosting services and writing software for the independent web.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
     "Title": "Drew DeVault",
     "URL": "https://drewdevault.com/blog/index.xml",
     "Category": "Personal Computing",
@@ -5644,6 +5780,38 @@
     "Language": "English"
   },
   {
+    "Title": "Kosmo Foto",
+    "URL": "https://kosmofoto.com/feed/",
+    "Category": "Photography",
+    "Description": "Film photography news, vintage cameras and photo walks with unusual equipment.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Japan Camera Hunter",
+    "URL": "https://www.japancamerahunter.com/feed/",
+    "Category": "Photography",
+    "Description": "Inside photographers’ camera bags, the used camera market and shooting film in Japan.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Phillip Reeve",
+    "URL": "https://phillipreeve.net/blog/feed/",
+    "Category": "Photography",
+    "Description": "Field tests of manual lenses, with full-size examples for landscape and portrait photography.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Strobist",
+    "URL": "https://strobist.blogspot.com/feeds/posts/default",
+    "Category": "Photography",
+    "Description": "Off-camera flash lessons and the thinking behind a portrait lighting setup.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
     "Title": "DIY Photography",
     "URL": "https://www.diyphotography.net/feed/",
     "Category": "Photography",
@@ -5833,6 +6001,14 @@
     "Category": "Politics & Policy",
     "Description": "Reporting and analysis from a center-right publication focused on US politics and policy.",
     "verified": "2026-11-25",
+    "Language": "English"
+  },
+  {
+    "Title": "Pluralistic",
+    "URL": "https://pluralistic.net/feed/",
+    "Category": "Politics & Policy",
+    "Description": "Cory Doctorow’s essays on technology policy, competition and digital rights.",
+    "verified": "2026-12-11",
     "Language": "English"
   },
   {
@@ -6073,6 +6249,22 @@
     "Category": "Science",
     "Description": "Reporting on mathematics, physics, computer science, and fundamental biology.",
     "verified": "2026-11-25",
+    "Language": "English"
+  },
+  {
+    "Title": "Experimental History",
+    "URL": "https://www.experimental-history.com/feed",
+    "Category": "Science",
+    "Description": "Adam Mastroianni’s essays on psychology, experiments and the way science gets done.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Royal Meteorological Society",
+    "URL": "https://www.rmets.org/rss.xml",
+    "Category": "Science",
+    "Description": "Weather research, climate observations and accounts of unusual atmospheric events.",
+    "verified": "2026-12-11",
     "Language": "English"
   },
   {
@@ -6764,6 +6956,14 @@
     "Language": "English"
   },
   {
+    "Title": "Astronomy Magazine",
+    "URL": "https://www.astronomy.com/feed/",
+    "Category": "Space",
+    "Description": "What to look for in the night sky, telescope advice and astronomy news.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
     "Title": "Sky & Telescope",
     "URL": "https://skyandtelescope.org/feed/",
     "Category": "Space",
@@ -7220,6 +7420,54 @@
     "Language": "English"
   },
   {
+    "Title": "matklad",
+    "URL": "https://matklad.github.io/feed.xml",
+    "Category": "Tech",
+    "Description": "How compilers, editors and developer tools work, with examples from Rust.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Scattered Thoughts",
+    "URL": "https://www.scattered-thoughts.net/atom.xml",
+    "Category": "Tech",
+    "Description": "Jamie Brandon’s experiments with databases, query engines and programming languages.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "APNIC Blog",
+    "URL": "https://blog.apnic.net/feed/",
+    "Category": "Tech",
+    "Description": "Internet routing, DNS and IPv6 explained by the engineers running networks.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "Tim Bray’s ongoing",
+    "URL": "https://www.tbray.org/ongoing/ongoing.atom",
+    "Category": "Tech",
+    "Description": "Software architecture, web standards and photography from a longtime working programmer.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "MIT Technology Review",
+    "URL": "https://www.technologyreview.com/feed/",
+    "Category": "Tech",
+    "Description": "Reporting on new technology, energy, AI and the people affected by it.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
+    "Title": "IEEE Spectrum",
+    "URL": "https://spectrum.ieee.org/feeds/feed.rss",
+    "Category": "Tech",
+    "Description": "Engineering reporting on chips, robotics, power grids and computing.",
+    "verified": "2026-12-11",
+    "Language": "English"
+  },
+  {
     "Title": "404 Media",
     "URL": "https://www.404media.co/rss/",
     "Category": "Tech",
@@ -7554,6 +7802,14 @@
     "Description": "Essays and audio about streets, urban mobility, and dependence on cars.",
     "Language": "English",
     "verified": "2026-11-25"
+  },
+  {
+    "Title": "Strong Towns",
+    "URL": "https://www.strongtowns.org/journal/rss.xml",
+    "Category": "Transportation",
+    "Description": "Street design, housing and local budgets through the experience of towns and cities.",
+    "verified": "2026-12-11",
+    "Language": "English"
   },
   {
     "Title": "The Transport Politic",

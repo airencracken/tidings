@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 type Suggestion struct {
@@ -189,7 +191,8 @@ func browseCatalog(catalog []Suggestion, enabled map[string]bool, followed []Fee
 	for _, feed := range followed {
 		followedIDs[feed.URL] = feed.ID
 	}
-	terms := strings.Fields(strings.ToLower(f.Query))
+	terms := strings.Fields(catalogSearchText(f.Query))
+	preferred := catalogPreferences(catalog, followed)
 	requireCountry := f.Active() && (f.LocalNews() || f.Query == "")
 	groups := map[string][]catalogSource{}
 	for _, item := range catalog {
@@ -200,19 +203,27 @@ func browseCatalog(catalog []Suggestion, enabled map[string]bool, followed []Fee
 		if item.Category == localNewsCategory && requireCountry && (f.Country == "" || item.Country != f.Country) {
 			continue
 		}
-		haystack := strings.ToLower(item.Title + " " + item.Category + " " + item.Description + " " + item.URL +
-			" " + item.Area + " " + item.Country)
-		if !matchesCatalogTerms(haystack, terms) {
-			continue
+		if len(terms) > 0 {
+			haystack := catalogSearchText(item.Title + " " + item.Category + " " + item.Description + " " + item.URL +
+				" " + item.Area + " " + item.Country)
+			if !matchesCatalogTerms(haystack, terms) {
+				continue
+			}
 		}
 		groups[item.Category] = append(groups[item.Category], catalogSource{Suggestion: item, FollowedID: followedIDs[item.URL]})
 	}
 	out := make([]catalogSection, 0, len(groups))
 	const previewSize = 4
 	for name, sources := range groups {
-		if len(terms) > 0 {
+		if f.Active() {
 			sort.SliceStable(sources, func(i, j int) bool {
-				return catalogTitleMatches(sources[i].Title, terms) > catalogTitleMatches(sources[j].Title, terms)
+				if len(terms) > 0 {
+					left, right := catalogTitleMatches(sources[i].Title, terms), catalogTitleMatches(sources[j].Title, terms)
+					if left != right {
+						return left > right
+					}
+				}
+				return preferred[sources[i].Language] && !preferred[sources[j].Language]
 			})
 		}
 		count := len(sources)
@@ -230,8 +241,22 @@ func browseCatalog(catalog []Suggestion, enabled map[string]bool, followed []Fee
 	return out
 }
 
+// Let readers find accented names with an ordinary keyboard.
+func catalogSearchText(s string) string {
+	s = strings.ToLower(s)
+	if asciiOnly(s) {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(s))
+}
+
 func catalogTitleMatches(title string, terms []string) int {
-	title = strings.ToLower(title)
+	title = catalogSearchText(title)
 	score := 0
 	for _, term := range terms {
 		if strings.Contains(title, term) {
@@ -243,7 +268,11 @@ func catalogTitleMatches(title string, terms []string) int {
 
 func matchesCatalogTerms(text string, terms []string) bool {
 	for _, term := range terms {
-		if !strings.Contains(text, term) {
+		if term == "ai" || term == "go" || term == "pi" {
+			if !strings.Contains(" "+catalogWords(text)+" ", " "+term+" ") {
+				return false
+			}
+		} else if !strings.Contains(text, term) {
 			return false
 		}
 	}

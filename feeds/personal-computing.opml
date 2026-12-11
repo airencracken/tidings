@@ -8,6 +8,9 @@
       <outline text="Jeff Geerling" title="Jeff Geerling" type="rss" xmlUrl="https://www.jeffgeerling.com/blog.xml" />
       <outline text="lcamtuf’s Substack" title="lcamtuf’s Substack" type="rss" xmlUrl="https://lcamtuf.substack.com/feed" />
       <outline text="Faster Than Lime" title="Faster Than Lime" type="rss" xmlUrl="https://fasterthanli.me/index.xml" />
+      <outline text="ServeTheHome" title="ServeTheHome" type="rss" xmlUrl="https://www.servethehome.com/feed/" />
+      <outline text="Linux Journal" title="Linux Journal" type="rss" xmlUrl="https://www.linuxjournal.com/node/feed" />
+      <outline text="Xe Iaso" title="Xe Iaso" type="rss" xmlUrl="https://xeiaso.net/blog.rss" />
       <outline text="Drew DeVault" title="Drew DeVault" type="rss" xmlUrl="https://drewdevault.com/blog/index.xml" />
       <outline text="Tailscale Blog" title="Tailscale Blog" type="rss" xmlUrl="https://tailscale.com/blog/index.xml" />
       <outline text="Self-Hosted" title="Self-Hosted" type="rss" xmlUrl="https://selfhosted.show/rss" />

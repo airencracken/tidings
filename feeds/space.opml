@@ -8,6 +8,7 @@
       <outline text="Space.com" title="Space.com" type="rss" xmlUrl="https://www.space.com/feeds/all" />
       <outline text="Universe Today" title="Universe Today" type="rss" xmlUrl="https://www.universetoday.com/feed" />
       <outline text="SpaceNews" title="SpaceNews" type="rss" xmlUrl="https://spacenews.com/feed/" />
+      <outline text="Astronomy Magazine" title="Astronomy Magazine" type="rss" xmlUrl="https://www.astronomy.com/feed/" />
       <outline text="Sky &amp; Telescope" title="Sky &amp; Telescope" type="rss" xmlUrl="https://skyandtelescope.org/feed/" />
       <outline text="Planetary Society" title="Planetary Society" type="rss" xmlUrl="https://www.planetary.org/rss/articles" />
       <outline text="NASA Science" title="NASA Science" type="rss" xmlUrl="https://science.nasa.gov/feed/" />

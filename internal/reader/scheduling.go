@@ -164,36 +164,51 @@ func (s *Store) recordFetchFailure(ctx context.Context, id int64, failure error,
 	return tx.Commit()
 }
 
-func fairFeedOrder(feeds []Feed) []Feed {
-	byHost := map[string][]Feed{}
-	hosts := []string{}
+// A slow host occupies just one slot, even if it has hundreds of feeds.
+// Requeue that host at the back after each fetch. The dispatcher owns the
+// slices and drains all started work before returning on cancellation.
+func runPublisherQueues(ctx context.Context, feeds []Feed, fetch func(Feed)) {
+	var ready [][]Feed
+	index := make(map[string]int)
 	for _, f := range feeds {
-		u, _ := url.Parse(f.URL)
-		host := u.Hostname()
-		if _, ok := byHost[host]; !ok {
-			hosts = append(hosts, host)
+		u, err := url.Parse(f.URL)
+		if err != nil {
+			continue
 		}
-		byHost[host] = append(byHost[host], f)
+		host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+		i, ok := index[host]
+		if !ok {
+			i = len(ready)
+			index[host] = i
+			ready = append(ready, nil)
+		}
+		ready[i] = append(ready[i], f)
 	}
-	out := make([]Feed, 0, len(feeds))
-	for len(out) < len(feeds) {
-		for _, host := range hosts {
-			if len(byHost[host]) > 0 {
-				out = append(out, byHost[host][0])
-				byHost[host] = byHost[host][1:]
-			}
+	const slots = 4
+	done := make(chan []Feed, slots)
+	active := 0
+	for {
+		for len(ready) > 0 && active < slots && ctx.Err() == nil {
+			queue := ready[0]
+			ready = ready[1:]
+			active++
+			go func() {
+				fetch(queue[0])
+				done <- queue[1:]
+			}()
+		}
+		if active == 0 {
+			return
+		}
+		remaining := <-done
+		active--
+		if len(remaining) > 0 {
+			ready = append(ready, remaining)
 		}
 	}
-	return out
 }
 
-func (a *App) refreshSource(f Feed, all, force bool, gate chan struct{}) {
-	select {
-	case gate <- struct{}{}:
-		defer func() { <-gate }()
-	case <-a.ctx.Done():
-		return
-	}
+func (a *App) refreshSource(f Feed, force bool) {
 	var checked, next, retryAfter int64
 	var failures int
 	var gone bool

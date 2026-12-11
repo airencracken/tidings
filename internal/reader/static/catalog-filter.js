@@ -1,3 +1,36 @@
+// Filter the reader's existing subscriptions locally, even when suggestions are off.
+(() => {
+  const tools = document.querySelector('[data-source-tools]');
+  if (!tools) return;
+  const query = tools.querySelector('[data-source-query]');
+  const errors = tools.querySelector('[data-source-errors]');
+  const normalize = value => value.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
+  const rows = Array.from(document.querySelectorAll('#your-sources .source-row'), row => ({
+    row, failed: !!row.querySelector('.feed-error, .source-move'),
+    text: normalize(Array.from(row.querySelectorAll('h2, .feed-url, .feed-tags span'), el => el.textContent).join(' '))
+  }));
+  const update = () => {
+    const terms = normalize(query.value).trim().split(/\s+/);
+    let count = 0;
+    for (const {row, failed, text} of rows) {
+      row.hidden = (errors.checked && !failed) || !terms.every(term => text.includes(term));
+      if (!row.hidden) count++;
+    }
+    tools.querySelector('[data-source-count]').textContent = count + ' of ' + rows.length;
+  };
+  query.addEventListener('input', update);
+  errors.addEventListener('change', update);
+  tools.querySelector('[data-source-clear]').addEventListener('click', () => {
+    query.value = '';
+    errors.checked = false;
+    update();
+    query.focus();
+  });
+  window.addEventListener('pageshow', update);
+  update();
+  tools.hidden = false;
+})();
+
 (() => {
   const form = document.querySelector('[data-catalog-filter]');
   const input = form?.elements.catalog_q;

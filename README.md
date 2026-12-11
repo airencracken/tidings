@@ -67,6 +67,14 @@ can follow in Tidings.
 In **Local News**, choose a country or territory, then search by city or
 region. The choice applies to the current catalog view and uses no device
 location. You can add a local outlet by its website or feed address.
+On **Sources**, filter subscriptions by name, address or tag, or select
+**Needs attention** for failed checks and pending moves. Open a collection
+in **Suggested sources**, uncheck any publishers you don't want and choose
+**Follow selected**. New subscriptions get the collection tag and their
+catalog category. Existing tags stay as you set them. The catalog gives
+priority to English and the languages of sources you already follow.
+Choose a language explicitly to see only that language.
+
 New sources fetch right away. After that, Tidings checks each source on its own
 schedule, from every five minutes to once a day, depending on how often it
 publishes. **Refresh feeds** checks your sources now, skipping any checked in the
@@ -99,6 +107,9 @@ interests such as “landscape photography” to match publisher categories and
 subjects, headlines, and article text already stored for your account. Closely
 spaced terms and common plural forms can also match. Repeated topics in
 stories you open or save help Tidings find related stories across publishers.
+Repeated headline phrases such as “landscape photography” count together
+when the individual words have no other support. Open **Topics from your
+reading** to see up to six learned topics and save any you want to keep.
 Saves carry more weight than opens, and repeated skips modestly lower related
 matches. Tidings balances match strength, recency, and variety. Matching runs
 locally and never fetches articles on its own.

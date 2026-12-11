@@ -320,6 +320,17 @@ db.commit()
   // Browse a large default directory and choose which categories members see.
   await page.goto(origin+'/sources');
   assert.ok(await page.getByRole('heading',{name:'Sources you might like',exact:true}).isVisible());
+  const subscriptionFilter = page.getByLabel('Filter subscriptions');
+  await subscriptionFilter.fill('no-such-source-unique');
+  assert.equal(await page.locator('#your-sources .source-row:visible').count(), 0);
+  await page.locator('[data-source-clear]').click();
+  assert.ok(await page.locator('#your-sources .source-row:visible').count() > 0);
+  const starter = page.locator('details.starter').filter({hasText:'ServeTheHome'});
+  await starter.locator('summary').click();
+  assert.equal(await starter.locator('[name=pick]:checked').count(),4);
+  await page.setViewportSize({width:320,height:850});
+  assert.ok(await starter.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await page.setViewportSize({width:1440,height:1000});
   await act(page.getByRole('link',{name:/^East Asia .* sources$/}), 'click');
   assert.ok(await page.getByRole('heading',{name:'SoraNews24 (formerly RocketNews24)',exact:true}).isVisible());
   assert.ok(await page.getByRole('button',{name:'Preview SoraNews24 (formerly RocketNews24)',exact:true}).isVisible());

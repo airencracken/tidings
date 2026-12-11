@@ -8,6 +8,11 @@
       <outline text="Pitchfork" title="Pitchfork" type="rss" xmlUrl="https://pitchfork.com/feed/feed-news/rss" />
       <outline text="Stereogum" title="Stereogum" type="rss" xmlUrl="https://www.stereogum.com/feed/" />
       <outline text="BrooklynVegan" title="BrooklynVegan" type="rss" xmlUrl="https://www.brooklynvegan.com/feed/" />
+      <outline text="Bedroom Producers Blog" title="Bedroom Producers Blog" type="rss" xmlUrl="https://bedroomproducersblog.com/feed/" />
+      <outline text="Attack Magazine" title="Attack Magazine" type="rss" xmlUrl="https://www.attackmagazine.com/feed/" />
+      <outline text="LinuxMusicians" title="LinuxMusicians" type="rss" xmlUrl="https://linuxmusicians.com/app.php/feed" />
+      <outline text="CABBAGES" title="CABBAGES" type="rss" xmlUrl="https://www.cabbageshiphop.com/rss/" />
+      <outline text="Positive Feedback" title="Positive Feedback" type="rss" xmlUrl="https://www.positive-feedback.com/feed/" />
       <outline text="Bandcamp Daily" title="Bandcamp Daily" type="rss" xmlUrl="https://daily.bandcamp.com/feed" />
       <outline text="The Quietus" title="The Quietus" type="rss" xmlUrl="https://thequietus.com/feed/" />
       <outline text="Consequence" title="Consequence" type="rss" xmlUrl="https://consequence.net/feed/" />

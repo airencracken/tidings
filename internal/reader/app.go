@@ -171,6 +171,7 @@ type page struct {
 	Tags                                               []string
 	CatalogSections                                    []catalogSection
 	CatalogRecommendations                             []catalogSource
+	Starters                                           []starterView
 	CatalogLanguages                                   []string
 	CatalogCountries                                   []string
 	CatalogPreview                                     catalogSource
@@ -198,7 +199,7 @@ type page struct {
 	InterestSearchEnabled                              bool
 	InterestQuery                                      string
 	InterestTags                                       []string
-	SavedInterests, MutedTopics                        []string
+	SavedInterests, LearnedTopics, MutedTopics         []string
 	InterestProviders                                  []*interestProvider
 	InterestProviderID                                 string
 	InterestResults                                    []interestResult
@@ -514,6 +515,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /interests/unmute", a.changeMutedTopic(true))
 	a.mux.HandleFunc("POST /admin/interest-provider/check", a.checkInterestProvider)
 	a.mux.HandleFunc("POST /sources/search/follow", a.followInterest)
+	a.mux.HandleFunc("POST /sources/collection", a.followStarter)
 	a.mux.HandleFunc("POST /sources/preview", a.previewSource)
 	a.mux.HandleFunc("POST /groups/{id}/rename", a.renameGroup)
 	a.mux.HandleFunc("POST /account/members/{id}", a.memberAction)
@@ -898,7 +900,11 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 		a.savedSearchPage(w, r, p)
 		return
 	}
-	p.Entries, p.More, err = a.Store.Entries(r.Context(), u.ID, f)
+	if f.View == interestView {
+		p.Entries, err = a.Store.recommendWithProfile(r.Context(), u.ID, f, time.Now(), p.SavedInterests, &p.LearnedTopics)
+	} else {
+		p.Entries, p.More, err = a.Store.Entries(r.Context(), u.ID, f)
+	}
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -1170,19 +1176,16 @@ func (a *App) sources(w http.ResponseWriter, r *http.Request) {
 		for _, section := range p.CatalogSections {
 			p.CatalogTotal += section.Count
 		}
+		if !p.CatalogFilter.Active() {
+			p.Starters = starterViews(a.Catalog, enabled, p.Feeds)
+		}
 		if !p.GroupScope && !p.CatalogFilter.Active() {
-			interests := readingInterests(p.SavedInterests)
-			learned, err := a.Store.readingHabits(r.Context(), u.ID, time.Now())
+			interests, err := a.Store.interestProfile(r.Context(), u.ID, time.Now(), p.SavedInterests)
 			if err != nil {
 				a.fail(w, r, err)
 				return
 			}
-			interests = append(interests, learned...)
 			if len(interests) > 0 {
-				if err := a.Store.skipFeedback(r.Context(), u.ID, interests, time.Now()); err != nil {
-					a.fail(w, r, err)
-					return
-				}
 				p.CatalogRecommendations = matchingSources(a.Catalog, enabled, p.Feeds, interests)
 			}
 			if len(p.CatalogRecommendations) == 0 && len(p.SavedInterests) == 0 && len(p.Feeds) > 0 {
@@ -1638,37 +1641,7 @@ func (a *App) refreshFeeds(uid int64, all, force bool) {
 		}
 		return
 	}
-	feeds = fairFeedOrder(feeds)
-	gates := map[string]chan struct{}{}
-	for _, f := range feeds {
-		u, _ := url.Parse(f.URL)
-		if gates[u.Hostname()] == nil {
-			gates[u.Hostname()] = make(chan struct{}, 1)
-		}
-	}
-	jobs := make(chan Feed)
-	var workers sync.WaitGroup
-	for range 4 {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
-			for f := range jobs {
-				u, _ := url.Parse(f.URL)
-				a.refreshSource(f, all, force, gates[u.Hostname()])
-			}
-		}()
-	}
-	for _, f := range feeds {
-		select {
-		case jobs <- f:
-		case <-a.ctx.Done():
-			close(jobs)
-			workers.Wait()
-			return
-		}
-	}
-	close(jobs)
-	workers.Wait()
+	runPublisherQueues(a.ctx, feeds, func(f Feed) { a.refreshSource(f, force) })
 }
 func (a *App) Wait() { a.wg.Wait() }
 

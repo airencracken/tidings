@@ -182,10 +182,10 @@ func (f *Fetcher) interestFeed(ctx context.Context, address string) interestResu
 	defer cancel()
 	u, _ := url.Parse(address)
 	home := url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/"}
-	feeds, err := f.Discover(ctx, address)
+	feeds, direct, err := f.discoverPage(ctx, address)
 	if err != nil && home.String() != address {
 		// Article pages sometimes omit the feed links found on the home page.
-		feeds, _ = f.Discover(ctx, home.String())
+		feeds, direct, _ = f.discoverPage(ctx, home.String())
 	}
 	feedURLs := make([]string, 0, maxFeedsPerSite+1)
 	for _, feed := range feeds {
@@ -202,8 +202,18 @@ func (f *Fetcher) interestFeed(ctx context.Context, address string) interestResu
 		feedURLs = append(feedURLs, home.String())
 	}
 	for _, address := range feedURLs {
-		result, err := f.Fetch(ctx, address, "", "")
-		if err != nil || len(result.Feed.Entries) == 0 {
+		var result FetchResult
+		if direct != nil && address == feeds[0].URL {
+			result.Feed = *direct
+			result.Address = address
+		} else {
+			fetched, err := f.Fetch(ctx, address, "", "")
+			if err != nil {
+				continue
+			}
+			result = fetched
+		}
+		if len(result.Feed.Entries) == 0 {
 			continue
 		}
 		if commentFeedAddress(result.Address) || strings.HasPrefix(strings.ToLower(result.Feed.Title), "comments for ") {

@@ -8,6 +8,7 @@
       <outline text="All About Circuits" title="All About Circuits" type="rss" xmlUrl="https://www.allaboutcircuits.com/rss/" />
       <outline text="EDN" title="EDN" type="rss" xmlUrl="https://www.edn.com/feed/" />
       <outline text="EE Times" title="EE Times" type="rss" xmlUrl="https://www.eetimes.com/feed/" />
+      <outline text="Ken Shirriff’s blog" title="Ken Shirriff’s blog" type="rss" xmlUrl="https://www.righto.com/feeds/posts/default" />
       <outline text="Electronic Design" title="Electronic Design" type="rss" xmlUrl="https://www.electronicdesign.com/rss.xml" />
       <outline text="Embedded.com" title="Embedded.com" type="rss" xmlUrl="https://www.embedded.com/feed/" />
       <outline text="Embedded Artistry" title="Embedded Artistry" type="rss" xmlUrl="https://embeddedartistry.com/feed/" />

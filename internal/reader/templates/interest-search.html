@@ -140,6 +140,22 @@
       <button class="text-button" aria-label="Remove {{.}}">Remove</button>
     </form></li>{{end}}
   </ul>{{end}}
+  {{if .LearnedTopics}}
+  <details class="learned-topics">
+    <summary>Topics from your reading</summary>
+    <p class="field-help">You opened or saved several stories about these topics over the last 30 days. Save one to keep matching it as your reading changes.</p>
+    <div class="learned-choices">
+    {{range .LearnedTopics}}
+      <form method="post" action="/sources/search/save">
+        {{template "interest-form-context" $}}
+        <input type="hidden" name="from" value="interests">
+        <input type="hidden" name="interest" value="{{.}}">
+        <button type="submit" class="button secondary small" aria-label="Save {{.}}">+ {{.}}</button>
+      </form>
+    {{end}}
+    </div>
+  </details>
+  {{end}}
 </section>
 <section class="paper" id="muted-topics">
   <h2>Muted topics</h2>

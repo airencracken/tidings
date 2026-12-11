@@ -13,8 +13,9 @@ type catalogInterest struct {
 }
 
 type catalogPick struct {
-	Source catalogSource
-	Score  int
+	Source    catalogSource
+	Score     int
+	Preferred bool
 }
 
 func recommendCatalog(catalog []Suggestion, enabled map[string]bool, followed []Feed) []catalogSource {
@@ -87,7 +88,24 @@ func catalogWords(text string) string {
 	}), " ")
 }
 
+// Give the languages the reader already follows and English first choice.
+// Keep a fallback when a topic only has coverage in a different language.
+func catalogPreferences(catalog []Suggestion, followed []Feed) map[string]bool {
+	urls := make(map[string]bool, len(followed))
+	for _, feed := range followed {
+		urls[feed.URL] = true
+	}
+	langs := map[string]bool{"English": true}
+	for _, item := range catalog {
+		if urls[item.URL] {
+			langs[item.Language] = true
+		}
+	}
+	return langs
+}
+
 func matchingSources(catalog []Suggestion, enabled map[string]bool, followed []Feed, interests []readingInterest) []catalogSource {
+	preferred := catalogPreferences(catalog, followed)
 	alreadyFollowed := make(map[string]bool, len(followed))
 	for _, feed := range followed {
 		alreadyFollowed[feed.URL] = true
@@ -105,13 +123,41 @@ func matchingSources(catalog []Suggestion, enabled map[string]bool, followed []F
 			}
 			picks = append(picks, catalogPick{Source: catalogSource{
 				Suggestion: item, Reason: reason,
-			}, Score: score})
+			}, Score: score, Preferred: preferred[item.Language]})
 		}
 	}
-	sort.SliceStable(picks, func(i, j int) bool { return picks[i].Score > picks[j].Score })
+	sort.SliceStable(picks, func(i, j int) bool {
+		if picks[i].Preferred != picks[j].Preferred {
+			return picks[i].Preferred
+		}
+		return picks[i].Score > picks[j].Score
+	})
 	result := make([]catalogSource, 0, min(6, len(picks)))
-	for _, pick := range picks[:min(6, len(picks))] {
-		result = append(result, pick.Source)
+	// Give each matched topic a turn before filling the remaining places.
+	seen := map[string]bool{}
+	for _, primary := range []bool{true, false} {
+		used := map[string]bool{}
+		for _, pick := range picks {
+			if pick.Preferred != primary || seen[pick.Source.Reason] {
+				continue
+			}
+			seen[pick.Source.Reason] = true
+			used[pick.Source.URL] = true
+			result = append(result, pick.Source)
+			if len(result) == 6 {
+				return result
+			}
+		}
+		if primary {
+			for _, pick := range picks {
+				if pick.Preferred && !used[pick.Source.URL] {
+					result = append(result, pick.Source)
+					if len(result) == 6 {
+						return result
+					}
+				}
+			}
+		}
 	}
 	return result
 }

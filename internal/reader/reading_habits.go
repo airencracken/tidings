@@ -37,16 +37,24 @@ WHERE story_visits.opened < excluded.opened-3600`, uid, now.Unix(), uid, id, uid
 	return tx.Commit()
 }
 
-var commonHeadlineWords = strings.Fields("about across after again against almost along also among another around before being between could doing even every first from great have here into just last latest like make more most must news next only other over part same says should some such than that their them then there these they thing this those through today under until very want week what when where which while will with work world would your")
+var commonHeadlineWords = strings.Fields("article articles blog blogs daily episode episodes guide guides headline headlines newsletter podcast posts roundup stories story uncategorized update updates video videos weekly about across after again against almost along also among another around before being between could doing even every first from great have here into just last latest like make more most must news next only other over part same says should some such than that their them then there these they thing this those through today under until very want week what when where which while will with work world would your")
 
+// Preserve adjacency. A stop word between terms must
+// not invent a phrase such as "landscape gardening" from unrelated words.
 func habitWords(title string) []string {
 	var words []string
+	var prev string
 	for word := range strings.FieldsSeq(interestWords(title)) {
 		n := utf8.RuneCountInString(word)
-		if n < 4 || n > 32 || !strings.ContainsFunc(word, unicode.IsLetter) || slices.Contains(commonHeadlineWords, word) || slices.Contains(words, word) {
+		if n < 4 || n > 32 || !strings.ContainsFunc(word, unicode.IsLetter) || slices.Contains(commonHeadlineWords, word) {
+			prev = ""
 			continue
 		}
 		words = append(words, word)
+		if prev != "" && prev != word {
+			words = append(words, prev+" "+word)
+		}
+		prev = word
 	}
 	return words
 }
@@ -99,8 +107,9 @@ ORDER BY strength DESC,visit.opened DESC,e.id DESC LIMIT 200`,
 		seen := map[string]bool{}
 		for i, phrases := range [][]string{decodeTopics(labels), habitWords(title)} {
 			for _, phrase := range phrases {
-				key := topicWord(interestWords(phrase))
-				if key == "" || seen[key] {
+				normalized := interestWords(phrase)
+				key := topicWord(normalized)
+				if key == "" || seen[key] || slices.Contains(commonHeadlineWords, normalized) {
 					continue
 				}
 				seen[key] = true
@@ -116,9 +125,23 @@ ORDER BY strength DESC,visit.opened DESC,e.id DESC LIMIT 200`,
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// Learn a repeated phrase as a unit. Keep an individual word only
+	// when other stories also support it independently.
+	covered := map[string]bool{}
+	for key, term := range terms {
+		if term.count < 2 || !strings.Contains(key, " ") {
+			continue
+		}
+		for part := range strings.FieldsSeq(key) {
+			k := topicWord(part)
+			if terms[k].count == term.count {
+				covered[k] = true
+			}
+		}
+	}
 	var learned []signal
-	for _, term := range terms {
-		if term.count >= 2 {
+	for key, term := range terms {
+		if term.count >= 2 && !covered[key] {
 			learned = append(learned, term)
 		}
 	}

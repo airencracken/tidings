@@ -8,6 +8,8 @@
       <outline text="NASA" title="NASA" type="rss" xmlUrl="https://www.nasa.gov/feed/" />
       <outline text="ScienceDaily" title="ScienceDaily" type="rss" xmlUrl="https://www.sciencedaily.com/rss/top/science.xml" />
       <outline text="Quanta Magazine" title="Quanta Magazine" type="rss" xmlUrl="https://www.quantamagazine.org/feed/" />
+      <outline text="Experimental History" title="Experimental History" type="rss" xmlUrl="https://www.experimental-history.com/feed" />
+      <outline text="Royal Meteorological Society" title="Royal Meteorological Society" type="rss" xmlUrl="https://www.rmets.org/rss.xml" />
       <outline text="Science News" title="Science News" type="rss" xmlUrl="https://www.sciencenews.org/feed" />
       <outline text="Phys.org" title="Phys.org" type="rss" xmlUrl="https://phys.org/rss-feed/" />
       <outline text="Eos" title="Eos" type="rss" xmlUrl="https://eos.org/feed" />

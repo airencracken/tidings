@@ -8,6 +8,8 @@
       <outline text="Rock Paper Shotgun" title="Rock Paper Shotgun" type="rss" xmlUrl="https://www.rockpapershotgun.com/feed" />
       <outline text="Game Developer" title="Game Developer" type="rss" xmlUrl="https://www.gamedeveloper.com/rss.xml" />
       <outline text="PC Gamer" title="PC Gamer" type="rss" xmlUrl="https://www.pcgamer.com/rss/" />
+      <outline text="The Digital Antiquarian" title="The Digital Antiquarian" type="rss" xmlUrl="https://www.filfre.net/feed/" />
+      <outline text="Fabien Sanglard" title="Fabien Sanglard" type="rss" xmlUrl="https://fabiensanglard.net/rss.xml" />
       <outline text="BoardGameGeek News" title="BoardGameGeek News" type="rss" xmlUrl="https://boardgamegeek.com/rss/blog/1" />
       <outline text="Factorio Friday Facts" title="Factorio Friday Facts" type="rss" xmlUrl="https://factorio.com/blog/rss" />
       <outline text="Eurogamer" title="Eurogamer" type="rss" xmlUrl="https://www.eurogamer.net/feed" />

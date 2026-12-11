@@ -8,6 +8,10 @@
       <outline text="DPReview" title="DPReview" type="rss" xmlUrl="https://www.dpreview.com/feeds/news.xml" />
       <outline text="PetaPixel" title="PetaPixel" type="rss" xmlUrl="https://petapixel.com/feed/" />
       <outline text="Fstoppers" title="Fstoppers" type="rss" xmlUrl="https://fstoppers.com/rss.xml" />
+      <outline text="Kosmo Foto" title="Kosmo Foto" type="rss" xmlUrl="https://kosmofoto.com/feed/" />
+      <outline text="Japan Camera Hunter" title="Japan Camera Hunter" type="rss" xmlUrl="https://www.japancamerahunter.com/feed/" />
+      <outline text="Phillip Reeve" title="Phillip Reeve" type="rss" xmlUrl="https://phillipreeve.net/blog/feed/" />
+      <outline text="Strobist" title="Strobist" type="rss" xmlUrl="https://strobist.blogspot.com/feeds/posts/default" />
       <outline text="DIY Photography" title="DIY Photography" type="rss" xmlUrl="https://www.diyphotography.net/feed/" />
       <outline text="Photography Life" title="Photography Life" type="rss" xmlUrl="https://photographylife.com/feed" />
       <outline text="The Phoblographer" title="The Phoblographer" type="rss" xmlUrl="https://www.thephoblographer.com/feed/" />
