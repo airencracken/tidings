@@ -2950,5 +2950,29 @@
     "after": "const slots = 1",
     "package": "./internal/reader",
     "run": "^TestPublisherQueueProgress$"
+  },
+  {
+    "name": "count at most one citation per story",
+    "file": "internal/reader/radar.go",
+    "before": "if c.last == m.ID {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestRadarPrivacyAndRanking$"
+  },
+  {
+    "name": "site discovery excludes subscribed domains",
+    "file": "internal/reader/radar.go",
+    "before": "followed[link.Domain] ||",
+    "after": "false ||",
+    "package": "./internal/reader",
+    "run": "^TestRadarPrivacyAndRanking$"
+  },
+  {
+    "name": "bound links from a single roundup",
+    "file": "internal/reader/radar.go",
+    "before": "len(links) < 16",
+    "after": "len(links) < 17",
+    "package": "./internal/reader",
+    "run": "^TestRadarBoundedLinks$"
   }
 ]

@@ -52,6 +52,7 @@ for i in range(35):
  db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(1,?,?,?,?,?)",(str(i),'Test story %02d: understanding our tools'%i,'https://example.org/story/'+str(i),'A closer look at the tools we use, the ideas behind them, and the small discoveries that make everyday work more interesting.',now-i))
 db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(2,'shared','A shared test story','https://example.org/shared-story','A household browser-test fixture.',?)",(now,))
 db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(3,'variant','Understanding our tools: test story 00','https://example.net/story/alternate','A second headline about the same story.',?)",(now-60,))
+db.execute("UPDATE entries SET body_html=? WHERE id=11", ('<p><a href="https://another-site.org/lenses">A guide to vintage lenses</a></p>',))
 db.execute("PRAGMA user_version=9")
 db.execute("UPDATE entries SET body_html=? WHERE id=1",('<h2>Useful details</h2><p>An article with a <a href="https://example.org/reference?utm_source=feed&amp;id=4">reference</a>.</p><ul><li>A list item</li></ul><blockquote>A useful quotation.</blockquote><pre><code>  indented code</code></pre><img src="https://example.org/preview.png" alt="A cached illustration"><script>throw new Error("Publisher script ran")</script>',))
 db.execute("UPDATE entries SET image_url='https://example.org/preview.png' WHERE id=1")
@@ -94,6 +95,16 @@ db.commit()
   assert.equal(await page.locator('[data-finder-count]').innerText(),'5 of 6 selected');
   await page.setViewportSize({width:320,height:850});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await act(page.getByRole('link',{name:'Find sites your sources link to'}),'click');
+  await page.getByRole('heading',{name:'Link radar'}).waitFor();
+  await page.getByLabel('Published in').selectOption('30');
+  const radarPick=page.getByRole('checkbox',{name:'Select another-site.org'});
+  await radarPick.check();
+  assert.equal(await page.locator('[data-finder-count]').innerText(),'1 of 6 selected');
+  assert.equal(await page.getByRole('button',{name:'Compare feeds'}).isEnabled(),true);
+  await act(page.getByRole('button',{name:'Show results'}),'click');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.goto(origin+'/discover');
   await page.locator('.finder-sites summary').click();
   await page.locator('h1').scrollIntoViewIfNeeded();
   await page.setViewportSize({width:1440,height:1000});

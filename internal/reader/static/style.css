@@ -536,3 +536,9 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 @media (max-height: 540px) {
  .has-picks .finder-actions { position: static; }
 }
+.radar-item { padding: 20px; display: flex; justify-content: space-between; gap: 18px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.radar-item > div { flex: 1 1 28rem; min-width: 0; }
+.radar-item h2 { margin: 6px 0 10px; font-size: 1.4rem; }
+.radar-item small, .radar-via { font-size: .88rem; color: var(--muted); }
+.radar-search { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.radar-search input { flex: 1 1 14rem; min-width: 0; }

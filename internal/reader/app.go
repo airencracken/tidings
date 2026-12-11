@@ -95,6 +95,7 @@ type requestContext struct {
 type contextKey struct{}
 type page struct {
 	Finder           finderView
+	Radar            radarView
 	FollowingNew     int64
 	StoryFollowing   int64
 	Following        []followedStory
@@ -505,6 +506,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /account/refresh", a.forceRefresh)
 	a.mux.HandleFunc("POST /account/suggestions", a.saveSuggestions)
 	a.mux.HandleFunc("GET /discover", a.findSources)
+	a.mux.HandleFunc("GET /radar", a.radar)
 	a.mux.HandleFunc("POST /discover/compare", a.compareSources)
 	a.mux.HandleFunc("POST /discover/follow", a.followFindings)
 	a.mux.HandleFunc("GET /sources", a.sources)

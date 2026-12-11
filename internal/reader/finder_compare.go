@@ -21,7 +21,7 @@ func (a *App) selectedSources(r *http.Request, preview bool) ([]Feed, bool, erro
 	}
 	sites := form.Get("website") == "1"
 	addresses := form["pick"]
-	if sites && preview {
+	if sites && preview && form.Has("sites") {
 		if len(addresses) > 0 {
 			return nil, false, invalid
 		}

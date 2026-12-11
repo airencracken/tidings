@@ -1,0 +1,52 @@
+{{define "radar"}}
+{{$v := .Radar}}
+<div class="page-heading"><h1>Link radar</h1><a href="/discover">Discover sources</a></div>
+<section class="paper finder-search">
+  <form method="get" action="/radar">
+    <div class="finder-row">
+      <label>Show
+        <select name="view"><option value="links">Links from your feeds</option><option value="sites" {{if $v.Sites}}selected{{end}}>Sites to follow</option></select>
+      </label>
+      <label>Published in
+        <select name="days"><option value="1" {{if eq $v.Days "1"}}selected{{end}}>Last 24 hours</option><option value="7" {{if eq $v.Days "7"}}selected{{end}}>Last week</option><option value="30" {{if eq $v.Days "30"}}selected{{end}}>Last 30 days</option></select>
+      </label>
+      <label class="check"><input type="checkbox" name="saved" value="1" {{if $v.Saved}}checked{{end}}> Saved stories only</label>
+    </div>
+    <div class="radar-search"><input type="search" aria-label="Filter links" name="q" maxlength="200" placeholder="Topic, site or publisher" value="{{$v.Query}}"><button>Show results</button></div>
+  </form>
+</section>
+<div class="finder-results">
+<p class="field-help">Checked {{$v.Scanned}} recent stories. Links cited by more publishers come first, then those from saved stories and your interests. {{if $v.Sites}}Sites you already follow by domain are hidden. {{end}}Tidings contacts a site when you check it for a feed.</p>
+{{if and $v.Sites $v.Results}}
+<p>Select up to six sites to compare their feeds.</p>
+<form method="post" action="/discover/compare" data-finder>
+  {{template "interest-form-context" .}}
+  <input type="hidden" name="website" value="1">
+{{end}}
+{{range $v.Results}}
+<article class="paper radar-item">
+  <div>
+    <small>{{.Domain}} · {{.Publishers}} {{if eq .Publishers 1}}publisher{{else}}publishers{{end}} · {{.Stories}} {{if eq .Stories 1}}story{{else}}stories{{end}}{{if .Saves}} · {{.Saves}} saved{{end}}{{if .Topic}} · Matches “{{.Topic}}”{{end}}</small>
+    <h2><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a></h2>
+    {{range .Sources}}<div class="radar-via">Via {{.Publisher}} · <a href="/story/{{.ID}}">{{.Story}}</a> · <time datetime="{{isoDate .Published}}">{{date .Published}}</time></div>{{end}}
+  </div>
+  {{if $v.Sites}}
+  <label class="check"><input type="checkbox" name="pick" value="{{.URL}}"> Select <span class="sr-only">{{.Domain}}</span></label>
+  {{else}}
+  <form method="post" action="/discover/compare">
+    {{template "interest-form-context" $}}
+    <input type="hidden" name="website" value="1">
+    <input type="hidden" name="sites" value="{{.URL}}">
+    <button class="button secondary small" aria-label="Check {{.Domain}} for a feed">Check for feed</button>
+  </form>
+  {{end}}
+</article>
+{{else}}
+<section class="paper finder-search"><h2>No links found</h2><p>Try a wider time period or clear your filters. Link radar uses the latest 500 matching feed stories. Some publishers send only a short summary without links.</p><a href="/radar?days=30">Search the last 30 days</a></section>
+{{end}}
+{{if and $v.Sites $v.Results}}
+  <div class="finder-actions paper"><span data-finder-count role="status"></span><button>Compare feeds</button></div>
+</form>
+{{end}}
+</div>
+{{end}}

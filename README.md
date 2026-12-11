@@ -204,6 +204,25 @@ Open **Layout** on the reading table to choose Standard, Wide or Full width.
 Page width follows your account. Story spacing stays with this browser,
 and open articles keep their own reading width.
 
+## Link radar
+
+Open **Link radar** from the reading shelves for the articles your sources
+cite. Check the last day, week or 30 days, search by keyword or look only
+at references in saved stories. Each result links back to the stories
+that mentioned it. Links from more distinct publishing domains come first,
+then links from saved stories and matches to your interests.
+
+Choose **Sites to follow** to group links by domain and hide domains in
+your personal subscriptions. Pick up to six sites and **Compare feeds**
+to see recent headlines and subscribe. Sites can appear here even if
+they aren't in the catalog. No search provider is needed.
+
+The ranking runs locally on the latest 500 eligible feed stories in the
+period, including the household table if enabled. It respects skips and
+mutes. Tidings uses the story link and named links near the start of the
+feed copy, up to 16 per story. It contacts sites for feed previews only
+when you request a check.
+
 ## Feed groups and tags
 
 Open a source by name from a story or the Sources list to see its feed address,
