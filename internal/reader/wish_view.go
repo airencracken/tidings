@@ -33,6 +33,7 @@ type wishModel struct {
 	storyID                       int64
 	entries                       []Entry
 	story                         Entry
+	wrapped                       []string
 	more, loading                 bool
 	generation                    uint64
 	message                       string
@@ -86,7 +87,13 @@ func (m wishModel) load(action string, value bool, opened bool) tea.Cmd {
 func (m wishModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := message.(type) {
 	case tea.WindowSizeMsg:
-		m.width, m.height = msg.Width, msg.Height
+		if m.width != msg.Width {
+			m.width, m.height = msg.Width, msg.Height
+			m.reflow()
+		} else {
+			m.height = msg.Height
+			m.offset = min(m.offset, m.lastLine())
+		}
 	case wishCheck:
 		if _, err := m.account(); err != nil {
 			return m, tea.Quit
@@ -101,13 +108,14 @@ func (m wishModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.loading = false
 		if msg.err != nil {
-			m.story = Entry{}
+			m.story, m.wrapped = Entry{}, nil
 			m.entries = nil
 			m.message = "This view is unavailable. Press r to reload."
 			return m, nil
 		}
 		if m.storyID != 0 {
 			m.story = msg.story
+			m.reflow()
 		} else {
 			m.entries, m.more = msg.entries, msg.more
 			m.selected = min(m.selected, max(0, len(m.entries)-1))
@@ -133,7 +141,7 @@ func (m wishModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			m.storyID = 0
-		case "enter":
+		case "enter", "right":
 			if m.storyID != 0 || len(m.entries) == 0 {
 				return m, nil
 			}
@@ -144,18 +152,31 @@ func (m wishModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 				step = -1
 			}
 			if m.storyID != 0 {
-				m.offset = max(0, m.offset+step)
+				m.offset = min(m.lastLine(), max(0, m.offset+step))
 			} else {
 				m.selected = max(0, min(len(m.entries)-1, m.selected+step))
 			}
 			return m, nil
-		case "pgdown", "pgup":
+		case "home", "end":
 			if m.storyID != 0 {
-				step := max(1, m.height-5)
-				if key == "pgup" {
+				m.offset = 0
+				if key == "end" {
+					m.offset = m.lastLine()
+				}
+			} else {
+				m.selected = 0
+				if key == "end" {
+					m.selected = max(0, len(m.entries)-1)
+				}
+			}
+			return m, nil
+		case "pgdown", "pgup", "space", " ", "backspace":
+			if m.storyID != 0 {
+				step := max(1, min(m.height, 200)-3)
+				if key == "pgup" || key == "backspace" {
 					step = -step
 				}
-				m.offset = max(0, m.offset+step)
+				m.offset = min(m.lastLine(), max(0, m.offset+step))
 				return m, nil
 			}
 			if key == "pgdown" && m.more {
@@ -185,10 +206,51 @@ func (m wishModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.generation++
 		m.loading, m.offset, m.message = true, 0, ""
-		m.story = Entry{}
-		return m, m.load("", false, key == "enter")
+		m.story, m.wrapped = Entry{}, nil
+		return m, m.load("", false, key == "enter" || key == "right")
 	}
 	return m, nil
+}
+
+// Cache only this session's current story, at its current terminal width.
+func (m wishModel) storyLines(width int) []string {
+	if m.wrapped != nil {
+		return m.wrapped
+	}
+	body := wishText(m.story.Body, true)
+	source := wishText(m.story.Source, false)
+	state := ""
+	if m.story.Read {
+		state += "  [read]"
+	}
+	if m.story.Saved {
+		state += "  [saved]"
+	}
+	if m.story.Skipped {
+		state += "  [skipped]"
+	}
+	body = source + state + "\n\n" + body + "\n\n" + wishText(m.story.URL, false)
+	if m.story.AudioURL != "" {
+		// The terminal cannot play audio; show where to find it.
+		episode := "Episode"
+		if m.story.AudioDuration > 0 {
+			episode += " (" + clock(m.story.AudioDuration) + ")"
+		}
+		body += "\n" + episode + ": " + wishText(m.story.AudioURL, false)
+	}
+	return strings.Split(ansi.Hardwrap(body, width, true), "\n")
+}
+
+func (m *wishModel) reflow() {
+	m.wrapped = nil
+	if m.story.ID != 0 {
+		m.wrapped = m.storyLines(max(1, min(m.width, 240)))
+		m.offset = min(m.offset, m.lastLine())
+	}
+}
+
+func (m wishModel) lastLine() int {
+	return max(0, len(m.wrapped)-max(1, min(m.height, 200)-2))
 }
 
 func (m wishModel) View() tea.View {
@@ -206,28 +268,7 @@ func (m wishModel) View() tea.View {
 	case m.message != "":
 		content = []string{m.message}
 	case m.storyID != 0:
-		body := wishText(m.story.Body, true)
-		source := wishText(m.story.Source, false)
-		state := ""
-		if m.story.Read {
-			state += "  [read]"
-		}
-		if m.story.Saved {
-			state += "  [saved]"
-		}
-		if m.story.Skipped {
-			state += "  [skipped]"
-		}
-		body = source + state + "\n\n" + body + "\n\n" + wishText(m.story.URL, false)
-		if m.story.AudioURL != "" {
-			// The terminal cannot play audio; show where to find it.
-			episode := "Episode"
-			if m.story.AudioDuration > 0 {
-				episode += " (" + clock(m.story.AudioDuration) + ")"
-			}
-			body += "\n" + episode + ": " + wishText(m.story.AudioURL, false)
-		}
-		lines := strings.Split(ansi.Hardwrap(body, width, true), "\n")
+		lines := m.storyLines(width)
 		start := min(m.offset, max(0, len(lines)-room))
 		content = lines[start:]
 	case len(m.entries) == 0:
@@ -253,7 +294,10 @@ func (m wishModel) View() tea.View {
 	if height > 1 {
 		help := fmt.Sprintf("Page %d  Tab: shelf  j/k: move  Enter: read  PgUp/PgDn: page  q: quit", m.page+1)
 		if m.storyID != 0 {
-			help = "Esc: back  m: read  s: save  x: skip  PgUp/PgDn: scroll  q: quit"
+			help = "Esc: back  m: read  s: save  x: skip  Space: scroll  q: quit"
+			if last := m.lastLine(); last > 0 {
+				help = fmt.Sprintf("%3d%%  %s", 100*m.offset/last, help)
+			}
 		}
 		lines = append(lines, ansi.Truncate(help, width, ""))
 	}

@@ -2878,5 +2878,29 @@
     "after": "\t\t\tp.JoinBadge = join.Badge(min(count, 0))",
     "package": "./internal/reader",
     "run": "^TestJoinOwnerQueueApproveAndDecline$"
+  },
+  {
+    "name": "story reader misses the last screen",
+    "file": "internal/reader/wish_view.go",
+    "before": "m.offset = m.lastLine()",
+    "after": "m.offset = 0",
+    "package": "./internal/reader",
+    "run": "^TestReaderScroll$"
+  },
+  {
+    "name": "older invitations skip the first unseen row",
+    "file": "internal/reader/manage.go",
+    "before": "WHERE rowid<=?",
+    "after": "WHERE rowid<?",
+    "package": "./internal/reader",
+    "run": "^TestOlderInvitationsStayManageable$"
+  },
+  {
+    "name": "snapshot ignores a revoked key on a reused connection",
+    "file": "internal/reader/wish.go",
+    "before": "if !wishKeyAllowed(keysFile, session.User(), session.PublicKey()) {\n\t\t\t\t\t\twish.Fatalln",
+    "after": "if false {\n\t\t\t\t\t\twish.Fatalln",
+    "package": "./internal/reader",
+    "run": "^TestWishSSHAuthenticatesAndNavigates$"
   }
 ]

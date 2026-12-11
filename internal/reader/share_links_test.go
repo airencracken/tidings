@@ -1013,3 +1013,59 @@ func TestRevokeAllNoticesAndConfirmation(t *testing.T) {
 		}
 	}
 }
+
+func TestShareLinkTerminalPreview(t *testing.T) {
+	f := newShareFixture(t)
+	tok := f.makeLink(t, 2, url.Values{"note": {"See this"}, "include": {fmt.Sprint("h:", f.highlight)}})
+	read := func(method, code string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "https://tidings.example.test/share/"+code, nil)
+		r.RemoteAddr = "203.0.113.9:4000"
+		r.Header.Set("Accept", "text/plain")
+		w := httptest.NewRecorder()
+		f.h.app.ServeHTTP(w, r)
+		if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Set-Cookie") != "" || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
+			t.Fatalf("unsafe preview headers %v", w.Header())
+		}
+		return w
+	}
+	w := read("GET", tok)
+	for _, want := range []string{shareStoryTitle, shareSummary, "https://example.org/story/passed", shareQuote, "See this", "Expires", "Shared by alice"} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Fatal("missing preview field", want)
+		}
+	}
+	for _, forbidden := range []string{tok, shareTag, shareBobQuote, shareOtherQuote, shareGroupName, "<html", "Feed only markup"} {
+		if strings.Contains(w.Body.String(), forbidden) {
+			t.Fatal("preview included private or HTML content")
+		}
+	}
+	if head := read("HEAD", tok); head.Code != 200 || head.Body.Len() != 0 || head.Header().Get("Content-Length") != fmt.Sprint(w.Body.Len()) {
+		t.Fatal("HEAD mismatch")
+	}
+	f.cacheArticle(t)
+	if body := read("GET", tok).Body.String(); !strings.Contains(body, shareArticleTitle) || strings.Contains(body, shareSummary) || strings.Contains(body, "images.example.org") {
+		t.Fatal("wrong cached preview", body)
+	}
+	if w := f.h.request(2, "POST", "/shared/links/revoke-all", url.Values{"confirm": {"1"}}); w.Code != 303 {
+		t.Fatal(w.Code)
+	}
+	revoked := read("GET", tok)
+	if revoked.Code != 404 || revoked.Body.String() != read("GET", "invalid").Body.String() || strings.Contains(revoked.Body.String(), shareStoryTitle) {
+		t.Fatal("revoked link was distinguishable")
+	}
+}
+
+func TestOlderWorkingStoryLink(t *testing.T) {
+	f := newShareFixture(t)
+	now := time.Now()
+	old, _ := storeLink(t, f.h.store, 2, f.story, now.Add(-3*time.Hour), now.Add(time.Hour))
+	for range maxListedShareLinks {
+		storeLink(t, f.h.store, 2, f.story, now.Add(-2*time.Hour), now.Add(-time.Hour))
+	}
+	for _, path := range []string{fmt.Sprintf("/story/%d", f.story), "/shared/links"} {
+		page := f.h.request(2, http.MethodGet, path, nil)
+		if page.Code != 200 || !strings.Contains(page.Body.String(), fmt.Sprintf("/share-links/%d/revoke", old.ID)) {
+			t.Fatal("history hid working link", path, page.Code)
+		}
+	}
+}

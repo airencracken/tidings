@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"github.com/airencracken/comfylib/displaytime"
+	"github.com/airencracken/comfylib/invitation"
 	"github.com/airencracken/comfylib/join"
 	"html/template"
 	"net/http"
@@ -13,13 +14,17 @@ import (
 )
 
 type Invitation struct {
+	rowID   int64
 	Token   string
 	Expires int64
 	Status  string
 }
 
-func (s *Store) Invitations(ctx context.Context) ([]Invitation, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT token,expires,CASE WHEN revoked=1 THEN 'Revoked' WHEN used=1 THEN 'Used' WHEN expires<>-1 AND expires<=? THEN 'Expired' ELSE 'Available' END FROM invites ORDER BY rowid DESC LIMIT 100`, time.Now().Unix())
+func (s *Store) invitations(ctx context.Context, b invitation.Browse) ([]Invitation, error) {
+	now := time.Now().Unix()
+	rows, err := s.DB.QueryContext(ctx, `SELECT rowid,token,expires,CASE WHEN revoked=1 THEN 'Revoked' WHEN used=1 THEN 'Used' WHEN expires<>-1 AND expires<=? THEN 'Expired' ELSE 'Available' END FROM invites
+ WHERE rowid<=? AND (NOT ? OR (revoked=0 AND used=0 AND (expires=-1 OR expires>?)))
+ ORDER BY rowid DESC LIMIT ?`, now, b.UpperID(), b.OnlyOpen, now, invitation.PageSize+1)
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +32,7 @@ func (s *Store) Invitations(ctx context.Context) ([]Invitation, error) {
 	out := []Invitation{}
 	for rows.Next() {
 		var v Invitation
-		if err = rows.Scan(&v.Token, &v.Expires, &v.Status); err != nil {
+		if err = rows.Scan(&v.rowID, &v.Token, &v.Expires, &v.Status); err != nil {
 			return nil, err
 		}
 		out = append(out, v)

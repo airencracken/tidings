@@ -47,10 +47,24 @@ func (a *App) createInvitation(r *http.Request) (string, error) {
 }
 
 func (a *App) renderInvitations(w http.ResponseWriter, r *http.Request, link, reference string) {
-	list, err := a.Store.Invitations(r.Context())
+	var b invitation.Browse
+	if r.Method == http.MethodGet {
+		var err error
+		b, err = invitation.ParseBrowse(r.URL.RawQuery)
+		if err != nil {
+			http.Error(w, "Invalid invitation page.", http.StatusBadRequest)
+			return
+		}
+	}
+	list, err := a.Store.invitations(r.Context(), b)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	a.render(w, r, page{Title: "Invitations", Kind: "invitations", Invite: link, InviteRef: reference, Invitations: list}, http.StatusOK)
+	older := ""
+	if len(list) > invitation.PageSize {
+		older = b.Older(list[invitation.PageSize].rowID)
+		list = list[:invitation.PageSize]
+	}
+	a.render(w, r, page{InviteBrowse: b, OlderInvites: older, Title: "Invitations", Kind: "invitations", Invite: link, InviteRef: reference, Invitations: list}, http.StatusOK)
 }

@@ -28,6 +28,7 @@ import (
 	"github.com/airencracken/comfylib/clientip"
 	"github.com/airencracken/comfylib/csp"
 	"github.com/airencracken/comfylib/displaytime"
+	"github.com/airencracken/comfylib/invitation"
 	"github.com/airencracken/comfylib/join"
 	"github.com/airencracken/comfylib/problem"
 	"github.com/airencracken/comfylib/ratelimit"
@@ -187,6 +188,8 @@ type page struct {
 	InviteRef                                          string
 	Members                                            []Member
 	Invitations                                        []Invitation
+	InviteBrowse                                       invitation.Browse
+	OlderInvites                                       string
 	Discovered                                         []DiscoveredFeed
 	CatalogFilter                                      catalogFilter
 	CatalogCategories                                  []CatalogCategory

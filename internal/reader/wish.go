@@ -60,8 +60,22 @@ func (a *App) SSHServer(keysFile, hostKey string) (*ssh.Server, error) {
 		}), func(next ssh.Handler) ssh.Handler {
 			return func(session ssh.Session) {
 				pty, _, ok := session.Pty()
-				if session.RawCommand() != "" || !ok || pty.Term == "dumb" {
+				if session.RawCommand() != "" {
 					wish.Fatalln(session, "Open an interactive Tidings terminal with ssh -t USER@HOST.")
+					return
+				}
+				if !ok || pty.Term == "" || pty.Term == "dumb" {
+					// A multiplexed connection can outlive an enrolled key.
+					if !wishKeyAllowed(keysFile, session.User(), session.PublicKey()) {
+						wish.Fatalln(session, "This SSH key is no longer enrolled.")
+						return
+					}
+					text, err := a.wishSnapshot(session.Context(), session.User())
+					if err != nil {
+						wish.Fatalln(session, "Could not read this account.")
+						return
+					}
+					_, _ = io.WriteString(session, text)
 					return
 				}
 				next(session)
@@ -176,3 +190,31 @@ func wishTick() tea.Cmd {
 }
 
 type wishCheck struct{}
+
+// wishSnapshot reads the landing view without opening an item or marking it read.
+func (a *App) wishSnapshot(ctx context.Context, name string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	user, err := a.wishAccount(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	var out strings.Builder
+
+	entries, more, err := a.Store.Entries(ctx, user.ID, Filter{View: "unread"})
+	if err != nil {
+		return "", err
+	}
+	out.WriteString("Tidings  /  Unread\n")
+	for _, entry := range entries {
+		fmt.Fprintf(&out, "%s  -  %s\n", wishText(entry.Title, false), wishText(entry.Source, false))
+	}
+	if len(entries) == 0 {
+		out.WriteString("No unread stories.\n")
+	}
+	if more {
+		out.WriteString("More unread stories available with ssh -t.\n")
+	}
+
+	return out.String(), nil
+}

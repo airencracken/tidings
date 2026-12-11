@@ -65,7 +65,11 @@ func (a *App) sharePage(ctx context.Context) sharelink.Page {
 // publicShareHandler serves GET and HEAD /share/{token}.
 func (a *App) publicShareHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		sharelink.Public{Links: a.links, Card: a.shareCard, Page: a.sharePage(r.Context())}.ServeHTTP(w, r)
+		text := sharelink.WantsText(r)
+		card := func(ctx context.Context, link sharelink.Link) (sharelink.Card, error) {
+			return a.shareCard(ctx, link, text)
+		}
+		sharelink.Public{Links: a.links, Card: card, Page: a.sharePage(r.Context())}.ServeHTTP(w, r)
 	})
 }
 
@@ -87,7 +91,7 @@ func (a *App) serveShareLink(w http.ResponseWriter, r *http.Request) {
 // the sharer chose either way. Article images are never shown: the public
 // page loads nothing from other sites, and Tidings' image route is for
 // signed-in readers.
-func (a *App) shareCard(ctx context.Context, link sharelink.Link) (sharelink.Card, error) {
+func (a *App) shareCard(ctx context.Context, link sharelink.Link, text bool) (sharelink.Card, error) {
 	id, ok := storyID(link.Item)
 	if !ok {
 		return sharelink.Card{}, sharelink.ErrUnavailable
@@ -118,7 +122,10 @@ func (a *App) shareCard(ctx context.Context, link sharelink.Link) (sharelink.Car
 	if e.Published > 0 {
 		card.Date = time.Unix(e.Published, 0)
 	}
-	if e.FullStory {
+	if e.FullStory && text {
+		// Use the article's text, subject to the same preview limit as a feed summary.
+		card.Summary = e.Body
+	} else if e.FullStory {
 		card.Body = renderArticle(e, false)
 	}
 	return card, nil
@@ -246,7 +253,7 @@ func (a *App) shareLinkPanel(ctx context.Context, r *http.Request, e Entry, high
 	if enabled {
 		view.Form = form.HTML()
 	}
-	links, err := a.links.List(ctx, sharelink.Actor{Member: u.ID}, sharelink.Filter{Item: storyItem(e.ID), Limit: 20})
+	links, err := a.links.History(ctx, sharelink.Actor{Member: u.ID}, sharelink.Filter{Item: storyItem(e.ID), Limit: 20})
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +296,7 @@ func (a *App) shareLinkRows(r *http.Request, links []sharelink.Link, owner bool,
 
 // shareLinksPage lists the member's own links.
 func (a *App) shareLinksPage(w http.ResponseWriter, r *http.Request) {
-	links, err := a.links.List(r.Context(), sharelink.Actor{Member: current(r).User.ID}, sharelink.Filter{Limit: maxListedShareLinks})
+	links, err := a.links.History(r.Context(), sharelink.Actor{Member: current(r).User.ID}, sharelink.Filter{Limit: maxListedShareLinks})
 	if err != nil {
 		a.fail(w, r, err)
 		return

@@ -367,3 +367,42 @@ func TestPublicOriginAdversarialInputs(t *testing.T) {
 		}
 	}
 }
+
+func TestOlderInvitationsStayManageable(t *testing.T) {
+	h := webHarness(t)
+	raw, err := h.store.inviteFor(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.DB.Exec(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<100)
+ INSERT INTO invites(token,expires) SELECT lower(hex(randomblob(32))),-1 FROM n`); err != nil {
+		t.Fatal(err)
+	}
+	path := "/account/invitations"
+	first := h.request(1, "GET", path, nil)
+	key := token.Hash(raw)
+	if !strings.Contains(first.Body.String(), path+"?start=1") || strings.Contains(first.Body.String(), key) {
+		t.Fatal("missing cursor or unbounded invitations")
+	}
+	if _, err := h.store.DB.Exec("UPDATE invites SET used=1 WHERE rowid>3; UPDATE invites SET expires=1 WHERE rowid=2; UPDATE invites SET revoked=1 WHERE rowid=3"); err != nil {
+		t.Fatal(err)
+	}
+	for _, suffix := range []string{"?start=1", "?open=1"} {
+		body := h.request(1, "GET", path+suffix, nil).Body.String()
+		if !strings.Contains(body, key) || strings.Contains(body, raw) || strings.Count(body, "invitation-record-head") != 1 {
+			t.Fatal("bad invitation history", suffix)
+		}
+	}
+	if w := h.request(1, "POST", path+"/revoke", url.Values{"invitation": {key}}); w.Code != 303 {
+		t.Fatal(w.Code)
+	}
+	if body := h.request(1, "GET", path+"?open=1", nil).Body.String(); strings.Contains(body, "invitation-record-head") {
+		t.Fatal("revoked invitation still listed")
+	}
+	if w := h.request(2, "GET", path+"?start=1", nil); w.Code != 403 {
+		t.Fatal(w.Code)
+	}
+	if w := h.request(1, "GET", path+"?open=1&open=1", nil); w.Code != 400 {
+		t.Fatal(w.Code)
+	}
+}

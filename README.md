@@ -352,6 +352,18 @@ for signed-in readers. Nothing else about your household is shown: no other
 members, groups, tags, reading state or other stories. The page sends no
 referrer, asks search engines not to index it, and runs no script.
 
+To preview a link in a terminal, run this command.
+
+```sh
+curl -q -fsS --proto '=https' -H 'Accept: text/plain' --config -
+```
+
+At curl's input, type `url = "https://tidings.example.org/share/CODE"` using the link
+you received. Press Enter and then Ctrl+D. This keeps the link out of shell
+history and command arguments. Treat it like a password.
+The preview includes the story summary or an excerpt of the saved article,
+the sender’s note, selected highlights and a link to the original article.
+
 Every reason a link stops working gives the same "This link has expired or is
 no longer available" page: it expired, you or the owner revoked it, the owner
 turned sharing by link off, you can no longer open the story (for example after
@@ -369,9 +381,9 @@ takes its links with it.
 
 A story can have 10 working links at a time across the household, and each
 member up to 100. Your links to a story are listed on its page, and **Your
-share links** (linked from **Stories you sent**) lists all of them with
-**Revoke** buttons. Revoked and expired links stay listed so you can see what
-you shared and when it stopped.
+share links** (linked from **Stories you sent**) shows up to 200 links.
+Working links always have a **Revoke** button. Older working links keep
+their place even when more recent links have expired or been revoked.
 
 Links look like `https://reader.example/share/tdl_...`. The `tdl_` start tells
 them apart from `tds_` reading tokens. Sharing by link needs `TIDINGS_BASE_URL`
@@ -384,6 +396,8 @@ Owners have an **Admin** link in the main navigation:
 - **Invitations:** each link admits one person. Choose the expiry in days.
   The default is seven days. Leave it blank or enter zero for no expiry.
   An invitation always makes an account at once, without approval.
+  Use **Show open invitations** to find links that still have uses left.
+  **Older invitations** continues through the list in groups of 100.
 - **Requests to join:** off by default, so Tidings stays invitation-only. Tick
   **Let people ask to join** in the members panel to let anybody ask at
   `/ask`; the sign-in page then links there. A request is a username, a
