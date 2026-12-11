@@ -233,7 +233,7 @@ func TestShareLinkVisitorSeesFullStoryWhenCached(t *testing.T) {
 	t.Parallel()
 	f := newShareFixture(t)
 	f.cacheArticle(t)
-	tok := f.makeLink(t, 2, url.Values{"include": {fmt.Sprint("h:", f.highlight)}, "note": {"Read this‮ one\x07 please"}, "lifetime": {"30"}})
+	tok := f.makeLink(t, 2, url.Values{"include": {fmt.Sprint("h:", f.highlight)}, "note": {"Read this\u202e one\x07 please"}, "lifetime": {"30"}})
 	w := visit(f.h, http.MethodGet, tok)
 	body := w.Body.String()
 	if w.Code != http.StatusOK {
@@ -245,7 +245,7 @@ func TestShareLinkVisitorSeesFullStoryWhenCached(t *testing.T) {
 			t.Errorf("full story page lacks %q", want)
 		}
 	}
-	for _, unwanted := range []string{"<script", "article script", "<img", "images.example.org", "onclick", "‮", "\x07", shareSummary, "Feed only markup", "Set-Cookie"} {
+	for _, unwanted := range []string{"<script", "article script", "<img", "images.example.org", "onclick", "\u202e", "\x07", shareSummary, "Feed only markup", "Set-Cookie"} {
 		if strings.Contains(body, unwanted) {
 			t.Errorf("full story page contains %q", unwanted)
 		}

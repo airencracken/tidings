@@ -171,7 +171,9 @@ INSERT INTO entries(id,feed_id,key,title,url,body,published) VALUES(1,1,'k','T',
 INSERT INTO share_links(entry_id,user_id,prefix,digest,created_at,expires_at) SELECT 1,id,'abcdefghijkl','` + strings.Repeat("a", 64) + `',1,4102444800 FROM users`); err != nil {
 		t.Fatal(err)
 	}
-	s.Close()
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
 	password := filepath.Join(dir, "password")
 	if err = os.WriteFile(password, []byte("a brand new quiet morning"), 0600); err != nil {
 		t.Fatal(err)
@@ -184,7 +186,11 @@ INSERT INTO share_links(entry_id,user_id,prefix,digest,created_at,expires_at) SE
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	var working int
 	if err = s.DB.QueryRow("SELECT count(*) FROM share_links WHERE revoked_at IS NULL").Scan(&working); err != nil || working != 0 {
 		t.Fatalf("set-password left %d working share links: %v", working, err)
