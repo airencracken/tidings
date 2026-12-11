@@ -932,29 +932,84 @@ func TestPasswordChangeKeepsLinksAndResetRevokesThem(t *testing.T) {
 
 func TestRevokeAllMyShareLinks(t *testing.T) {
 	t.Parallel()
-	f := newShareFixture(t)
-	s := f.h.store
-	first, second := f.makeLink(t, 2, nil), f.makeLink(t, 2, nil)
-	if _, err := s.DB.Exec("INSERT INTO subscriptions(user_id,feed_id) VALUES(3,?)", f.feed); err != nil {
+	h := webHarness(t)
+	s := h.store
+	// CheckRevokeAll wants members 1 and 2 to be ordinary members.
+	if _, err := s.DB.Exec("UPDATE users SET owner=(id=3)"); err != nil {
 		t.Fatal(err)
 	}
-	_, bobs := storeLink(t, s, 3, f.story, time.Now(), time.Now().Add(time.Hour))
-	if !strings.Contains(f.h.request(2, http.MethodGet, "/shared/links", nil).Body.String(), "Revoke all my links") {
-		t.Fatal("the list has no revoke-all action")
+	if _, err := s.DB.Exec("INSERT INTO feeds(id,url,title) VALUES(1,'https://example.org/revoke-all','Revoke all')"); err != nil {
+		t.Fatal(err)
 	}
-	if w := f.h.request(2, http.MethodPost, "/shared/links/revoke-all", url.Values{"csrf": {"forged"}}); w.Code != http.StatusForbidden {
-		t.Fatalf("revoke all without CSRF: %d", w.Code)
-	}
-	w := f.h.request(2, http.MethodPost, "/shared/links/revoke-all", nil)
-	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/shared/links?notice=links-revoked" {
-		t.Fatalf("revoke all: %d %s", w.Code, w.Header().Get("Location"))
-	}
-	for _, tok := range []string{first, second} {
-		if visit(f.h, http.MethodGet, tok).Code != http.StatusNotFound {
-			t.Fatal("revoke all left a link working")
+	for id := 1; id <= 3; id++ {
+		if _, err := s.DB.Exec("INSERT INTO entries(id,feed_id,key,title,url,body,published) VALUES(?,1,?,?,?,'',1)",
+			id, fmt.Sprint(id), fmt.Sprint("Story ", id), fmt.Sprint("https://example.org/revoke-all/", id)); err != nil {
+			t.Fatal(err)
 		}
 	}
-	if visit(f.h, http.MethodGet, bobs).Code != http.StatusOK {
-		t.Fatal("revoke all stopped another member's link")
+	// The empty state shows no revoke-all control.
+	if body := h.request(1, http.MethodGet, "/shared/links", nil).Body.String(); strings.Contains(body, `action="/shared/links/revoke-all"`) {
+		t.Fatal("a member with no links is offered revoke-all")
+	}
+	if w := h.request(1, http.MethodPost, "/shared/links/revoke-all", url.Values{"csrf": {"forged"}, "confirm": {"1"}}); w.Code != http.StatusForbidden {
+		t.Fatalf("revoke all with a forged CSRF token: %d", w.Code)
+	}
+	sharelinktest.CheckRevokeAll(t, sharelinktest.RevokeAllSetup{
+		Store: s.shareLinks(),
+		Items: [3]sharelink.Item{storyItem(1), storyItem(2), storyItem(3)},
+		Post: func(t *testing.T, member int64, form url.Values, csrf bool) int {
+			if csrf {
+				form.Set("csrf", token.SessionCSRF(h.tokens[member], "tidings:forms"))
+			}
+			r := httptest.NewRequest(http.MethodPost, "/shared/links/revoke-all", strings.NewReader(form.Encode()))
+			r.RemoteAddr = "198.51.100.4:1234"
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			r.AddCookie(&http.Cookie{Name: h.app.cookieName(), Value: h.tokens[member]})
+			w := httptest.NewRecorder()
+			h.app.ServeHTTP(w, r)
+			return w.Code
+		},
+		Disable: func(t *testing.T) {
+			if err := s.SetOutsideSharing(t.Context(), 3, false); err != nil {
+				t.Fatal(err)
+			}
+		},
+	})
+}
+
+// The revoke-all flash words its notice from a bounded count and asks for
+// the confirmation box; nothing else in the query reaches the page.
+func TestRevokeAllNoticesAndConfirmation(t *testing.T) {
+	t.Parallel()
+	f := newShareFixture(t)
+	f.makeLink(t, 2, nil)
+	page := f.h.request(2, http.MethodGet, "/shared/links", nil).Body.String()
+	if !strings.Contains(page, `action="/shared/links/revoke-all"`) || !strings.Contains(page, `name="confirm"`) || !strings.Contains(page, "required") {
+		t.Fatal("the page lacks the revoke-all form with its required confirmation box")
+	}
+	w := f.h.request(2, http.MethodPost, "/shared/links/revoke-all", url.Values{"confirm": {"yes"}})
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/shared/links?notice=links-confirm#revoke-all" || shareLinkCount(t, f.h.store, "revoked_at IS NOT NULL") != 0 {
+		t.Fatalf("an unconfirmed revoke-all: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	if body := f.h.request(2, http.MethodGet, "/shared/links?notice=links-confirm", nil).Body.String(); !strings.Contains(body, "tick the box to confirm") {
+		t.Fatal("the confirmation request is not shown")
+	}
+	w = f.h.request(2, http.MethodPost, "/shared/links/revoke-all", url.Values{"confirm": {"1"}, "member": {"3"}, "owner": {"1"}})
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/shared/links?notice=links-revoked&n=1" {
+		t.Fatalf("a confirmed revoke-all: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	for query, want := range map[string]string{
+		"n=1":   sharelink.RevokedNotice(1),
+		"n=0":   sharelink.RevokedNotice(0),
+		"n=100": sharelink.RevokedNotice(100),
+	} {
+		if body := f.h.request(2, http.MethodGet, "/shared/links?notice=links-revoked&"+query, nil).Body.String(); !strings.Contains(body, want) {
+			t.Errorf("%s: the notice %q is missing", query, want)
+		}
+	}
+	for _, query := range []string{"n=101", "n=-1", "n=1e3", "n=", "n=%3Cb%3E", "n=99999999999999999999"} {
+		if body := f.h.request(2, http.MethodGet, "/shared/links?notice=links-revoked&"+query, nil).Body.String(); strings.Contains(body, "Revoked ") {
+			t.Errorf("%s: a notice was shown", query)
+		}
 	}
 }

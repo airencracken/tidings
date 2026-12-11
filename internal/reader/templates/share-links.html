@@ -5,7 +5,6 @@
 
 {{define "share-links"}}<p><a href="/shared/sent">Stories you sent</a></p>
 <div class="page-heading"><div><h1>Your share links</h1><p class="lede">Links you made for people outside your household. Revoke one to stop it working.</p></div></div>
-{{with .ShareLinks}}{{if not .Enabled}}<p class="comfy-notice" role="status">Your household owner has turned off sharing by link. Your links stop working until it is turned back on.</p>{{end}}<section class="paper">{{.List}}</section>
-<section class="paper" id="revoke-all"><h2>Revoke all your links</h2><p>Stop every working link you made at once, for example if someone else may have used your account. Changing your password keeps your links; an owner resetting it with <code>tidings set-password</code> revokes them.</p><form method="post" action="/shared/links/revoke-all"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="button secondary" type="submit">Revoke all my links</button></form></section>{{end}}{{end}}
+{{with .ShareLinks}}<section class="paper" id="revoke-all">{{.List}}<p class="field-help">Changing your password keeps your links; an owner resetting it with <code>tidings set-password</code> revokes them.</p></section>{{end}}{{end}}
 
 {{define "admin-share-links"}}{{with .ShareLinks}}<section class="paper" id="share-links"><h2>Sharing by link</h2><p>Members can share a story with someone who has no account through a link that expires. Visitors see only that story.</p>{{.Form}}<h3>Working links</h3>{{.List}}</section>{{end}}{{end}}

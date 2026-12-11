@@ -304,20 +304,56 @@ func (a *App) shareLinksPage(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	actor := sharelink.Actor{Member: current(r).User.ID}
+	working, err := a.links.WorkingMine(r.Context(), actor)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	control := sharelink.RevokeAll{Action: "/shared/links/revoke-all", CSRFField: "csrf", CSRF: current(r).CSRF, Working: working}
+	control.Notice, control.Error = revokeAllMessages(r)
+	body := sharelink.MemberLinks{Enabled: enabled, RevokeAll: control,
+		List: sharelink.List{Rows: rows, CSRFField: "csrf", CSRF: current(r).CSRF, Times: displaytime.New(preferredTimezone(r)),
+			Empty: "You have not shared any stories by link yet."}}
 	p := page{Kind: "share-links", Title: "Your share links", Notice: notice(r)}
-	p.ShareLinks = &shareLinkView{Enabled: enabled, List: a.shareLinkList(r, rows, "You have not shared any stories by link yet.")}
+	p.ShareLinks = &shareLinkView{Enabled: enabled, List: body.HTML()}
 	a.render(w, r, p, http.StatusOK)
+}
+
+// revokeAllMessages reads the revoke-all control's flash from the query: the
+// count of links a revoke-all stopped, which only words the notice and is
+// shown only when it is a count a member could have, or the request to tick
+// the confirmation box.
+func revokeAllMessages(r *http.Request) (notice, problem string) {
+	q := r.URL.Query()
+	switch q.Get("notice") {
+	case "links-revoked":
+		n, err := strconv.Atoi(q.Get("n"))
+		if err == nil && n >= 0 && n <= sharelink.DefaultLimits().PerMember {
+			return sharelink.RevokedNotice(n), ""
+		}
+	case "links-confirm":
+		return "", sharelink.ErrNotConfirmed.Error()
+	}
+	return "", ""
 }
 
 // revokeAllShareLinks stops every working link the member made, for a
 // member who wants a clean slate, such as after changing a password they
 // think someone else knew.
+// It asks for a ticked confirmation box, and whose links it revokes comes
+// only from the session.
 func (a *App) revokeAllShareLinks(w http.ResponseWriter, r *http.Request) {
-	if _, err := a.links.RevokeMember(r.Context(), current(r).User.ID); err != nil {
+	if err := sharelink.ParseRevokeAll(r.PostForm); err != nil {
+		http.Redirect(w, r, "/shared/links?notice=links-confirm#revoke-all", http.StatusSeeOther)
+		return
+	}
+	n, err := a.links.RevokeAllMine(r.Context(), sharelink.Actor{Member: current(r).User.ID})
+	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/shared/links?notice=links-revoked", http.StatusSeeOther)
+	http.Redirect(w, r, "/shared/links?notice=links-revoked&n="+strconv.Itoa(n), http.StatusSeeOther)
 }
 
 // ownerShareLinks fills the admin page's share link section: the switch and

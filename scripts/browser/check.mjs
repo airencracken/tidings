@@ -873,6 +873,20 @@ db.commit();print(ids[0],ids[1])
   await act(sharingSwitch.getByLabel('Let members share items by link',{exact:false}),'check');
   await act(sharingSwitch.getByRole('button',{name:'Save',exact:true}),'click');
   assert.equal((await visitor.goto(fullLink)).status(),200);
+  // Revoke all asks for a ticked box before it stops anything.
+  await sharer.goto(origin+'/shared/links');
+  const revokeAll=sharer.locator('.comfy-share-revoke-all');
+  // The form sits in a closed disclosure, out of the accessibility tree.
+  await revokeAll.locator('summary',{hasText:'Revoke all my links'}).click();
+  await revokeAll.getByRole('button',{name:'Revoke all my links',exact:true}).click();
+  assert.equal(new URL(sharer.url()).pathname,'/shared/links');
+  assert.equal(await revokeAll.getByRole('checkbox').evaluate(box => box.validity.valueMissing),true);
+  assert.equal((await visitor.goto(fullLink)).status(),200,'an unconfirmed revoke-all stopped a link');
+  await revokeAll.getByRole('checkbox').check();
+  await act(revokeAll.getByRole('button',{name:'Revoke all my links',exact:true}),'click');
+  await sharer.getByText('Revoked 1 link. Anyone holding it will see that it is no longer available.',{exact:true}).waitFor();
+  assert.equal((await visitor.goto(fullLink)).status(),404);
+  assert.equal(await sharer.locator('.comfy-share-revoke-all form').count(),0);
   await visitorContext.close();
   await sharer.close();
 
@@ -914,7 +928,7 @@ db.commit();print(ids[0],ids[1])
   await plainContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, both themes, and twelve routes at four widths.');
+  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch and a confirmed revoke-all, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, both themes, and twelve routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);

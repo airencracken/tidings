@@ -2608,11 +2608,35 @@
     "run": "^TestSetPasswordRevokesShareLinks$"
   },
   {
-    "name": "revoke all stops the member's own share links",
+    "name": "revoke all asks for the confirmation box",
     "file": "internal/reader/share_links_web.go",
-    "before": "a.links.RevokeMember(r.Context(), current(r).User.ID)",
-    "after": "a.links.RevokeMember(r.Context(), 0)",
+    "before": "if err := sharelink.ParseRevokeAll(r.PostForm); err != nil {",
+    "after": "if err := sharelink.ParseRevokeAll(r.PostForm); err != nil && false {",
     "package": "./internal/reader",
     "run": "^TestRevokeAllMyShareLinks$"
+  },
+  {
+    "name": "revoke all stops only the signed-in member's links",
+    "file": "internal/reader/share_links_web.go",
+    "before": "a.links.RevokeAllMine(r.Context(), sharelink.Actor{Member: current(r).User.ID})",
+    "after": "a.links.RevokeAllMine(r.Context(), sharelink.Actor{Member: 1})",
+    "package": "./internal/reader",
+    "run": "^TestRevokeAllMyShareLinks$"
+  },
+  {
+    "name": "the revoke-all notice shows only a count a member could have",
+    "file": "internal/reader/share_links_web.go",
+    "before": "if err == nil && n >= 0 && n <= sharelink.DefaultLimits().PerMember {",
+    "after": "if err == nil && n >= 0 {",
+    "package": "./internal/reader",
+    "run": "^TestRevokeAllNoticesAndConfirmation$"
+  },
+  {
+    "name": "an unconfirmed revoke-all asks for the box again",
+    "file": "internal/reader/share_links_web.go",
+    "before": "return \"\", sharelink.ErrNotConfirmed.Error()",
+    "after": "return \"\", \"\"",
+    "package": "./internal/reader",
+    "run": "^TestRevokeAllNoticesAndConfirmation$"
   }
 ]
