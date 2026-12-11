@@ -890,6 +890,86 @@ db.commit();print(ids[0],ids[1])
   await visitorContext.close();
   await sharer.close();
 
+  // Requests to join: off by default, so the form is closed and the
+  // sign-in page offers only invitations.
+  const askContext=await browser.newContext({viewport:{width:1024,height:900}});
+  const asker=await askContext.newPage();asker.on('pageerror',error => errors.push(String(error)));
+  assert.equal((await asker.goto(origin+'/ask')).status(),404);
+  await asker.goto(origin+'/login');
+  assert.equal(await asker.getByRole('link',{name:'Ask to join',exact:true}).count(),0);
+  await page.goto(origin+'/admin');
+  const joinPanel=page.locator('#join-requests');
+  await joinPanel.getByLabel('Let people ask to join',{exact:true}).check();
+  await act(joinPanel.getByRole('button',{name:'Save request choice',exact:true}),'click');
+  await page.getByText('Your choice about requests to join was saved.',{exact:true}).waitFor();
+  // The owner's limits form refuses values outside its bounds and saves new ones.
+  await joinPanel.locator('details.join-limits > summary').click();
+  const waitingLimit=joinPanel.getByLabel('Requests that may wait at once',{exact:true});
+  await waitingLimit.fill('0');
+  assert.equal(await waitingLimit.evaluate(input => input.validity.rangeUnderflow),true);
+  await waitingLimit.fill('20');
+  await joinPanel.getByLabel('Requests one visitor may send an hour',{exact:true}).fill('30');
+  await act(joinPanel.getByRole('button',{name:'Save',exact:true}),'click');
+  await page.getByText('Limits saved.',{exact:true}).waitFor();
+  assert.equal(await page.locator('#join-requests').getByLabel('Requests that may wait at once',{exact:true}).inputValue(),'20');
+  // A stranger asks through the link on the sign-in page.
+  const askToJoin=async (who,username,message)=>{
+    await who.goto(origin+'/login');
+    await act(who.getByRole('link',{name:'Ask to join',exact:true}),'click');
+    assert.equal(new URL(who.url()).pathname,'/ask');
+    await who.getByLabel('Username',{exact:true}).fill(username);
+    await who.getByLabel('Password',{exact:true}).fill(password);
+    await who.getByLabel('Password again',{exact:true}).fill(password);
+    await who.getByLabel('Message to the owners (optional)',{exact:true}).fill(message);
+    await Promise.all([who.waitForURL(origin+'/ask/waiting'),who.getByRole('button',{name:'Send request',exact:true}).click()]);
+    await who.getByRole('heading',{name:'Your request is waiting for an owner to approve it',exact:true}).waitFor();
+  };
+  await askToJoin(asker,'newcomer','Hello, I am the new lodger.');
+  assert.ok(await asker.getByText('Hello, I am the new lodger.',{exact:true}).isVisible());
+  await asker.goto(origin+'/');
+  assert.equal(new URL(asker.url()).pathname,'/ask/waiting','a pending account reached the reading table');
+  await act(asker.getByRole('button',{name:'Sign out',exact:true}),'click');
+  assert.equal(new URL(asker.url()).pathname,'/login');
+  // Signing in again with the pending account's password shows only the waiting page.
+  await asker.getByLabel('Username',{exact:true}).fill('newcomer');
+  await asker.getByLabel('Password',{exact:true}).fill(password);
+  await Promise.all([asker.waitForURL(origin+'/ask/waiting'),asker.getByRole('button',{name:'Sign in',exact:true}).click()]);
+  await asker.getByRole('heading',{name:'Your request is waiting for an owner to approve it',exact:true}).waitFor();
+  const strangerContext=await browser.newContext();
+  const stranger=await strangerContext.newPage();stranger.on('pageerror',error => errors.push(String(error)));
+  await askToJoin(stranger,'stranger','Let me in.');
+  // The owner sees the badge and the queue, approves one and declines the other.
+  await page.goto(origin+'/admin');
+  assert.equal(await page.locator('nav .comfy-join-badge').getAttribute('title'),'2 requests to join');
+  assert.ok(await joinPanel.getByText('Hello, I am the new lodger.',{exact:true}).isVisible());
+  await act(joinPanel.getByRole('button',{name:'Approve newcomer',exact:true}),'click');
+  await page.getByText('Request approved. They can sign in now.',{exact:true}).waitFor();
+  assert.equal(await page.locator('nav .comfy-join-badge').getAttribute('title'),'1 request to join');
+  await act(page.locator('#join-requests').getByRole('button',{name:'Decline and delete stranger',exact:true}),'click');
+  await page.getByText('Request declined. The account was deleted.',{exact:true}).waitFor();
+  assert.equal(await page.locator('nav .comfy-join-badge').count(),0);
+  assert.ok(await page.locator('#join-requests').getByText('No requests are waiting.',{exact:true}).isVisible());
+  const entry=page.locator('details.admin-row',{has:page.locator('summary',{hasText:'newcomer'})});
+  await entry.locator('summary').click();
+  assert.ok(await entry.getByText('Joined by request on',{exact:false}).isVisible());
+  assert.ok(await entry.getByText('Hello, I am the new lodger.',{exact:true}).isVisible());
+  // The approved member can now use the app; the declined account is gone.
+  await asker.reload();
+  await asker.getByRole('heading',{name:'Your request was approved',exact:true}).waitFor();
+  await signIn(asker,origin,'newcomer');
+  assert.equal(await asker.locator('a[href="/admin"]').count(),0,'an approved account became an owner');
+  await asker.goto(origin+'/sources');
+  assert.equal(new URL(asker.url()).pathname,'/sources');
+  await stranger.reload();
+  await stranger.getByRole('heading',{name:'No request is waiting',exact:true}).waitFor();
+  await stranger.goto(origin+'/login');
+  await stranger.getByLabel('Username',{exact:true}).fill('stranger');
+  await stranger.getByLabel('Password',{exact:true}).fill(password);
+  await act(stranger.getByRole('button',{name:'Sign in',exact:true}),'click');
+  assert.ok(await stranger.getByText('check your username and password',{exact:true}).isVisible());
+  await askContext.close();
+  await strangerContext.close();
+
   const searches=[];
   searchServer=createHTTPServer((request,response)=>{
     let body='';
@@ -928,7 +1008,7 @@ db.commit();print(ids[0],ids[1])
   await plainContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch and a confirmed revoke-all, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, both themes, and twelve routes at four widths.');
+  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch and a confirmed revoke-all, requests to join with the owner switch, limits, approval and decline, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, both themes, and twelve routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);
