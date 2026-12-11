@@ -922,8 +922,8 @@
   {
     "name": "owner administration remains discoverable",
     "file": "internal/reader/templates/pages.html",
-    "before": ">Admin</a>",
-    "after": ">Hidden administration</a>",
+    "before": ">Admin{{.JoinBadge}}</a>",
+    "after": ">Hidden administration{{.JoinBadge}}</a>",
     "package": "./internal/reader",
     "run": "^TestAdminNavigationAndOwnerOnlySettings$"
   },
@@ -1170,8 +1170,8 @@
   {
     "name": "a suspended sender's share stops granting access",
     "file": "internal/reader/household_sharing.go",
-    "before": "ss.dismissed=0 AND sender.suspended=0)`",
-    "after": "ss.dismissed=0 AND sender.suspended>=0)`",
+    "before": "ss.dismissed=0 AND sender.suspended=0 AND sender.join_nonce IS NULL)`",
+    "after": "ss.dismissed=0 AND sender.suspended>=0 AND sender.join_nonce IS NULL)`",
     "package": "./internal/reader",
     "run": "^TestSuspendedOrRemovedMembersAndShares$"
   },
@@ -1186,16 +1186,16 @@
   {
     "name": "suspended members cannot receive stories",
     "file": "internal/reader/household_sharing.go",
-    "before": "WHERE u.id=? AND u.suspended=0 AND coalesce(p.accept,1)=1),",
-    "after": "WHERE u.id=? AND u.suspended>=0 AND coalesce(p.accept,1)=1),",
+    "before": "WHERE u.id=? AND u.suspended=0 AND u.join_nonce IS NULL AND coalesce(p.accept,1)=1),",
+    "after": "WHERE u.id=? AND u.suspended>=0 AND u.join_nonce IS NULL AND coalesce(p.accept,1)=1),",
     "package": "./internal/reader",
     "run": "^TestSendStoryRejectsAdversarialInput$"
   },
   {
     "name": "members who opted out cannot receive stories",
     "file": "internal/reader/household_sharing.go",
-    "before": "WHERE u.id=? AND u.suspended=0 AND coalesce(p.accept,1)=1),",
-    "after": "WHERE u.id=? AND u.suspended=0 AND coalesce(p.accept,1)>=0),",
+    "before": "WHERE u.id=? AND u.suspended=0 AND u.join_nonce IS NULL AND coalesce(p.accept,1)=1),",
+    "after": "WHERE u.id=? AND u.suspended=0 AND u.join_nonce IS NULL AND coalesce(p.accept,1)>=0),",
     "package": "./internal/reader",
     "run": "^TestSendStoryRejectsAdversarialInput$"
   },
@@ -2450,8 +2450,8 @@
   {
     "name": "a share link stops when its sharer can no longer open the story",
     "file": "internal/reader/share_links.go",
-    "before": "WHERE e.id=? AND `+readableStory+`) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0)`",
-    "after": "WHERE e.id=? AND (`+readableStory+` OR 1)) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0)`",
+    "before": "WHERE e.id=? AND `+readableStory+`) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL)`",
+    "after": "WHERE e.id=? AND (`+readableStory+` OR 1)) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL)`",
     "package": "./internal/reader",
     "run": "^TestStoryShareableBy$"
   },
@@ -2474,8 +2474,8 @@
   {
     "name": "only an active owner changes outside sharing",
     "file": "internal/reader/share_links.go",
-    "before": "AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0)`, enabled, actor))",
-    "after": "AND (EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0) OR 1)`, enabled, actor))",
+    "before": "AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0 AND join_nonce IS NULL)`, enabled, actor))",
+    "after": "AND (EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0 AND join_nonce IS NULL) OR 1)`, enabled, actor))",
     "package": "./internal/reader",
     "run": "^TestShareLinkOwnerSwitch$"
   },
@@ -2570,7 +2570,7 @@
   {
     "name": "a share link stops when its sharer is suspended",
     "file": "internal/reader/share_links.go",
-    "before": "AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0)`,\n\t\tmember, entry,",
+    "before": "AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL)`,\n\t\tmember, entry,",
     "after": "AND EXISTS(SELECT 1 FROM users WHERE id=?)`,\n\t\tmember, entry,",
     "package": "./internal/reader",
     "run": "^TestStoryShareableBy$"
@@ -2638,5 +2638,245 @@
     "after": "return \"\", \"\"",
     "package": "./internal/reader",
     "run": "^TestRevokeAllNoticesAndConfirmation$"
+  },
+  {
+    "name": "a pending account's right password gives the waiting page, never a session",
+    "file": "internal/reader/auth.go",
+    "before": "\tif pending {\n\t\treturn id, \"\", join.ErrPending",
+    "after": "\tif false {\n\t\treturn id, \"\", join.ErrPending",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "a planted session never signs in a pending account",
+    "file": "internal/reader/auth.go",
+    "before": "AND s.expires>? AND u.suspended=0 AND u.join_nonce IS NULL",
+    "after": "AND s.expires>? AND u.suspended=0",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "Send to someone never offers a pending account",
+    "file": "internal/reader/household_sharing.go",
+    "before": "WHERE u.id<>? AND u.suspended=0 AND u.join_nonce IS NULL AND",
+    "after": "WHERE u.id<>? AND u.suspended=0 AND",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "a pending account cannot open the SSH reader",
+    "file": "internal/reader/wish.go",
+    "before": "WHERE username=? AND suspended=0 AND join_nonce IS NULL",
+    "after": "WHERE username=? AND suspended=0",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "a pending account's reading token is refused",
+    "file": "internal/reader/token_api.go",
+    "before": "WHERE t.digest=? AND u.suspended=0 AND u.join_nonce IS NULL",
+    "after": "WHERE t.digest=? AND u.suspended=0",
+    "package": "./internal/reader",
+    "run": "^TestReadingTokenAPIRefusesPendingAccount$"
+  },
+  {
+    "name": "the members panel leaves pending accounts to the queue",
+    "file": "internal/reader/manage.go",
+    "before": "WHERE u.join_nonce IS NULL ORDER BY u.username",
+    "after": "WHERE 1 ORDER BY u.username",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "member actions never reach a pending account",
+    "file": "internal/reader/manage.go",
+    "before": "FROM users WHERE id=? AND join_nonce IS NULL\", target)",
+    "after": "FROM users WHERE id=?\", target)",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "the members metric leaves pending accounts out",
+    "file": "internal/reader/metrics.go",
+    "before": "FROM users WHERE suspended=0 AND join_nonce IS NULL\"",
+    "after": "FROM users WHERE suspended=0\"",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "the waiting cap counts every live request",
+    "file": "internal/reader/join.go",
+    "before": "\tif waiting >= limit {",
+    "after": "\tif waiting > limit {",
+    "package": "./internal/reader",
+    "run": "^TestJoinStoreContract$"
+  },
+  {
+    "name": "a request never takes a username already held",
+    "file": "internal/reader/join.go",
+    "before": "\tif taken {\n\t\treturn join.Request{}, join.ErrTaken",
+    "after": "\tif false {\n\t\treturn join.Request{}, join.ErrTaken",
+    "package": "./internal/reader",
+    "run": "^TestJoinStoreContract$"
+  },
+  {
+    "name": "an expired request cannot be approved",
+    "file": "internal/reader/join.go",
+    "before": "WHERE id=?1 AND join_nonce=?2 AND join_requested_at>?5",
+    "after": "WHERE id=?1 AND join_nonce=?2",
+    "package": "./internal/reader",
+    "run": "^TestJoinStoreContract$"
+  },
+  {
+    "name": "declining deletes only the pending account with that nonce",
+    "file": "internal/reader/join.go",
+    "before": "\"DELETE FROM users WHERE id=? AND join_nonce=?\"",
+    "after": "\"DELETE FROM users WHERE id=? AND (join_nonce=? OR 1)\"",
+    "package": "./internal/reader",
+    "run": "^TestJoinStoreContract$"
+  },
+  {
+    "name": "expiry never deletes a member who joined by request",
+    "file": "internal/reader/join.go",
+    "before": "WHERE join_nonce IS NOT NULL AND join_requested_at<=?",
+    "after": "WHERE join_requested_at<=?",
+    "package": "./internal/reader",
+    "run": "^TestJoinStoreContract$"
+  },
+  {
+    "name": "approval never touches anything but the pending columns",
+    "file": "internal/reader/join.go",
+    "before": "SET join_nonce=NULL,join_approved_by=?3,join_approved_at=?4",
+    "after": "SET join_nonce=NULL,join_approved_by=?3,join_approved_at=?4,join_message=''",
+    "package": "./internal/reader",
+    "run": "^TestJoinStoreContract$"
+  },
+  {
+    "name": "signing in as a pending account opens the waiting page",
+    "file": "internal/reader/app.go",
+    "before": "\t\tif a.joinPages.SignedIn(w, r, id) == nil {",
+    "after": "\t\tif false {",
+    "package": "./internal/reader",
+    "run": "^TestJoinRoutesContract$"
+  },
+  {
+    "name": "a pending account is sent to the waiting page from every member route",
+    "file": "internal/reader/app.go",
+    "before": "\t\tif a.joinPages.RedirectPending(w, r) {",
+    "after": "\t\tif false {",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountHitsEveryMemberRoute$"
+  },
+  {
+    "name": "only an owner decides requests",
+    "file": "internal/reader/join.go",
+    "before": "\tif !u.Owner {\n\t\ta.problem(w, r, http.StatusForbidden, \"\", nil)\n\t\treturn\n\t}\n\td, err := join.ParseDecision",
+    "after": "\tif false {\n\t\ta.problem(w, r, http.StatusForbidden, \"\", nil)\n\t\treturn\n\t}\n\td, err := join.ParseDecision",
+    "package": "./internal/reader",
+    "run": "^TestJoinOwnerQueueApproveAndDecline$"
+  },
+  {
+    "name": "a suspended owner cannot turn requests on",
+    "file": "internal/reader/join.go",
+    "before": "SET ask_to_join=? WHERE id=1\n AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0",
+    "after": "SET ask_to_join=? WHERE id=1\n AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1",
+    "package": "./internal/reader",
+    "run": "^TestAskToJoinSwitchAndLoginLink$"
+  },
+  {
+    "name": "the owner's limits are checked before they are stored",
+    "file": "internal/reader/join.go",
+    "before": "\tif !l.Valid() {\n\t\treturn join.ErrLimits",
+    "after": "\tif false {\n\t\treturn join.ErrLimits",
+    "package": "./internal/reader",
+    "run": "^TestJoinLimitsRoundTripProperty$"
+  },
+  {
+    "name": "loading the queue deletes expired requests",
+    "file": "internal/reader/join.go",
+    "before": "\tctx := r.Context()\n\ta.expireJoinRequests(ctx)",
+    "after": "\tctx := r.Context()",
+    "package": "./internal/reader",
+    "run": "^TestJoinRequestsExpireOnTheSchedule$"
+  },
+  {
+    "name": "the database refuses a pending account a session",
+    "file": "internal/reader/migration_v25.sql",
+    "before": "ON sessions\nWHEN EXISTS(",
+    "after": "ON sessions\nWHEN 0 AND EXISTS(",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "the database refuses a pending account a reading token",
+    "file": "internal/reader/migration_v25.sql",
+    "before": "ON reading_tokens\nWHEN EXISTS(",
+    "after": "ON reading_tokens\nWHEN 0 AND EXISTS(",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "the database refuses a pending account a share link",
+    "file": "internal/reader/migration_v25.sql",
+    "before": "ON share_links\nWHEN EXISTS(",
+    "after": "ON share_links\nWHEN 0 AND EXISTS(",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "the database refuses stories sent to or by a pending account",
+    "file": "internal/reader/migration_v25.sql",
+    "before": "id IN (NEW.sender_id, NEW.recipient_id)",
+    "after": "id IN (NEW.sender_id)",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "the database refuses a pending account a morning edition",
+    "file": "internal/reader/migration_v25.sql",
+    "before": "ON morning_editions\nWHEN EXISTS(",
+    "after": "ON morning_editions\nWHEN 0 AND EXISTS(",
+    "package": "./internal/reader",
+    "run": "^TestPendingAccountIsNoMember$"
+  },
+  {
+    "name": "a pending account is never an owner",
+    "file": "internal/reader/store.go",
+    "before": "join_nonce NOT GLOB '*[^0-9a-f]*' AND owner=0))",
+    "after": "join_nonce NOT GLOB '*[^0-9a-f]*'))",
+    "package": "./internal/reader",
+    "run": "^TestJoinSchemaChecks$"
+  },
+  {
+    "name": "requests to join stay off after an upgrade",
+    "file": "internal/reader/store.go",
+    "before": "{\"ask_to_join\", \"INTEGER NOT NULL DEFAULT 0",
+    "after": "{\"ask_to_join\", \"INTEGER NOT NULL DEFAULT 1",
+    "package": "./internal/reader",
+    "run": "^TestJoinMigrationFromSchema24$"
+  },
+  {
+    "name": "the upgrade to schema 25 adds the join columns",
+    "file": "internal/reader/store.go",
+    "before": "\tif err == nil && version < 25 {\n\t\terr = addMissingColumns(tx, \"users\", joinUserColumns)",
+    "after": "\tif err == nil && version < 24 {\n\t\terr = addMissingColumns(tx, \"users\", joinUserColumns)",
+    "package": "./internal/reader",
+    "run": "^TestJoinMigrationFromSchema24$"
+  },
+  {
+    "name": "the sign-in page links to the request form only while requests are on",
+    "file": "internal/reader/app.go",
+    "before": "\t\tp.AskToJoin, _ = a.Store.AskToJoin(r.Context())",
+    "after": "\t\tp.AskToJoin = true",
+    "package": "./internal/reader",
+    "run": "^TestAskToJoinSwitchAndLoginLink$"
+  },
+  {
+    "name": "owners see the count of waiting requests",
+    "file": "internal/reader/app.go",
+    "before": "\t\t\tp.JoinBadge = join.Badge(count)",
+    "after": "\t\t\tp.JoinBadge = join.Badge(min(count, 0))",
+    "package": "./internal/reader",
+    "run": "^TestJoinOwnerQueueApproveAndDecline$"
   }
 ]

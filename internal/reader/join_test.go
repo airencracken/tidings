@@ -771,7 +771,7 @@ func TestJoinLimitsRoundTripProperty(t *testing.T) {
 		for _, perHour := range []int{-1, 0, 1, 2, 5, 30, 59, 60, 61, 1000} {
 			l := join.Limits{Waiting: waiting, PerHour: perHour}
 			err := s.SetJoinLimits(t.Context(), 1, l)
-			if l.Valid() != (err == nil) {
+			if l.Valid() != (err == nil) || !l.Valid() && !errors.Is(err, join.ErrLimits) {
 				t.Fatalf("%+v: valid %v, stored %v", l, l.Valid(), err)
 			}
 			got, readErr := s.JoinLimits(t.Context())
