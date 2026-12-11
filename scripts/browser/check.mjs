@@ -801,6 +801,81 @@ db.commit()
   await act(plain.getByRole('button',{name:'Save group name',exact:true}), 'click');
   assert.equal(await plain.getByRole('link',{name:'Quiet reading',exact:true}).count(),1);
 
+  // Share a story by link: create, copy, visit signed out (the full story
+  // when the sharer fetched it, otherwise a preview and the original), revoke,
+  // and the owner's switch.
+  const shareSeed=spawnSync('python3',['-c',`
+import sqlite3,sys,time
+db=sqlite3.connect(sys.argv[1]);now=int(time.time())
+ids=[]
+for key,title,summary in (('share-full','A story to share in full','Feed summary of the full story.'),('share-preview','A story to share as a preview','Only the <b>feed</b> summary.')):
+ cur=db.execute("INSERT INTO entries(feed_id,key,title,url,body,published) VALUES(3,?,?,?,?,?)",(key,title,'https://example.net/story/'+key,summary,now-30))
+ ids.append(cur.lastrowid)
+db.execute("INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched) VALUES(1,?,?,?,?)",(ids[0],'Fetched article text.','<h2>Fetched article heading</h2><p>Fetched article text.</p><img src="https://example.org/preview.png" alt="Article picture"><script>throw new Error("article script ran")</script>',now))
+db.commit();print(ids[0],ids[1])
+`,path.join(env.TIDINGS_DATA_DIR,'reader.db')],{encoding:'utf8'});
+  assert.equal(shareSeed.status,0,shareSeed.stderr);
+  const [fullStory,previewStory]=shareSeed.stdout.trim().split(' ');
+  await context.grantPermissions(['clipboard-read','clipboard-write'],{origin});
+  const sharer=await context.newPage();sharer.on('pageerror',error => errors.push(String(error)));
+  const makeShareLink=async (story,note) => {
+    await sharer.goto(origin+'/story/'+story);
+    const panel=sharer.locator('#share-by-link');
+    if(!await panel.getAttribute('open')) await panel.locator('summary').click();
+    await panel.getByLabel('Link works for',{exact:true}).selectOption('30');
+    await act(panel.getByLabel('Note',{exact:false}),'fill',note);
+    await act(panel.getByRole('button',{name:'Make a link',exact:true}),'click');
+    await sharer.getByRole('heading',{name:'Copy this link now',exact:true}).waitFor();
+    await act(sharer.getByRole('button',{name:'Copy link',exact:true}),'click');
+    await sharer.getByText('Link copied.',{exact:true}).waitFor();
+    const copied=await sharer.evaluate(() => navigator.clipboard.readText());
+    assert.equal(copied,await sharer.getByLabel('Share link',{exact:true}).inputValue());
+    assert.match(copied,new RegExp('^'+origin.replace(/[.]/g,'\\.')+'/share/tdl_[0-9a-z]{12}_[0-9a-z]{32}$'));
+    return copied;
+  };
+  const fullLink=await makeShareLink(fullStory,'Read the whole thing');
+  const previewLink=await makeShareLink(previewStory,'Just the gist');
+  const visitorContext=await browser.newContext({viewport:{width:375,height:800}});
+  const visitor=await visitorContext.newPage();visitor.on('pageerror',error => errors.push(String(error)));
+  const visitorRequests=[];visitor.on('request',request => visitorRequests.push(request.url()));
+  let response=await visitor.goto(fullLink);
+  assert.equal(response.status(),200);
+  assert.equal(response.headers()['x-robots-tag'],'noindex, nofollow');
+  assert.ok(!response.headers()['set-cookie'],'the public page set a cookie');
+  assert.ok(await visitor.getByRole('heading',{name:'A story to share in full',exact:true}).isVisible());
+  assert.ok(await visitor.getByRole('heading',{name:'Fetched article heading',exact:true}).isVisible());
+  assert.ok(await visitor.getByText('Read the whole thing',{exact:true}).isVisible());
+  assert.equal(await visitor.locator('img, script').count(),0);
+  assert.equal(await visitor.getByText('Feed summary of the full story.').count(),0);
+  assert.ok(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  for(const forbidden of ['Local test source','Household test source','research','Test story 00']) assert.equal((await visitor.content()).includes(forbidden),false,'the public page shows '+forbidden);
+  response=await visitor.goto(previewLink);
+  assert.equal(response.status(),200);
+  assert.ok(await visitor.getByText('Only the <b>feed</b> summary.',{exact:true}).isVisible());
+  assert.equal(await visitor.getByRole('link',{name:'Read the original article',exact:true}).getAttribute('href'),'https://example.net/story/share-preview');
+  assert.ok(await visitor.getByText('Shared by host.',{exact:false}).isVisible());
+  assert.ok(visitorRequests.every(address => address.startsWith(origin+'/')),'the public page contacted a third party');
+  await sharer.goto(origin+'/shared/links');
+  assert.equal(await sharer.locator('.comfy-share-link').count(),2);
+  await act(sharer.getByRole('button',{name:/Revoke the link to A story to share as a preview/}),'click');
+  assert.ok(await sharer.getByText('Link revoked. It no longer works.',{exact:true}).isVisible());
+  response=await visitor.goto(previewLink);
+  assert.equal(response.status(),404);
+  assert.ok(await visitor.getByRole('heading',{name:'This link has expired or is no longer available',exact:true}).isVisible());
+  await sharer.goto(origin+'/admin');
+  const sharingSwitch=sharer.locator('#share-links');
+  await act(sharingSwitch.getByLabel('Let members share items by link',{exact:false}),'uncheck');
+  await act(sharingSwitch.getByRole('button',{name:'Save',exact:true}),'click');
+  assert.equal((await visitor.goto(fullLink)).status(),404);
+  await sharer.goto(origin+'/story/'+fullStory);
+  assert.ok(await sharer.getByText('Your household owner has turned off sharing by link.',{exact:false}).isVisible());
+  await sharer.goto(origin+'/admin');
+  await act(sharingSwitch.getByLabel('Let members share items by link',{exact:false}),'check');
+  await act(sharingSwitch.getByRole('button',{name:'Save',exact:true}),'click');
+  assert.equal((await visitor.goto(fullLink)).status(),200);
+  await visitorContext.close();
+  await sharer.close();
+
   const searches=[];
   searchServer=createHTTPServer((request,response)=>{
     let body='';
@@ -839,7 +914,7 @@ db.commit()
   await plainContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, both themes, and twelve routes at four widths.');
+  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, both themes, and twelve routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);
