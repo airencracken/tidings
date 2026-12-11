@@ -100,7 +100,7 @@ func (a *App) shareCard(ctx context.Context, link sharelink.Link) (sharelink.Car
 		return sharelink.Card{}, err
 	}
 	var summary, sharer string
-	err = a.Store.DB.QueryRowContext(ctx, `SELECT e.body,u.username FROM entries e, users u WHERE e.id=? AND u.id=? AND u.suspended=0`, id, link.Member).Scan(&summary, &sharer)
+	err = a.Store.DB.QueryRowContext(ctx, `SELECT e.body,u.username FROM entries e, users u WHERE e.id=? AND u.id=? AND u.suspended=0 AND u.join_nonce IS NULL`, id, link.Member).Scan(&summary, &sharer)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sharelink.Card{}, sharelink.ErrUnavailable
 	}

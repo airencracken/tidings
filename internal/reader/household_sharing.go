@@ -28,7 +28,7 @@ const (
 // sharedWithReader grants access to exactly one entry: the one a currently
 // active member sent to this reader, until the reader dismisses it.
 const sharedWithReader = `EXISTS(SELECT 1 FROM shared_stories ss JOIN users sender ON sender.id=ss.sender_id
- WHERE ss.recipient_id=? AND ss.entry_id=e.id AND ss.dismissed=0 AND sender.suspended=0)`
+ WHERE ss.recipient_id=? AND ss.entry_id=e.id AND ss.dismissed=0 AND sender.suspended=0 AND sender.join_nonce IS NULL)`
 
 // readableStory is the single rule for opening a story: a followed or
 // household source, the reader's own saved shelf, or a story sent to them.
@@ -69,8 +69,8 @@ func cleanShareNote(raw string) (string, error) {
 func (s *Store) shareRecipients(ctx context.Context, uid int64) ([]User, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT u.id,u.username FROM users u
  LEFT JOIN share_preferences p ON p.user_id=u.id
- WHERE u.id<>? AND u.suspended=0 AND coalesce(p.accept,1)=1
- AND EXISTS(SELECT 1 FROM users me WHERE me.id=? AND me.suspended=0)
+ WHERE u.id<>? AND u.suspended=0 AND u.join_nonce IS NULL AND coalesce(p.accept,1)=1
+ AND EXISTS(SELECT 1 FROM users me WHERE me.id=? AND me.suspended=0 AND me.join_nonce IS NULL)
  ORDER BY u.username COLLATE NOCASE,u.id`, uid, uid)
 	if err != nil {
 		return nil, err
@@ -116,7 +116,7 @@ func (s *Store) shareStory(ctx context.Context, sender, entry int64, recipients 
 	defer func() { _ = tx.Rollback() }()
 	var readable bool
 	err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
- WHERE e.id=? AND `+readableStory+`) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0)`,
+ WHERE e.id=? AND `+readableStory+`) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL)`,
 		sender, entry, sender, sender, sender, sender).Scan(&readable)
 	if err != nil {
 		return err
@@ -128,7 +128,7 @@ func (s *Store) shareStory(ctx context.Context, sender, entry int64, recipients 
 		var available bool
 		var waiting int
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users u LEFT JOIN share_preferences p ON p.user_id=u.id
- WHERE u.id=? AND u.suspended=0 AND coalesce(p.accept,1)=1),
+ WHERE u.id=? AND u.suspended=0 AND u.join_nonce IS NULL AND coalesce(p.accept,1)=1),
  (SELECT count(*) FROM shared_stories WHERE recipient_id=? AND dismissed=0)`, recipient, recipient).Scan(&available, &waiting)
 		if err != nil {
 			return err
@@ -165,7 +165,7 @@ func (s *Store) sharedWithMe(ctx context.Context, uid int64, page int) ([]shared
 	return s.shareList(ctx, `SELECT ss.id,ss.entry_id,e.title,f.title,sender.username,ss.note,ss.sent,e.published,ss.opened IS NOT NULL
  FROM shared_stories ss JOIN entries e ON e.id=ss.entry_id JOIN feeds f ON f.id=e.feed_id
  JOIN users sender ON sender.id=ss.sender_id
- WHERE ss.recipient_id=? AND ss.dismissed=0 AND sender.suspended=0
+ WHERE ss.recipient_id=? AND ss.dismissed=0 AND sender.suspended=0 AND sender.join_nonce IS NULL
  ORDER BY ss.sent DESC,ss.id DESC LIMIT ? OFFSET ?`, uid, page)
 }
 
@@ -208,7 +208,7 @@ func (s *Store) shareList(ctx context.Context, q string, uid int64, page int) ([
 func (s *Store) storyShares(ctx context.Context, uid, entry int64) ([]sharedStory, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT ss.id,sender.username,ss.note,ss.sent FROM shared_stories ss
  JOIN users sender ON sender.id=ss.sender_id
- WHERE ss.recipient_id=? AND ss.entry_id=? AND ss.dismissed=0 AND sender.suspended=0
+ WHERE ss.recipient_id=? AND ss.entry_id=? AND ss.dismissed=0 AND sender.suspended=0 AND sender.join_nonce IS NULL
  ORDER BY ss.sent DESC,ss.id DESC LIMIT 20`, uid, entry)
 	if err != nil {
 		return nil, err
@@ -253,7 +253,7 @@ func (s *Store) markSharesOpened(ctx context.Context, uid, entry int64, now time
 func (s *Store) hasNewShares(ctx context.Context, uid int64) (bool, error) {
 	var found bool
 	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM shared_stories ss JOIN users sender ON sender.id=ss.sender_id
- WHERE ss.recipient_id=? AND ss.dismissed=0 AND ss.opened IS NULL AND sender.suspended=0)`, uid).Scan(&found)
+ WHERE ss.recipient_id=? AND ss.dismissed=0 AND ss.opened IS NULL AND sender.suspended=0 AND sender.join_nonce IS NULL)`, uid).Scan(&found)
 	return found, err
 }
 

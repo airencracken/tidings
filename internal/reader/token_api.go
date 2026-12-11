@@ -134,7 +134,7 @@ func (a *App) authenticateReadingToken(r *http.Request) (int64, apiscope.Grant, 
 	var user int64
 	var scopes string
 	err = a.Store.DB.QueryRowContext(r.Context(), `SELECT u.id,t.scopes FROM reading_tokens t JOIN users u ON u.id=t.user_id
- WHERE t.digest=? AND u.suspended=0`, token.Hash(raw)).Scan(&user, &scopes)
+ WHERE t.digest=? AND u.suspended=0 AND u.join_nonce IS NULL`, token.Hash(raw)).Scan(&user, &scopes)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, apiscope.Grant{}, nil
 	}

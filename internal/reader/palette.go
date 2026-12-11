@@ -30,7 +30,7 @@ func (s *Store) SetSitePalette(ctx context.Context, actor int64, name string) er
 	if err != nil {
 		return err
 	}
-	result, err := s.DB.ExecContext(ctx, `INSERT INTO site_palette(id,palette) SELECT 1,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0)
+	result, err := s.DB.ExecContext(ctx, `INSERT INTO site_palette(id,palette) SELECT 1,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0 AND join_nonce IS NULL)
 	 ON CONFLICT(id) DO UPDATE SET palette=excluded.palette`, string(palette), actor)
 	if err != nil {
 		return err

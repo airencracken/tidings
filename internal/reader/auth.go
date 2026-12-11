@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/airencracken/comfylib/invitation"
+	"github.com/airencracken/comfylib/join"
 	"github.com/airencracken/comfylib/token"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -126,7 +127,8 @@ func (s *Store) checkCredentials(ctx context.Context, username, password string)
 	}
 	var id int64
 	var hash []byte
-	err := s.DB.QueryRowContext(ctx, "SELECT id,password FROM users WHERE username=? AND suspended=0", username).Scan(&id, &hash)
+	var pending bool
+	err := s.DB.QueryRowContext(ctx, "SELECT id,password,join_nonce IS NOT NULL FROM users WHERE username=? AND suspended=0", username).Scan(&id, &hash, &pending)
 	if err != nil && err != sql.ErrNoRows {
 		return 0, "", err
 	}
@@ -136,6 +138,11 @@ func (s *Store) checkCredentials(ctx context.Context, username, password string)
 	compare := bcrypt.CompareHashAndPassword(hash, []byte(password))
 	if err != nil || compare != nil {
 		return 0, "", ErrCredentials
+	}
+	// A pending account proved its password, but it is not a member yet:
+	// the sign-in page sends it to the waiting page instead of a session.
+	if pending {
+		return id, "", join.ErrPending
 	}
 	return id, string(hash), nil
 }
@@ -150,7 +157,7 @@ func (s *Store) passwordSession(ctx context.Context, id int64, hash string) (str
 	if _, err = tx.ExecContext(ctx, "DELETE FROM sessions WHERE expires<=?", time.Now().Unix()); err != nil {
 		return "", err
 	}
-	result, err := tx.ExecContext(ctx, "INSERT INTO sessions(token,user_id,expires) SELECT ?,id,? FROM users WHERE id=? AND CAST(password AS TEXT)=? AND suspended=0", digest, time.Now().Add(30*24*time.Hour).Unix(), id, hash)
+	result, err := tx.ExecContext(ctx, "INSERT INTO sessions(token,user_id,expires) SELECT ?,id,? FROM users WHERE id=? AND CAST(password AS TEXT)=? AND suspended=0 AND join_nonce IS NULL", digest, time.Now().Add(30*24*time.Hour).Unix(), id, hash)
 	if err != nil {
 		return "", err
 	}
@@ -171,7 +178,7 @@ func (s *Store) Session(ctx context.Context, raw string) (User, error) {
 	}
 	err := s.DB.QueryRowContext(ctx, `SELECT u.id,u.username,u.owner,u.group_optin,u.keyboard_shortcuts,coalesce(o.auto_fetch,0),coalesce(l.page_width,'standard')
 FROM users u JOIN sessions s ON s.user_id=u.id LEFT JOIN reading_options o ON o.user_id=u.id LEFT JOIN reader_layouts l ON l.user_id=u.id
-WHERE s.token=? AND s.expires>? AND u.suspended=0`, token.Hash(raw), time.Now().Unix()).Scan(&u.ID, &u.Username, &u.Owner, &u.GroupOptin, &u.KeyboardShortcuts, &u.AutoFetch, &u.LayoutWidth)
+WHERE s.token=? AND s.expires>? AND u.suspended=0 AND u.join_nonce IS NULL`, token.Hash(raw), time.Now().Unix()).Scan(&u.ID, &u.Username, &u.Owner, &u.GroupOptin, &u.KeyboardShortcuts, &u.AutoFetch, &u.LayoutWidth)
 	return u, err
 }
 

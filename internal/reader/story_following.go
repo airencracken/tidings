@@ -58,7 +58,7 @@ func (s *Store) followStory(ctx context.Context, uid, id int64, now time.Time) (
 	err = tx.QueryRowContext(ctx, `INSERT INTO followed_stories(user_id,seed_id,starts,ends)
  SELECT ?,e.id,?,? FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
  WHERE e.id=? AND `+followedStoryAccess+`
- AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0) RETURNING id`,
+ AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL) RETURNING id`,
 		uid, now.Unix(), now.Add(storyFollowDuration).Unix(), uid, id, uid, uid, uid).Scan(&followID)
 	if err != nil {
 		return 0, err

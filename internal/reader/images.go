@@ -25,7 +25,7 @@ func (s *Store) SetImagesEnabled(ctx context.Context, actor int64, enabled bool)
 	if err = tx.QueryRowContext(ctx, "SELECT images_enabled FROM instance_options WHERE id=1").Scan(&before); err != nil {
 		return err
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE instance_options SET images_enabled=? WHERE id=1 AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0)`, enabled, actor)
+	result, err := tx.ExecContext(ctx, `UPDATE instance_options SET images_enabled=? WHERE id=1 AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0 AND join_nonce IS NULL)`, enabled, actor)
 	if err != nil {
 		return err
 	}

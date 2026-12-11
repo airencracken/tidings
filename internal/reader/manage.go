@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"github.com/airencracken/comfylib/displaytime"
+	"github.com/airencracken/comfylib/join"
+	"html/template"
 	"net/http"
 	"strings"
 	"time"
@@ -32,22 +34,51 @@ func (s *Store) Invitations(ctx context.Context) ([]Invitation, error) {
 	}
 	return out, rows.Err()
 }
-func (s *Store) Members(ctx context.Context) ([]User, error) {
-	rows, err := s.DB.QueryContext(ctx, "SELECT id,username,owner,suspended FROM users ORDER BY username")
+
+// Member is an account on the owner's members panel, with the record of how
+// it joined when it began as an approved request to join.
+type Member struct {
+	User
+	// Record is join.Record: "Joined by request on ..., approved by ..."
+	// and the original message, or nothing.
+	Record template.HTML
+}
+
+// Members lists every account but pending ones, which wait in the requests
+// queue instead.
+func (s *Store) Members(ctx context.Context, times displaytime.Formatter) ([]Member, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT u.id,u.username,u.owner,u.suspended,u.join_requested_at,u.join_message,u.join_via,
+ u.join_approved_at,coalesce(u.join_approved_by,0),coalesce(a.username,'')
+ FROM users u LEFT JOIN users a ON a.id=u.join_approved_by WHERE u.join_nonce IS NULL ORDER BY u.username`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []User{}
+	out := []Member{}
 	for rows.Next() {
-		var u User
-		if err = rows.Scan(&u.ID, &u.Username, &u.Owner, &u.Suspended); err != nil {
+		var m Member
+		var requested, approved sql.NullInt64
+		var request join.Request
+		var approver string
+		if err = rows.Scan(&m.ID, &m.Username, &m.Owner, &m.Suspended, &requested, &request.Message, &request.Via,
+			&approved, &request.Approver, &approver); err != nil {
 			return nil, err
 		}
-		out = append(out, u)
+		if approved.Valid {
+			request.ID, request.Username, request.State = m.ID, m.Username, join.Member
+			request.Approved = time.Unix(approved.Int64, 0).UTC()
+			if requested.Valid {
+				request.Requested = time.Unix(requested.Int64, 0).UTC()
+			}
+			m.Record = join.Record{Request: request, Approver: approver, Times: times}.HTML()
+		}
+		out = append(out, m)
 	}
 	return out, rows.Err()
 }
+
+// errNoMember reports a member action on an id that is no member.
+var errNoMember = errors.New("no such member")
 
 // Authorization and the last-active-owner invariant are checked in the same transaction.
 func (s *Store) ManageMember(ctx context.Context, actor, target int64, action, confirmation, currentPassword string) error {
@@ -60,7 +91,7 @@ func (s *Store) ManageMember(ctx context.Context, actor, target int64, action, c
 	}
 	defer tx.Rollback()
 	var hash []byte
-	if err = tx.QueryRowContext(ctx, "SELECT password FROM users WHERE id=? AND owner=1 AND suspended=0", actor).Scan(&hash); err != nil {
+	if err = tx.QueryRowContext(ctx, "SELECT password FROM users WHERE id=? AND owner=1 AND suspended=0 AND join_nonce IS NULL", actor).Scan(&hash); err != nil {
 		return sql.ErrNoRows
 	}
 	if err = checkPassword(hash, currentPassword); err != nil {
@@ -68,7 +99,12 @@ func (s *Store) ManageMember(ctx context.Context, actor, target int64, action, c
 	}
 	var name string
 	var owner, suspended bool
-	if err = tx.QueryRowContext(ctx, "SELECT username,owner,suspended FROM users WHERE id=?", target).Scan(&name, &owner, &suspended); err != nil {
+	// A pending account is answered from the requests queue, never here.
+	err = tx.QueryRowContext(ctx, "SELECT username,owner,suspended FROM users WHERE id=? AND join_nonce IS NULL", target).Scan(&name, &owner, &suspended)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errNoMember
+	}
+	if err != nil {
 		return err
 	}
 	if action == "remove" && confirmation != name {
@@ -76,7 +112,7 @@ func (s *Store) ManageMember(ctx context.Context, actor, target int64, action, c
 	}
 	if owner && !suspended && action != "resume" {
 		var n int
-		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM users WHERE owner=1 AND suspended=0").Scan(&n); err != nil {
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM users WHERE owner=1 AND suspended=0 AND join_nonce IS NULL").Scan(&n); err != nil {
 			return err
 		}
 		if n <= 1 {
@@ -133,7 +169,7 @@ func (s *Store) RenameGroup(ctx context.Context, u User, id int64, name string) 
 	if name == "" || len([]rune(name)) > 60 || strings.ContainsAny(name, "\r\n\x00") {
 		return errors.New("group name must be 1–60 characters on one line")
 	}
-	res, err := s.DB.ExecContext(ctx, `UPDATE feed_groups SET name=? WHERE id=? AND (user_id=? OR (user_id IS NULL AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0)))`, name, id, u.ID, u.ID)
+	res, err := s.DB.ExecContext(ctx, `UPDATE feed_groups SET name=? WHERE id=? AND (user_id=? OR (user_id IS NULL AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0 AND join_nonce IS NULL)))`, name, id, u.ID, u.ID)
 	if err != nil {
 		return errors.New("could not rename group; choose a unique name")
 	}

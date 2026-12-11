@@ -106,7 +106,7 @@ func TestRoutesAndSecurityHeaders(t *testing.T) {
 func TestAllMutationRoutesRequireCSRF(t *testing.T) {
 	t.Parallel()
 	h := webHarness(t)
-	for _, path := range []string{"/login", "/join", "/logout", "/refresh", "/read-page", "/story/1/state", "/sources", "/sources/1/remove", "/sources/1/tags", "/sources/import", "/groups", "/groups/1", "/groups/1/delete", "/account/household", "/account/password", "/account/invite", "/story/1/share-link", "/share-links/1/revoke", "/admin/share-links"} {
+	for _, path := range []string{"/login", "/join", "/logout", "/refresh", "/read-page", "/story/1/state", "/sources", "/sources/1/remove", "/sources/1/tags", "/sources/import", "/groups", "/groups/1", "/groups/1/delete", "/account/household", "/account/password", "/account/invite", "/story/1/share-link", "/share-links/1/revoke", "/admin/share-links", "/admin/ask-to-join", "/admin/requests", "/admin/requests/limits"} {
 		w := h.request(2, "POST", path, url.Values{"csrf": {"forged"}})
 		if w.Code != 403 {
 			t.Errorf("%s bypassed CSRF: %d", path, w.Code)

@@ -181,7 +181,7 @@ func (a *App) saveKeyboard(w http.ResponseWriter, r *http.Request) {
 		a.bad(w, r, "Choose whether to use keyboard shortcuts")
 		return
 	}
-	_, err := a.Store.DB.ExecContext(r.Context(), "UPDATE users SET keyboard_shortcuts=? WHERE id=? AND suspended=0", len(values) == 1, current(r).User.ID)
+	_, err := a.Store.DB.ExecContext(r.Context(), "UPDATE users SET keyboard_shortcuts=? WHERE id=? AND suspended=0 AND join_nonce IS NULL", len(values) == 1, current(r).User.ID)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -196,7 +196,7 @@ func (a *App) saveAutoFetch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, err := a.Store.DB.ExecContext(r.Context(), `INSERT INTO reading_options(user_id,auto_fetch)
-SELECT id,? FROM users WHERE id=? AND suspended=0
+SELECT id,? FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL
 ON CONFLICT(user_id) DO UPDATE SET auto_fetch=excluded.auto_fetch`, len(values) == 1, current(r).User.ID)
 	if err != nil {
 		a.fail(w, r, err)

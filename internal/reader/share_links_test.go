@@ -662,7 +662,7 @@ func TestShareLinkMigrationFromSchema23(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = upgraded.Close() })
 	var version, saved int
-	if err := upgraded.DB.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 24 || currentSchema != 24 {
+	if err := upgraded.DB.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != currentSchema {
 		t.Fatalf("schema %d: %v", version, err)
 	}
 	if err := upgraded.DB.QueryRow("SELECT count(*) FROM states WHERE saved=1").Scan(&saved); err != nil || saved != 1 {

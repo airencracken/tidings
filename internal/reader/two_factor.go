@@ -16,7 +16,7 @@ import (
 func (a *App) registerTwoFactor(mux *http.ServeMux) error {
 	factor, err := twofactor.New(context.Background(), a.Store.DB, os.Getenv("TIDINGS_TOTP_KEY"),
 		"Tidings", "/", twofactor.Sessions{
-			CredentialSQL: `SELECT password FROM users WHERE id=? AND suspended=0`,
+			CredentialSQL: `SELECT password FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL`,
 			TokenColumn:   "token", ExpiryColumn: "expires",
 			Lifetime: 30 * 24 * time.Hour, Milliseconds: false,
 		}, twofactor.Hooks{

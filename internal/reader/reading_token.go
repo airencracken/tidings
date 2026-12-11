@@ -28,7 +28,7 @@ func (s *Store) replaceReadingToken(ctx context.Context, user int64, grant apisc
 	raw, _ := token.New()
 	raw = readingTokenPrefix + raw
 	report, err := s.DB.ExecContext(ctx, `INSERT INTO reading_tokens(user_id,digest,scopes)
- SELECT id,?,? FROM users WHERE id=? AND suspended=0
+ SELECT id,?,? FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL
  ON CONFLICT(user_id) DO UPDATE SET digest=excluded.digest,scopes=excluded.scopes`, token.Hash(raw), grant.String(), user)
 	if err != nil {
 		return "", err

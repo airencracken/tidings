@@ -84,7 +84,7 @@ func (a *App) SSHServer(keysFile, hostKey string) (*ssh.Server, error) {
 
 func (a *App) wishAccount(ctx context.Context, name string) (User, error) {
 	var u User
-	err := a.Store.DB.QueryRowContext(ctx, "SELECT id,username,owner,group_optin FROM users WHERE username=? AND suspended=0", name).Scan(&u.ID, &u.Username, &u.Owner, &u.GroupOptin)
+	err := a.Store.DB.QueryRowContext(ctx, "SELECT id,username,owner,group_optin FROM users WHERE username=? AND suspended=0 AND join_nonce IS NULL", name).Scan(&u.ID, &u.Username, &u.Owner, &u.GroupOptin)
 	return u, err
 }
 

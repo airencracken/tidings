@@ -11,7 +11,7 @@ func (a *App) saveLayout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.Store.DB.ExecContext(r.Context(), `INSERT INTO reader_layouts(user_id,page_width)
-SELECT id,? FROM users WHERE id=? AND suspended=0
+SELECT id,? FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL
 ON CONFLICT(user_id) DO UPDATE SET page_width=excluded.page_width`, width, current(r).User.ID); err != nil {
 		a.fail(w, r, err)
 		return

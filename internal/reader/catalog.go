@@ -314,7 +314,7 @@ func (s *Store) SetCatalogCategories(ctx context.Context, actor int64, selected 
 	}
 	defer tx.Rollback()
 	var owner bool
-	if err = tx.QueryRowContext(ctx, "SELECT owner FROM users WHERE id=? AND suspended=0", actor).Scan(&owner); err != nil {
+	if err = tx.QueryRowContext(ctx, "SELECT owner FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL", actor).Scan(&owner); err != nil {
 		return err
 	}
 	if !owner {

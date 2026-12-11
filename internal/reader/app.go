@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/airencracken/comfylib/admin"
@@ -26,6 +27,7 @@ import (
 	"github.com/airencracken/comfylib/clientip"
 	"github.com/airencracken/comfylib/csp"
 	"github.com/airencracken/comfylib/displaytime"
+	"github.com/airencracken/comfylib/join"
 	"github.com/airencracken/comfylib/problem"
 	"github.com/airencracken/comfylib/ratelimit"
 	"github.com/airencracken/comfylib/sharelink"
@@ -67,6 +69,9 @@ type App struct {
 	tokenPaths          *http.ServeMux
 	limit               limiter
 	links               *sharelink.Links
+	requests            *join.Requests
+	joinPages           *join.Pages
+	joinSkew            atomic.Int64
 	shareLimit          *ratelimit.Limiter
 	refreshMu           sync.Mutex
 	refreshRunning      bool
@@ -124,6 +129,15 @@ type page struct {
 	ListeningPosition int64
 	ListeningSpeed    int
 
+	// JoinContent is a request-to-join page from comfylib join; JoinPanel
+	// is the owner's requests panel under Admin; JoinBadge counts waiting
+	// requests beside the Admin link; AskToJoin links the sign-in page to
+	// the request form.
+	JoinContent template.HTML
+	JoinPanel   *joinPanel
+	JoinBadge   template.HTML
+	AskToJoin   bool
+
 	FactorEnabled                                      bool
 	FactorContent                                      template.HTML
 	TimezoneControl                                    displaytime.Preference
@@ -170,7 +184,7 @@ type page struct {
 	ImagesEnabled                                      bool
 	Backup                                             autobackup.Status
 	InviteRef                                          string
-	Members                                            []User
+	Members                                            []Member
 	Invitations                                        []Invitation
 	Discovered                                         []DiscoveredFeed
 	CatalogFilter                                      catalogFilter
@@ -280,6 +294,9 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		return nil, err
 	}
 	a.shareLimit = newShareLimit()
+	if err = a.newJoin(); err != nil {
+		return nil, err
+	}
 	a.routes()
 	a.api = a.apiRoutes()
 	// Site health: requests, status classes and latency per route pattern.
@@ -346,6 +363,12 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.serveShareLink(w, r)
 		return
 	}
+	// The request form and waiting page carry their own CSRF tokens and
+	// never read the session: a pending account has none.
+	if isJoinPath(r.URL.Path) {
+		http.NewCrossOriginProtection().Handler(a.activityHandler).ServeHTTP(w, r)
+		return
+	}
 	// Token-authenticated API routes never see the session cookie.
 	if a.isTokenRoute(r) {
 		a.serveTokenAPI(w, r)
@@ -369,6 +392,10 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	public := r.URL.Path == "/login" || a.factor.Enabled() && r.URL.Path == twofactor.LoginPath || r.URL.Path == "/join" || r.URL.Path == "/auth/shared/start" || r.URL.Path == "/auth/shared/callback"
 	if rc.User.ID == 0 && !public {
+		// A pending account sees the waiting page wherever it goes.
+		if a.joinPages.RedirectPending(w, r) {
+			return
+		}
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
@@ -507,6 +534,11 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /admin/metrics", a.metrics)
 	a.mux.HandleFunc("GET /admin", a.admin)
 	a.mux.HandleFunc("POST /admin/palette", a.savePalette)
+	a.mux.HandleFunc("POST /admin/ask-to-join", a.saveAskToJoin)
+	a.mux.HandleFunc("POST /admin/requests", a.decideRequest)
+	a.mux.HandleFunc("POST /admin/requests/limits", a.saveJoinLimits)
+	a.mux.Handle(joinPrefix, a.joinPages)
+	a.mux.Handle(joinPrefix+"/", a.joinPages)
 	a.mux.HandleFunc("GET /account/invitations", a.invitations)
 	a.mux.HandleFunc("POST /account/restore", a.restorePersonal)
 	a.mux.HandleFunc("POST /account/household", a.groupOptin)
@@ -580,7 +612,15 @@ func (a *App) withPageData(r *http.Request, p page) page {
 			}
 		}
 	}
+	if p.Kind == "login" {
+		p.AskToJoin, _ = a.Store.AskToJoin(r.Context()) // a failed read shows the invitation text
+	}
 	if current(r).User.Owner {
+		if count, err := a.requests.Count(r.Context()); err != nil {
+			slog.WarnContext(r.Context(), "count requests to join", "error", err)
+		} else {
+			p.JoinBadge = join.Badge(count)
+		}
 		p.Backup = a.config.Backups.Status()
 		if p.Kind == "admin" || p.Kind == "metrics" {
 			p.Overview = admin.WithOperations(p.Overview, a.config.Version, p.Backup, "TIDINGS_")
@@ -659,7 +699,7 @@ func back(r *http.Request) string {
 	return u.RequestURI()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colours saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -1294,12 +1334,21 @@ func (a *App) admin(w http.ResponseWriter, r *http.Request) {
 		a.problem(w, r, http.StatusForbidden, "", nil)
 		return
 	}
-	a.accountPage(w, r, "admin", "Admin settings")
+	a.adminPage(w, r, http.StatusOK, "")
+}
+
+// adminPage renders Admin, with an error on the requests limits form.
+func (a *App) adminPage(w http.ResponseWriter, r *http.Request, status int, limitsError string) {
+	a.accountPageStatus(w, r, "admin", "Admin settings", status, limitsError)
 }
 
 const linkRevokedNotice = "Link revoked. It no longer works."
 
 func (a *App) accountPage(w http.ResponseWriter, r *http.Request, kind, title string) {
+	a.accountPageStatus(w, r, kind, title, http.StatusOK, "")
+}
+
+func (a *App) accountPageStatus(w http.ResponseWriter, r *http.Request, kind, title string, status int, limitsError string) {
 	p := page{Title: title, Kind: kind, Notice: notice(r)}
 	var err error
 	if p.ShareAccept, err = a.Store.acceptsShares(r.Context(), current(r).User.ID); err != nil {
@@ -1308,7 +1357,7 @@ func (a *App) accountPage(w http.ResponseWriter, r *http.Request, kind, title st
 	}
 	if current(r).User.Owner {
 		p.InterestSearchEnabled = a.interestSearch != nil
-		p.Members, err = a.Store.Members(r.Context())
+		p.Members, err = a.Store.Members(r.Context(), displaytime.New(preferredTimezone(r)))
 		if err != nil {
 			a.fail(w, r, err)
 			return
@@ -1323,9 +1372,13 @@ func (a *App) accountPage(w http.ResponseWriter, r *http.Request, kind, title st
 				a.fail(w, r, err)
 				return
 			}
+			if err = a.fillJoinPanel(r, &p, limitsError); err != nil {
+				a.fail(w, r, err)
+				return
+			}
 		}
 	}
-	a.render(w, r, p, 200)
+	a.render(w, r, p, status)
 }
 func (a *App) groupOptin(w http.ResponseWriter, r *http.Request) {
 	value := r.PostFormValue("enabled") == "true"
@@ -1397,6 +1450,15 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, hash, err := a.Store.checkCredentials(r.Context(), r.PostFormValue("username"), r.PostFormValue("password"))
+	if errors.Is(err, join.ErrPending) {
+		// The password was right, but the account is waiting for an owner:
+		// it gets the waiting page, never a session. An expired request
+		// fails like a wrong password.
+		if a.joinPages.SignedIn(w, r, id) == nil {
+			return
+		}
+		err = ErrCredentials
+	}
 	if err != nil {
 		if !errors.Is(err, ErrCredentials) {
 			a.fail(w, r, err)
@@ -1634,6 +1696,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 			a.refreshNextCheck = now.Add(interval)
 			a.refreshMu.Unlock()
 			a.StartRefresh(0, true)
+			a.expireJoinRequests(ctx)
 		}
 	}
 }

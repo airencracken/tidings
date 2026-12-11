@@ -18,7 +18,7 @@ func (s *Store) Analytics(ctx context.Context, now time.Time) (analytics.Summary
 
 func (s *Store) LoginSession(ctx context.Context, id int64) (string, error) {
 	raw, digest := token.New()
-	result, err := s.DB.ExecContext(ctx, "INSERT INTO sessions(token,user_id,expires) SELECT ?,id,? FROM users WHERE id=? AND suspended=0", digest, time.Now().Add(30*24*time.Hour).Unix(), id)
+	result, err := s.DB.ExecContext(ctx, "INSERT INTO sessions(token,user_id,expires) SELECT ?,id,? FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL", digest, time.Now().Add(30*24*time.Hour).Unix(), id)
 	if err != nil {
 		return "", err
 	}

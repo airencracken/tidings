@@ -120,7 +120,7 @@ func (s shareLinkStore) Create(ctx context.Context, link sharelink.Link, limits 
 	var active, enabled bool
 	var forItem, forMember int
 	err = tx.QueryRowContext(ctx, `SELECT
- EXISTS(SELECT 1 FROM users WHERE id=?2 AND suspended=0),
+ EXISTS(SELECT 1 FROM users WHERE id=?2 AND suspended=0 AND join_nonce IS NULL),
  coalesce((SELECT outside_sharing FROM instance_options WHERE id=1),0),
  (SELECT count(*) FROM share_links WHERE entry_id=?1 AND revoked_at IS NULL AND expires_at>?3),
  (SELECT count(*) FROM share_links WHERE user_id=?2 AND revoked_at IS NULL AND expires_at>?3)`,
@@ -237,7 +237,7 @@ func (s *Store) OutsideSharingEnabled(ctx context.Context) (bool, error) {
 // SetOutsideSharing changes the switch; only an active owner may.
 func (s *Store) SetOutsideSharing(ctx context.Context, actor int64, enabled bool) error {
 	return changedOne(s.DB.ExecContext(ctx, `UPDATE instance_options SET outside_sharing=? WHERE id=1
- AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0)`, enabled, actor))
+ AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0 AND join_nonce IS NULL)`, enabled, actor))
 }
 
 // storyShareableBy reports whether a link may still show the story: it
@@ -246,7 +246,7 @@ func (s *Store) SetOutsideSharing(ctx context.Context, actor int64, enabled bool
 func (s *Store) storyShareableBy(ctx context.Context, entry, member int64) (bool, error) {
 	var ok bool
 	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
- WHERE e.id=? AND `+readableStory+`) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0)`,
+ WHERE e.id=? AND `+readableStory+`) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL)`,
 		member, entry, member, member, member, member).Scan(&ok)
 	return ok, err
 }

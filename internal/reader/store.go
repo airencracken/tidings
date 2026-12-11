@@ -82,7 +82,10 @@ var migrationV23 string
 //go:embed migration_v24.sql
 var migrationV24 string
 
-const currentSchema = 24
+//go:embed migration_v25.sql
+var migrationV25 string
+
+const currentSchema = 25
 
 type addedColumn struct{ name, definition string }
 
@@ -117,6 +120,31 @@ var feedFetchColumns = []addedColumn{
 // owner turns it off, so any member may share a story by link.
 var shareLinkColumns = []addedColumn{
 	{"outside_sharing", "INTEGER NOT NULL DEFAULT 1 CHECK(outside_sharing IN(0,1))"},
+}
+
+// joinUserColumns are the users columns schema 25 adds for requests to
+// join (comfylib join). A row is a pending account exactly when join_nonce
+// is set; it is cleared on approval. A pending account is never an owner.
+// The request itself (time, message, how it came in) stays after approval
+// as the record of how the member joined, with who approved it and when.
+// ON DELETE SET NULL keeps a reused id from ever naming the wrong approver.
+var joinUserColumns = []addedColumn{
+	{"join_nonce", "TEXT CHECK(join_nonce IS NULL OR (length(join_nonce)=32 AND join_nonce NOT GLOB '*[^0-9a-f]*' AND owner=0))"},
+	{"join_requested_at", "INTEGER CHECK(join_requested_at IS NULL OR join_requested_at>0)"},
+	{"join_message", "TEXT NOT NULL DEFAULT '' CHECK(length(join_message)<=500)"},
+	{"join_via", "TEXT NOT NULL DEFAULT '' CHECK(length(join_via)<=32)"},
+	{"join_approved_at", "INTEGER CHECK(join_approved_at IS NULL OR join_approved_at>0)"},
+	{"join_approved_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL"},
+}
+
+// joinOptionColumns are the instance_options columns schema 25 adds: the
+// owner's "Let people ask to join" switch, off unless an owner turns it on,
+// and the two limits owners can change, with comfylib join's defaults and
+// bounds.
+var joinOptionColumns = []addedColumn{
+	{"ask_to_join", "INTEGER NOT NULL DEFAULT 0 CHECK(ask_to_join IN(0,1))"},
+	{"join_waiting_limit", "INTEGER NOT NULL DEFAULT 50 CHECK(join_waiting_limit BETWEEN 1 AND 1000)"},
+	{"join_hourly_limit", "INTEGER NOT NULL DEFAULT 5 CHECK(join_hourly_limit BETWEEN 1 AND 60)"},
 }
 
 func addEpisodeColumns(tx *sql.Tx) error {
@@ -342,6 +370,15 @@ END;`)
 	}
 	if err == nil && version < 24 {
 		_, err = tx.Exec(migrationV24)
+	}
+	if err == nil && version < 25 {
+		err = addMissingColumns(tx, "users", joinUserColumns)
+	}
+	if err == nil && version < 25 {
+		err = addMissingColumns(tx, "instance_options", joinOptionColumns)
+	}
+	if err == nil && version < 25 {
+		_, err = tx.Exec(migrationV25)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
