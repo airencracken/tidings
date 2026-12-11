@@ -301,7 +301,11 @@ func moveRestoredStoryData(ctx context.Context, tx *sql.Tx, canonical, feed int6
 	if _, err := tx.ExecContext(ctx, `UPDATE OR IGNORE listening_positions SET entry_id=? WHERE entry_id IN (`+restored+`)`, canonical, feed, key, address); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE highlights SET entry_id=? WHERE entry_id IN (`+restored+`)`, canonical, feed, key, address)
+	if _, err := tx.ExecContext(ctx, `UPDATE highlights SET entry_id=? WHERE entry_id IN (`+restored+`)`, canonical, feed, key, address); err != nil {
+		return err
+	}
+	// Share links follow the story, so a link handed out keeps working.
+	_, err := tx.ExecContext(ctx, `UPDATE share_links SET entry_id=? WHERE entry_id IN (`+restored+`)`, canonical, feed, key, address)
 	return err
 }
 

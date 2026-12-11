@@ -46,6 +46,9 @@ func validateExport(data Export) error {
 			return err
 		}
 	}
+	if err := validateShareLinkExport(data.ShareLinks); err != nil {
+		return err
+	}
 	sources := map[int64]string{}
 	urls := map[string]int64{}
 	for _, list := range [][]Feed{data.Feeds, data.GroupFeeds, data.StorySources} {

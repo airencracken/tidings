@@ -79,7 +79,10 @@ var migrationV21 string
 //go:embed migration_v23.sql
 var migrationV23 string
 
-const currentSchema = 23
+//go:embed migration_v24.sql
+var migrationV24 string
+
+const currentSchema = 24
 
 type addedColumn struct{ name, definition string }
 
@@ -107,6 +110,13 @@ var feedFetchColumns = []addedColumn{
 	{"gone", "INTEGER NOT NULL DEFAULT 0 CHECK(gone IN(0,1))"},
 	{"moved_to", "TEXT NOT NULL DEFAULT '' CHECK(length(moved_to)<=2048)"},
 	{"moved_count", "INTEGER NOT NULL DEFAULT 0 CHECK(moved_count BETWEEN 0 AND 100)"},
+}
+
+// shareLinkColumns are the instance_options columns schema 24 adds.
+// outside_sharing is the owner's switch for share links: on unless the
+// owner turns it off, so any member may share a story by link.
+var shareLinkColumns = []addedColumn{
+	{"outside_sharing", "INTEGER NOT NULL DEFAULT 1 CHECK(outside_sharing IN(0,1))"},
 }
 
 func addEpisodeColumns(tx *sql.Tx) error {
@@ -326,6 +336,12 @@ END;`)
 	}
 	if err == nil && version < 23 {
 		_, err = tx.Exec(migrationV23)
+	}
+	if err == nil && version < 24 {
+		err = addMissingColumns(tx, "instance_options", shareLinkColumns)
+	}
+	if err == nil && version < 24 {
+		_, err = tx.Exec(migrationV24)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
@@ -1133,6 +1149,9 @@ type Export struct {
 	// import reads them but never recreates them.
 	SharedWithYou []sharedExport `json:"shared_with_you,omitempty"`
 	YouShared     []sharedExport `json:"you_shared,omitempty"`
+	// Links the member made to share stories outside the household, without
+	// their tokens. A personal import reads them but never recreates them.
+	ShareLinks []shareLinkExport `json:"share_links,omitempty"`
 	// Private highlights, tied to stories by source ID and story key.
 	Highlights []highlightExport `json:"highlights,omitempty"`
 	// Podcast listening positions and the chosen playback speed in percent.
@@ -1196,6 +1215,9 @@ func (s *Store) Export(ctx context.Context, u User) (Export, error) {
 	sourceRows.Close()
 	if out.SharedWithYou, out.YouShared, err = exportShares(ctx, tx, u.ID); err != nil {
 		return out, err
+	}
+	if out.ShareLinks, err = exportShareLinks(ctx, tx, u.ID); err != nil {
+		return Export{}, err
 	}
 	if out.Listening, out.ListeningSpeed, err = exportListening(ctx, tx, u.ID); err != nil {
 		return Export{}, err

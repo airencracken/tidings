@@ -315,7 +315,12 @@ func TestKeyboardPreference(t *testing.T) {
 
 // dropSavedSearch removes schema 23's saved-search view and triggers, which
 // name tables that tests drop to rebuild older schemas.
-const dropSavedSearch = `DROP VIEW IF EXISTS saved_search_content;DROP TRIGGER IF EXISTS saved_search_item_added;DROP TRIGGER IF EXISTS saved_search_item_removed;DROP TRIGGER IF EXISTS saved_search_item_moved;DROP TRIGGER IF EXISTS saved_search_state_added;DROP TRIGGER IF EXISTS saved_search_state_saved;DROP TRIGGER IF EXISTS saved_search_state_unsaved;DROP TRIGGER IF EXISTS saved_search_state_removed;DROP TRIGGER IF EXISTS saved_search_story_changed;DROP TRIGGER IF EXISTS saved_search_copy_added;DROP TRIGGER IF EXISTS saved_search_copy_changed;DROP TRIGGER IF EXISTS saved_search_copy_removed;DROP TRIGGER IF EXISTS saved_search_highlight_added;DROP TRIGGER IF EXISTS saved_search_highlight_changed;DROP TRIGGER IF EXISTS saved_search_highlight_moved;DROP TRIGGER IF EXISTS saved_search_highlight_removed;`
+// dropShareLinks removes what schema 24 adds, for fixtures that imitate an
+// older database. Every fixture older than schema 23 is older than 24 too,
+// so dropSavedSearch starts with it.
+const dropShareLinks = `DROP TRIGGER IF EXISTS share_links_suspended;DROP TABLE IF EXISTS share_links;`
+
+const dropSavedSearch = dropShareLinks + `DROP VIEW IF EXISTS saved_search_content;DROP TRIGGER IF EXISTS saved_search_item_added;DROP TRIGGER IF EXISTS saved_search_item_removed;DROP TRIGGER IF EXISTS saved_search_item_moved;DROP TRIGGER IF EXISTS saved_search_state_added;DROP TRIGGER IF EXISTS saved_search_state_saved;DROP TRIGGER IF EXISTS saved_search_state_unsaved;DROP TRIGGER IF EXISTS saved_search_state_removed;DROP TRIGGER IF EXISTS saved_search_story_changed;DROP TRIGGER IF EXISTS saved_search_copy_added;DROP TRIGGER IF EXISTS saved_search_copy_changed;DROP TRIGGER IF EXISTS saved_search_copy_removed;DROP TRIGGER IF EXISTS saved_search_highlight_added;DROP TRIGGER IF EXISTS saved_search_highlight_changed;DROP TRIGGER IF EXISTS saved_search_highlight_moved;DROP TRIGGER IF EXISTS saved_search_highlight_removed;`
 
 const dropV5 = dropSavedSearch + `DROP INDEX states_skipped;ALTER TABLE states DROP COLUMN skipped;ALTER TABLE subscription_tags DROP COLUMN position;ALTER TABLE household_tags DROP COLUMN position;DROP TABLE article_copies;ALTER TABLE users DROP COLUMN keyboard_shortcuts;ALTER TABLE entries DROP COLUMN body_html;ALTER TABLE feeds DROP COLUMN next_check;ALTER TABLE feeds DROP COLUMN poll_interval;ALTER TABLE feeds DROP COLUMN failures;`
 
