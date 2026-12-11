@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -459,9 +460,11 @@ func (a *App) routes() {
 		w.Header().Set("Content-Type", "image/x-icon")
 		http.ServeFileFS(w, r, assets, "static/favicon.ico")
 	})
-	a.mux.Handle("GET /static/comfy/", http.StripPrefix("/static/comfy/", http.FileServerFS(ui.Assets())))
-	a.mux.Handle("GET /static/comfyware/", http.StripPrefix("/static/comfyware/", http.FileServerFS(ui.Assets())))
-	a.mux.Handle("GET /static/", http.FileServerFS(assets))
+	shared := ui.Static(ui.Assets())
+	a.mux.Handle("GET /static/comfy/", http.StripPrefix("/static/comfy/", shared))
+	a.mux.Handle("GET /static/comfyware/", http.StripPrefix("/static/comfyware/", shared))
+	static, _ := fs.Sub(assets, "static")
+	a.mux.Handle("GET /static/", http.StripPrefix("/static/", ui.Static(static)))
 	a.mux.HandleFunc("GET /{$}", a.home)
 	a.mux.HandleFunc("GET /story/{id}", a.story)
 	a.mux.HandleFunc("POST /story/{id}/follow", a.follow)

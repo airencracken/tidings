@@ -14,6 +14,9 @@ func TestSharedSuiteAssetsAreServedFromPinnedLibrary(t *testing.T) {
 	for _, asset := range []struct{ name, contentType string }{{"accounts.css", "text/css"}, {"components.css", "text/css"}, {"suite.js", "javascript"}} {
 		path := "/static/comfyware/" + asset.name
 		response := h.request(0, "GET", path, nil)
+		if response.Header().Get("Cache-Control") != "public, no-cache" || response.Header().Get("ETag") == "" {
+			t.Fatal("embedded asset cannot be revalidated", path)
+		}
 		want, err := fs.ReadFile(ui.Assets(), asset.name)
 		if err != nil {
 			t.Fatal(err)
