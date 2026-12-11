@@ -361,7 +361,9 @@ links, because they are stories you chose to publish rather than ways to sign
 in; an owner resetting your password with `tidings set-password`, the way to
 recover an account, revokes them, since whoever had the account could have
 shared stories with it. **Revoke all my links** on **Your share links** stops
-every working link you made at once. Tidings does not delete old stories, so a
+every working link you made at once: open it, tick the box to confirm, and
+Tidings says how many links it revoked. It works even while the owner has
+turned sharing by link off. Tidings does not delete old stories, so a
 link does not end because a story ages; a story removed from the database
 takes its links with it.
 
