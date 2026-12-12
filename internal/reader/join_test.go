@@ -314,9 +314,6 @@ func TestPendingAccountIsNoMember(t *testing.T) {
 	if ok, err := s.storyShareableBy(ctx, story, p.ID); err != nil || ok {
 		t.Fatalf("a pending account may share by link: %v %v", ok, err)
 	}
-	if _, err := h.app.wishAccount(ctx, "waiting1"); err == nil {
-		t.Fatal("a pending account may open the SSH reader")
-	}
 	if err := s.SetTimezone(ctx, p.ID, "Europe/London"); err == nil {
 		var n int
 		if err := s.DB.QueryRow("SELECT count(*) FROM comfy_display_timezones WHERE member=?", p.ID).Scan(&n); err != nil || n != 0 {

@@ -2669,7 +2669,7 @@
     "before": "WHERE username=? AND suspended=0 AND join_nonce IS NULL",
     "after": "WHERE username=? AND suspended=0",
     "package": "./internal/reader",
-    "run": "^TestPendingAccountIsNoMember$"
+    "run": "^TestWishRejectsPendingAccount$"
   },
   {
     "name": "a pending account's reading token is refused",

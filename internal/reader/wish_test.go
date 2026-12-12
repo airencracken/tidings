@@ -232,3 +232,13 @@ func TestWishReaderSharesSavedStateAndFeedPrivacy(t *testing.T) {
 		t.Fatal("web queries did not see the SSH edit")
 	}
 }
+
+func TestWishRejectsPendingAccount(t *testing.T) {
+	t.Parallel()
+	h := joinHarness(t)
+	pendingAccount(t, h.store, "waiting1")
+	app := h.app
+	if _, err := app.wishAccount(t.Context(), "waiting1"); err == nil {
+		t.Fatal("a pending account opened the SSH reader")
+	}
+}
