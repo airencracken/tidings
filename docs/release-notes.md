@@ -4,6 +4,24 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.23.0
+
+Discover new sources from topics, publishers, similar feeds and links your
+sources cite. **Link radar** ranks references by publishing domain and your
+interests. Compare up to six sites before following them. Explore six starter
+collections and 32 new English-language feeds.
+
+Tidings learns phrases and shows why stories match your interests. Save a learned
+topic to keep it. Refreshes leave room for other publishers while a slow site
+responds. Terminal readers can get snapshots. Review invitations and working
+story links, including plain-text previews.
+
+Press Ctrl K or Command K to open **Jump to**. With connected apps, type
+`@` to browse shortcuts or enter a search and choose its destination.
+Typing stays local. Only the app you choose receives the search.
+
+This release uses Comfylib 0.19.0. Back up the data directory before upgrading.
+
 ## 0.22.0
 
 Let people ask to join. Tidings is still invitation-only unless an owner turns on **Let people ask to join** in the members panel under **Admin**. Then anybody can ask at `/ask`, linked from the sign-in page: they choose a username and a password of 12 characters or more and write a message to the owners of up to 500 characters. That makes a pending account, which can do nothing: signing in with it shows only the waiting page, where the person can sign out or withdraw and delete the request. It gets no session, reading token, share links, sent stories, household table, morning edition or SSH reader, and is never offered under **Send to someone**. Owners see a count of waiting requests beside **Admin** and the queue in the members panel, and choose **Approve** or **Decline** for each. Approval makes an ordinary member, never an owner, and their entry in the members panel records who approved them, when, and their message. Declining deletes the account and frees the username, and requests nobody answers are deleted after 30 days. Owners can change how many requests may wait at once (default 50) and how many one visitor may send an hour (default 5). Invitations work as before and need no approval. `tidings set-password` works on a pending account and leaves it pending. Tidings sends no email about requests.
