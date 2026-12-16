@@ -88,7 +88,7 @@ var migrationV25 string
 //go:embed migration_v26.sql
 var migrationV26 string
 
-const currentSchema = 26
+const currentSchema = 27
 
 type addedColumn struct{ name, definition string }
 
@@ -394,6 +394,12 @@ END;`)
 	}
 	if err == nil && version < 26 {
 		_, err = tx.Exec(migrationV26)
+	}
+	// Schema 27 regroups recent stories once with the matcher from 0.24.0,
+	// which otherwise only grouped stories fetched after the upgrade. A later
+	// change to how stories are matched should regroup in its own schema step.
+	if err == nil && version < 27 && !fresh {
+		err = regroupRecentStories(context.Background(), tx)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

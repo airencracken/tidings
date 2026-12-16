@@ -3518,5 +3518,21 @@
     "after": "\tif err = recordReading(ctx, tx, uid, id, readingOpened, false, now); err != nil {",
     "package": "./internal/reader",
     "run": "^TestReadingHistoryFollowsMemberActions$"
+  },
+  {
+    "name": "upgrading regroups existing stories",
+    "file": "internal/reader/store.go",
+    "before": "if err == nil && version < 27 && !fresh {",
+    "after": "if err == nil && version < 0 && !fresh {",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupsRegroupOnceOnUpgrade$"
+  },
+  {
+    "name": "the upgrade regroup runs once",
+    "file": "internal/reader/store.go",
+    "before": "if err == nil && version < 27 && !fresh {",
+    "after": "if err == nil && version <= 27 && !fresh {",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupsRegroupOnceOnUpgrade$"
   }
 ]

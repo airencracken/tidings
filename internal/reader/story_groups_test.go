@@ -408,3 +408,38 @@ func TestExistingStoryGroupsMergeOnUpgrade(t *testing.T) {
 		t.Fatal("upgrade did not merge known publisher groups", rows, err)
 	}
 }
+
+// Upgrading regroups the stories already on the shelf once, so better
+// matching reaches them and not only stories fetched afterwards.
+func TestStoryGroupsRegroupOnceOnUpgrade(t *testing.T) {
+	t.Parallel()
+	s, ids := groupingFixture(t, peacekeeperStories...)
+	reopen := func(version string) *Store {
+		t.Helper()
+		if _, err := s.DB.Exec("DELETE FROM story_variants; PRAGMA user_version=" + version); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+		upgraded, err := OpenStore(s.Directory)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = upgraded.Close() })
+		return upgraded
+	}
+	s = reopen("26")
+	anchor := storyGroupOf(t, s, ids["first"])
+	if storyGroupOf(t, s, ids["second"]) != anchor || storyGroupOf(t, s, ids["third"]) != anchor {
+		t.Fatal("upgrading from schema 26 left existing coverage ungrouped")
+	}
+	if storyGroupOf(t, s, ids["drift"]) == anchor {
+		t.Fatal("the upgrade regroup let a group drift")
+	}
+	s = reopen(fmt.Sprint(currentSchema))
+	var groups int
+	if err := s.DB.QueryRow("SELECT count(*) FROM story_variants").Scan(&groups); err != nil || groups != 0 {
+		t.Fatalf("opening a current store regrouped again: %d rows, %v", groups, err)
+	}
+}
