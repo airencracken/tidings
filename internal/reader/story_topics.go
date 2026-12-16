@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"unicode"
@@ -24,11 +25,11 @@ const (
 
 var storyMuted = `(EXISTS (SELECT 1 FROM source_mutes rule WHERE rule.user_id=? AND rule.feed_id=e.feed_id
   AND tidings_story_muted(e.title,json_array(e.body),rule.phrases)) OR (SELECT CASE WHEN m.topics='[]' THEN 0 ELSE
-  tidings_story_muted(e.title,` + entryTopics + `,m.topics)
+  tidings_topic_muted(e.title,` + entryTopics + `,e.url,m.topics)
   OR EXISTS (
     SELECT 1 FROM entries peer LEFT JOIN states marker ON marker.entry_id=peer.id AND marker.user_id=?
     WHERE peer.id<>e.id AND peer.id IN (` + relatedStoryIDs + `) AND ` + visibleStoryPeer + `
-      AND tidings_story_muted(peer.title,coalesce((SELECT labels FROM story_topics WHERE entry_id=peer.id),'[]'),m.topics)
+      AND tidings_topic_muted(peer.title,coalesce((SELECT labels FROM story_topics WHERE entry_id=peer.id),'[]'),peer.url,m.topics)
   ) END FROM (SELECT json_group_array(topic) AS topics FROM muted_topics WHERE user_id=?) m))`
 
 func publisherTopics(item xmlEntry) []string {
@@ -89,6 +90,18 @@ ON CONFLICT(entry_id) DO UPDATE SET labels=excluded.labels`, id, string(labels))
 var storyRuleChecks atomic.Int64
 
 func init() {
+	sqlite.MustRegisterDeterministicScalarFunction("tidings_topic_muted", 4,
+		func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+			storyRuleChecks.Add(1)
+			mutes, _ := args[3].(string)
+			if mutes == "[]" || mutes == "" {
+				return false, nil
+			}
+			title, _ := args[0].(string)
+			topics, _ := args[1].(string)
+			link, _ := args[2].(string)
+			return topicMuted(title, decodeTopics(topics), link, decodeTopics(mutes)), nil
+		})
 	sqlite.MustRegisterDeterministicScalarFunction("tidings_story_muted", 3,
 		func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
 			storyRuleChecks.Add(1)
@@ -110,6 +123,71 @@ func init() {
 			}
 			return false, nil
 		})
+}
+
+// topicMuted reports whether a muted topic names the story. It looks in the
+// publisher's topics, the headline and the sections of the story's link, so
+// muting "sports" hides a story filed under bbc.co.uk/sport/cricket or
+// labelled "Sport" even when the headline never says so. Words match by
+// stem, so "sports" also matches "sport".
+func topicMuted(title string, topics []string, link string, mutes []string) bool {
+	fields := make([]string, 0, len(topics)+2)
+	for _, label := range topics {
+		fields = append(fields, " "+stemmedWords(interestWords(label))+" ")
+	}
+	fields = append(fields, " "+stemmedWords(interestWords(title))+" ")
+	if sections := linkSections(link); sections != "" {
+		fields = append(fields, " "+stemmedWords(sections)+" ")
+	}
+	for _, mute := range readingInterests(mutes) {
+		if !mute.Unspaced {
+			mute.Words = stemmedWords(mute.Words)
+		}
+		for _, field := range fields {
+			if mute.matches(field) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Words whose last letter is not a plural ending.
+var unstemmed = map[string]bool{"news": true, "series": true, "species": true, "means": true, "lens": true, "politics": true, "physics": true, "economics": true}
+
+// stemmedWords stems each word of space-separated text from interestWords.
+func stemmedWords(words string) string {
+	fields := strings.Fields(words)
+	for i, word := range fields {
+		if !unstemmed[word] {
+			fields[i] = wordStem(word)
+		}
+	}
+	return strings.Join(fields, " ")
+}
+
+// linkSections are the section names in a story link's path, such as
+// "sport football" from /sport/football/articles/c6ly: short segments of
+// letters only, so dates, ids and long headline slugs are left out.
+func linkSections(link string) string {
+	u, err := url.Parse(link)
+	if err != nil {
+		return ""
+	}
+	var sections []string
+	for segment := range strings.SplitSeq(strings.ToLower(u.Path), "/") {
+		if segment == "" || len(segment) > 40 || strings.Count(segment, "-") > 2 {
+			continue
+		}
+		if strings.ContainsFunc(segment, func(r rune) bool { return !unicode.IsLetter(r) && r != '-' }) {
+			continue
+		}
+		sections = append(sections, strings.ReplaceAll(segment, "-", " "))
+		if len(sections) == 8 {
+			break
+		}
+	}
+	return strings.Join(sections, " ")
 }
 
 func (s *Store) mutedTopics(ctx context.Context, uid int64) ([]string, error) {

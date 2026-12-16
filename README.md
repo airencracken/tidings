@@ -132,8 +132,11 @@ locally and never fetches articles on its own.
 
 Under **Interest matches**, add a **Muted topic** such as “sports” to hide
 matching stories and their known versions from your reading shelves. Mutes
-check words or phrases in publisher topics and headlines. If a publisher omits
-a topic and the headline uses different wording, you can mute a more specific
+check words or phrases in publisher topics, headlines and the section names in
+a story's link, so muting “sports” also hides a story filed under
+`/sport/cricket/` or labelled “Sport” whose headline never says so. Words
+match in singular or plural. If a publisher gives neither a topic nor a
+section and the headline uses different wording, you can mute a more specific
 phrase. Search, Saved, and direct story links remain available. Mutes are
 private to your account and leave your subscriptions and reading state intact.
 

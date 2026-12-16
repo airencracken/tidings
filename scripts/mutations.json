@@ -3174,5 +3174,53 @@
     "after": "\t\tif n < 0 {\n\t\t\tcontinue",
     "package": "./internal/reader",
     "run": "^TestDropSummaryBoilerplate$"
+  },
+  {
+    "name": "topic mutes ignore link sections",
+    "file": "internal/reader/story_topics.go",
+    "before": "if sections := linkSections(link); sections != \"\" {",
+    "after": "if sections := linkSections(link); false && sections != \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestTopicMutedMatches$"
+  },
+  {
+    "name": "shelves check topic mutes without the story link",
+    "file": "internal/reader/story_topics.go",
+    "before": "tidings_topic_muted(e.title,` + entryTopics + `,e.url,m.topics)",
+    "after": "tidings_topic_muted(e.title,` + entryTopics + `,'',m.topics)",
+    "package": "./internal/reader",
+    "run": "^TestMutedTopicsUseLinkSectionsAndSingularLabels$"
+  },
+  {
+    "name": "topic mutes match only the exact word form",
+    "file": "internal/reader/story_topics.go",
+    "before": "\t\t\tmute.Words = stemmedWords(mute.Words)",
+    "after": "\t\t\tmute.Words = mute.Words",
+    "package": "./internal/reader",
+    "run": "^TestTopicMutedMatches$"
+  },
+  {
+    "name": "muting news hides stories about something new",
+    "file": "internal/reader/story_topics.go",
+    "before": "\t\tif !unstemmed[word] {",
+    "after": "\t\tif true {",
+    "package": "./internal/reader",
+    "run": "^TestTopicMutedMatches$"
+  },
+  {
+    "name": "headline slugs count as link sections",
+    "file": "internal/reader/story_topics.go",
+    "before": "if segment == \"\" || len(segment) > 40 || strings.Count(segment, \"-\") > 2 {",
+    "after": "if segment == \"\" || len(segment) > 40 {",
+    "package": "./internal/reader",
+    "run": "^TestTopicMutedMatches$"
+  },
+  {
+    "name": "dates and ids count as link sections",
+    "file": "internal/reader/story_topics.go",
+    "before": "return !unicode.IsLetter(r) && r != '-'",
+    "after": "return false",
+    "package": "./internal/reader",
+    "run": "^TestLinkSections$"
   }
 ]

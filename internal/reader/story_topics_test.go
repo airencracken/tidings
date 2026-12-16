@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/quick"
 	"time"
 	"unicode/utf8"
 )
@@ -245,5 +246,116 @@ func TestMutedTopicLimitIsAtomic(t *testing.T) {
 	}
 	if err := s.muteTopic(t.Context(), 2, topics[0], topics[0]); err != nil {
 		t.Fatalf("existing topic became invalid at capacity: %v", err)
+	}
+}
+
+func TestTopicMutedMatches(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, title string
+		topics      []string
+		link        string
+		mutes       []string
+		want        bool
+	}{
+		{"singular publisher label", "Young bowler lands lucrative deal", []string{"Cricket", "Sport"}, "https://example.org/news/2026-12-17/young-bowler-lands-deal/107509750", []string{"sports"}, true},
+		{"plural mute, plural label", "Final moves indoors", []string{"High School Sports"}, "", []string{"sport"}, true},
+		{"link section with no labels", "Shock exit but favourite survives", nil, "https://www.example.co.uk/sport/darts/articles/cw23jdx5r7npo?at_medium=RSS", []string{"sports"}, true},
+		{"plural link section", "Champions retain the cup", nil, "https://example.org/sports/2026/12/16/champions-retain-the-cup", []string{"sport"}, true},
+		{"hyphenated section", "Welsh teams not an option", nil, "https://example.org/sport/rugby-union/articles/c3zx", []string{"rugby union"}, true},
+		{"headline wording", "The downtown sports report", nil, "", []string{"sports"}, true},
+		{"different word sharing a prefix", "Sportswear maker hires locally", []string{"Life and style"}, "https://example.org/fashion/sportswear-maker", []string{"sports"}, false},
+		{"long headline slug is not a section", "Council approves budget", nil, "https://example.org/news/budget-after-sports-row", []string{"sports"}, false},
+		{"dated and numeric segments are not sections", "Council approves budget", nil, "https://example.org/2026/12/16/sport2/c9", []string{"sport"}, false},
+		{"news is not new", "New ferry schedule announced", nil, "", []string{"news"}, false},
+		{"news section still matches news", "Ferry schedule announced", nil, "https://example.org/news/local/ferry", []string{"news"}, true},
+		{"unspaced script", "週末の野球の結果", nil, "", []string{"野球"}, true},
+		{"phrase must stay whole", "Formula for growth", []string{"Business"}, "", []string{"formula 1"}, false},
+		{"phrase in labels", "Team principal quits", []string{"Formula 1", "Motor Racing"}, "", []string{"formula 1"}, true},
+		{"no mutes", "The downtown sports report", []string{"Sport"}, "https://example.org/sport/x", nil, false},
+		{"malformed link", "Ferry schedule announced", nil, "http://[::1", []string{"sport"}, false},
+		{"script link", "Ferry schedule announced", nil, "javascript:alert('sport')", []string{"sport"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := topicMuted(tc.title, tc.topics, tc.link, tc.mutes); got != tc.want {
+				t.Fatalf("topicMuted = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLinkSections(t *testing.T) {
+	t.Parallel()
+	for link, want := range map[string]string{
+		"https://www.example.co.uk/sport/football/articles/c6ly?x=1":      "sport football articles",
+		"https://example.org/us-news/2026/dec/16/story-slug-that-is-long": "us news dec",
+		"https://example.org/": "",
+		"":                     "",
+		"not a url at all":     "",
+		"https://example.org/%E3%83%8B%E3%83%A5%E3%83%BC%E3%82%B9/a": "ニュース a",
+		"https://example.org/a1/b_2/c.html":                          "",
+		"https://example.org/" + strings.Repeat("a/", 20):            "a a a a a a a a",
+		"https://example.org/" + strings.Repeat("x", 41):             "",
+	} {
+		if got := linkSections(link); got != want {
+			t.Errorf("linkSections(%q) = %q, want %q", link, got, want)
+		}
+	}
+}
+
+// Property: adding a mute, a publisher topic or a headline word never
+// unmutes a story, and any input is handled without panicking.
+func TestTopicMutedProperty(t *testing.T) {
+	t.Parallel()
+	check := func(title, extraWord, link, label, mute, extraMute string) bool {
+		before := topicMuted(title, []string{label}, link, []string{mute})
+		if !before {
+			return true
+		}
+		return topicMuted(title, []string{label}, link, []string{mute, extraMute}) &&
+			topicMuted(title, []string{label, extraWord}, link, []string{mute}) &&
+			topicMuted(title+" "+extraWord, []string{label}, link, []string{mute})
+	}
+	if err := quick.Check(check, &quick.Config{MaxCount: 500}); err != nil {
+		t.Fatal(err)
+	}
+	words := []string{"sport", "sports", "Sport", "SPORTS", "football", "news", "rugby union"}
+	sections := func(i, j uint8) bool {
+		mute := words[int(i)%len(words)]
+		link := "https://example.org/" + strings.ToLower(strings.ReplaceAll(words[int(j)%len(words)], " ", "-")) + "/articles/c1"
+		muted := topicMuted("Untitled", nil, link, []string{mute})
+		same := stemmedWords(interestWords(mute)) == stemmedWords(interestWords(words[int(j)%len(words)]))
+		return muted == same
+	}
+	if err := quick.Check(sections, &quick.Config{MaxCount: 300}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Muting "sports" hides stories publishers file under a sport section or
+// label "Sport" without saying so in the headline, and nothing else.
+func TestMutedTopicsUseLinkSectionsAndSingularLabels(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	feed := recommendationSource(t, s, 2, "sport-and-news", false)
+	now := time.Now().Unix()
+	section := repeatStory("section", "Shock exit but the favourite survives", now)
+	section.URL = "https://www.example.co.uk/sport/darts/articles/cw23jdx5r7npo"
+	labelled := repeatStory("labelled", "Young bowler lands lucrative deal", now-10)
+	labelled.Topics = []string{"Cricket", "Sport"}
+	ordinary := repeatStory("ordinary", "Council approves library remodel", now-20)
+	ordinary.URL = "https://www.example.co.uk/news/uk/articles/c1"
+	applyRepeatStories(t, s, feed, section, labelled, ordinary)
+	if err := s.muteTopic(t.Context(), 2, "sports", "sports"); err != nil {
+		t.Fatal(err)
+	}
+	for _, view := range []string{"unread", "all"} {
+		if list := entries(t, s, 2, view); len(list) != 1 || list[0].ID != repeatID(t, s, feed, ordinary.Key) {
+			t.Fatalf("%s: muted the wrong stories: %v", view, list)
+		}
+	}
+	results, _, err := s.Entries(t.Context(), 2, Filter{View: storySearchView, Query: "favourite"})
+	if err != nil || len(results) != 1 {
+		t.Fatalf("search should still find a muted story: %v %v", results, err)
 	}
 }
