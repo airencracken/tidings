@@ -542,3 +542,4 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .radar-item small, .radar-via { font-size: .88rem; color: var(--muted); }
 .radar-search { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .radar-search input { flex: 1 1 14rem; min-width: 0; }
+.comfy-share-body img { display: block; max-width: 100%; height: auto; margin: 1.2em auto; border-radius: 6px; }

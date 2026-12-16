@@ -392,9 +392,12 @@ Whoever opens the link sees the headline, the publisher, the publication date,
 your note, the highlights you chose, your username, when the link stops working
 and **Read the original article**. If you fetched the full story with **Get
 full story**, they see that text, cleaned the same way Tidings shows it to you;
-otherwise they see the feed's own summary. Pictures in the article are left
-out: the page loads nothing from other sites, and Tidings' image cache stays
-for signed-in readers. Nothing else about your household is shown: no other
+otherwise they see the feed's own summary. When the owner has turned on
+**Feed images**, the page also shows the story's picture and, on a full story,
+the article's pictures, but only those Tidings already cached when a member
+read the story. They come from Tidings at addresses under the link itself, so
+the page still loads nothing from other sites, and a visit never makes Tidings
+fetch a picture. Pictures not yet cached are left out. Nothing else about your household is shown: no other
 members, groups, tags, reading state or other stories. The page sends no
 referrer, asks search engines not to index it, and runs no script.
 
@@ -433,7 +436,8 @@ their place even when more recent links have expired or been revoked.
 
 Links look like `https://reader.example/share/tdl_...`. The `tdl_` start tells
 them apart from `tds_` reading tokens. Sharing by link needs `TIDINGS_BASE_URL`
-set to the instance's public address. Visits are limited per client network.
+set to the instance's public address. Visits are limited per client network,
+with a separate, larger allowance for the pictures on a share page.
 
 ## For owners
 

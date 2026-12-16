@@ -66,8 +66,9 @@ func (a *App) sharePage(ctx context.Context) sharelink.Page {
 func (a *App) publicShareHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		text := sharelink.WantsText(r)
+		token := r.PathValue("token")
 		card := func(ctx context.Context, link sharelink.Link) (sharelink.Card, error) {
-			return a.shareCard(ctx, link, text)
+			return a.shareCard(ctx, link, token, text)
 		}
 		sharelink.Public{Links: a.links, Card: card, Page: a.sharePage(r.Context())}.ServeHTTP(w, r)
 	})
@@ -76,7 +77,11 @@ func (a *App) publicShareHandler() http.Handler {
 // serveShareLink answers the public share route outside the signed-in area:
 // no session is read and no cookie set. Visits are rate limited per client.
 func (a *App) serveShareLink(w http.ResponseWriter, r *http.Request) {
-	if ok, retry := a.shareLimit.Allow(a.clientKey(r)); !ok {
+	limit := a.shareLimit
+	if isShareSubpath(r.URL.Path) {
+		limit = a.shareImageLimit
+	}
+	if ok, retry := limit.Allow(a.clientKey(r)); !ok {
 		a.recordSecurity(r, analytics.RecordRateLimited)
 		sharelink.SetHeaders(w.Header(), sharelink.BasePolicy())
 		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(retry.Seconds()))))
@@ -88,10 +93,11 @@ func (a *App) serveShareLink(w http.ResponseWriter, r *http.Request) {
 
 // shareCard is what a visitor sees for a working link: the full story when
 // the sharer has a full-story copy, otherwise a preview, with the highlights
-// the sharer chose either way. Article images are never shown: the public
-// page loads nothing from other sites, and Tidings' image route is for
-// signed-in readers.
-func (a *App) shareCard(ctx context.Context, link sharelink.Link, text bool) (sharelink.Card, error) {
+// the sharer chose either way. When the owner has turned feed images on, the
+// page shows the story's images that Tidings already cached, through the
+// link's own image route; the page loads nothing from other sites and a
+// visit never makes Tidings fetch an image.
+func (a *App) shareCard(ctx context.Context, link sharelink.Link, token string, text bool) (sharelink.Card, error) {
 	id, ok := storyID(link.Item)
 	if !ok {
 		return sharelink.Card{}, sharelink.ErrUnavailable
@@ -122,10 +128,24 @@ func (a *App) shareCard(ctx context.Context, link sharelink.Link, text bool) (sh
 	if e.Published > 0 {
 		card.Date = time.Unix(e.Published, 0)
 	}
-	if e.FullStory && text {
-		// Use the article's text, subject to the same preview limit as a feed summary.
-		card.Summary = e.Body
-	} else if e.FullStory {
+	if text {
+		if e.FullStory {
+			// Use the article's text, subject to the same preview limit as a feed summary.
+			card.Summary = e.Body
+		}
+		return card, nil
+	}
+	images, err := a.shareImagesFor(ctx, token)
+	if err != nil {
+		return sharelink.Card{}, err
+	}
+	if images != nil {
+		card.Image = images.lead(e)
+	}
+	switch {
+	case e.FullStory && images != nil:
+		card.Body = images.article(e)
+	case e.FullStory:
 		card.Body = renderArticle(e, false)
 	}
 	return card, nil

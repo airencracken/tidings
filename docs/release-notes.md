@@ -4,6 +4,19 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## Unreleased
+
+Share links show pictures. When the owner has turned on **Feed images**, a
+share page shows the story's picture and, on a full story, the article's
+pictures, served by Tidings from its own cache. Only pictures Tidings already
+cached when a member read the story appear; a visit never makes Tidings
+contact a publisher, and the page still loads nothing from other sites.
+
+For the person who runs the server: pictures on a share page load from
+`GET /share/{token}/image` and `GET /share/{token}/image/{key}`, which are
+already under `/share/`. They are rate limited per client network separately
+from page visits.
+
 ## 0.23.0
 
 Discover new sources from topics, publishers, similar feeds and links your

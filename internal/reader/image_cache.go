@@ -51,8 +51,7 @@ func (c *imageCache) get(ctx context.Context, address string, client *http.Clien
 	if err != nil {
 		return nil, err
 	}
-	sum := sha256.Sum256([]byte(address))
-	key := hex.EncodeToString(sum[:]) + ".jpg"
+	key := cachedImageName(address)
 	path := filepath.Join(c.directory, key)
 	if data, err := readCachedImage(path); err == nil {
 		return data, nil
@@ -92,15 +91,50 @@ func (c *imageCache) get(ctx context.Context, address string, client *http.Clien
 	return flight.data, flight.err
 }
 
-func readCachedImage(path string) ([]byte, error) {
-	info, err := os.Lstat(path)
+// cached returns the preview an earlier reader's visit already stored and
+// never fetches. Share link visitors see only images Tidings already has, so
+// a public page can never make Tidings contact a publisher.
+func (c *imageCache) cached(address string) ([]byte, error) {
+	address, err := WebURL(address)
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > imageDownloadLimit || time.Since(info.ModTime()) > imageCacheAge {
-		return nil, errors.New("cached image expired or is not private")
+	return readCachedImage(filepath.Join(c.directory, cachedImageName(address)))
+}
+
+// has reports whether cached would return the image, without reading it.
+func (c *imageCache) has(address string) bool {
+	address, err := WebURL(address)
+	if err != nil {
+		return false
+	}
+	return checkCachedImage(filepath.Join(c.directory, cachedImageName(address))) == nil
+}
+
+// cachedImageName is the cache file of a normalized image address.
+func cachedImageName(address string) string {
+	sum := sha256.Sum256([]byte(address))
+	return hex.EncodeToString(sum[:]) + ".jpg"
+}
+
+func readCachedImage(path string) ([]byte, error) {
+	if err := checkCachedImage(path); err != nil {
+		return nil, err
 	}
 	return os.ReadFile(path)
+}
+
+// checkCachedImage refuses a cache file that is missing, expired, oversized,
+// not a regular file or readable by others.
+func checkCachedImage(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > imageDownloadLimit || time.Since(info.ModTime()) > imageCacheAge {
+		return errors.New("cached image expired or is not private")
+	}
+	return nil
 }
 
 func downloadImage(ctx context.Context, address string, client *http.Client) ([]byte, error) {

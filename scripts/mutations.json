@@ -2514,8 +2514,8 @@
   {
     "name": "visitors see the full story only from a cached copy",
     "file": "internal/reader/share_links_web.go",
-    "before": "} else if e.FullStory {",
-    "after": "} else if !e.FullStory {",
+    "before": "\tcase e.FullStory:\n\t\tcard.Body = renderArticle(e, false)",
+    "after": "\tcase !e.FullStory:\n\t\tcard.Body = renderArticle(e, false)",
     "package": "./internal/reader",
     "run": "^TestShareLinkVisitorSeesFullStoryWhenCached$"
   },
@@ -2538,8 +2538,8 @@
   {
     "name": "public share link visits are rate limited",
     "file": "internal/reader/share_links_web.go",
-    "before": "if ok, retry := a.shareLimit.Allow(a.clientKey(r)); !ok {",
-    "after": "if ok, retry := a.shareLimit.Allow(a.clientKey(r)); !ok && false {",
+    "before": "if ok, retry := limit.Allow(a.clientKey(r)); !ok {",
+    "after": "if ok, retry := limit.Allow(a.clientKey(r)); !ok && false {",
     "package": "./internal/reader",
     "run": "^TestShareLinkRouteExistenceAndRateLimit$"
   },
@@ -2974,5 +2974,77 @@
     "after": "len(links) < 17",
     "package": "./internal/reader",
     "run": "^TestRadarBoundedLinks$"
+  },
+  {
+    "name": "share page shows inline images that are not cached",
+    "file": "internal/reader/share_images.go",
+    "before": "if allowed[key] == \"\" || !s.cache.has(allowed[key]) {",
+    "after": "if allowed[key] == \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkLeavesOutImagesNotYetCached$"
+  },
+  {
+    "name": "share page shows a lead image that is not cached",
+    "file": "internal/reader/share_images.go",
+    "before": "if e.ImageURL == \"\" || !s.cache.has(e.ImageURL) {",
+    "after": "if e.ImageURL == \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkLeavesOutImagesNotYetCached$"
+  },
+  {
+    "name": "share image visitors make Tidings fetch from publishers",
+    "file": "internal/reader/share_images.go",
+    "before": "data, err := a.images.cached(address)",
+    "after": "data, err := a.images.get(ctx, address, a.Fetcher.Client)",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkLeavesOutImagesNotYetCached$"
+  },
+  {
+    "name": "share images ignore the owner's image setting",
+    "file": "internal/reader/share_images.go",
+    "before": "if !enabled || !ok {",
+    "after": "if !ok || !enabled && false {",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkImagesFollowTheOwnersImageSetting$"
+  },
+  {
+    "name": "share preview serves feed inline images",
+    "file": "internal/reader/share_images.go",
+    "before": "\t\tif !e.FullStory {\n\t\t\treturn nil, errShareImageMissing",
+    "after": "\t\tif false {\n\t\t\treturn nil, errShareImageMissing",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkPreviewShowsOnlyTheLeadImage$"
+  },
+  {
+    "name": "share images spend the share page budget",
+    "file": "internal/reader/share_links_web.go",
+    "before": "limit = a.shareImageLimit",
+    "after": "limit = a.shareLimit",
+    "package": "./internal/reader",
+    "run": "^TestShareImagesHaveTheirOwnRateLimit$"
+  },
+  {
+    "name": "share card leaves out images",
+    "file": "internal/reader/share_links_web.go",
+    "before": "case e.FullStory && images != nil:\n\t\tcard.Body = images.article(e)",
+    "after": "case e.FullStory && images != nil:\n\t\tcard.Body = renderArticle(e, false)",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkShowsImagesTidingsAlreadyCached$"
+  },
+  {
+    "name": "share card leaves out the lead image",
+    "file": "internal/reader/share_links_web.go",
+    "before": "card.Image = images.lead(e)",
+    "after": "_ = images",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkShowsImagesTidingsAlreadyCached$"
+  },
+  {
+    "name": "image cache lookup accepts world-readable files",
+    "file": "internal/reader/image_cache.go",
+    "before": "info.Mode().Perm()&0077 != 0 || info.Size() > imageDownloadLimit",
+    "after": "info.Size() > imageDownloadLimit",
+    "package": "./internal/reader",
+    "run": "^TestImageCacheLookupNeverFetches$"
   }
 ]

@@ -75,6 +75,7 @@ type App struct {
 	joinPages           *join.Pages
 	joinSkew            atomic.Int64
 	shareLimit          *ratelimit.Limiter
+	shareImageLimit     *ratelimit.Limiter
 	refreshMu           sync.Mutex
 	refreshRunning      bool
 	refreshPending      map[int64]bool
@@ -301,6 +302,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		return nil, err
 	}
 	a.shareLimit = newShareLimit()
+	a.shareImageLimit = newShareImageLimit()
 	if err = a.newJoin(); err != nil {
 		return nil, err
 	}
@@ -486,6 +488,8 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /admin/share-links", a.saveOutsideSharing)
 	// The public route; ServeHTTP sends /share/ here without a session.
 	a.mux.Handle(sharePath+"{token...}", a.publicShareHandler())
+	a.mux.HandleFunc("GET "+sharePath+"{token}/image", a.shareImage)
+	a.mux.HandleFunc("GET "+sharePath+"{token}/image/{key}", a.shareImage)
 	a.mux.HandleFunc("GET /shared", a.sharedShelf)
 	a.mux.HandleFunc("GET /shared/sent", a.sentShelf)
 	a.mux.HandleFunc("POST /shared/{id}/{action}", a.changeShare)
