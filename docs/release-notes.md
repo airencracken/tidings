@@ -4,7 +4,7 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
-## Unreleased
+## 0.24.0
 
 Share links show pictures. When the owner has turned on **Feed images**, a
 share page shows the story's picture and, on a full story, the article's
