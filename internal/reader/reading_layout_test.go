@@ -1,6 +1,7 @@
 package reader
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,13 +19,16 @@ func TestReadingLayoutPersistsForOnlyTheCurrentReader(t *testing.T) {
 			t.Fatalf("page %s for reader %d: expected width %s, status %d", page, uid, width, w.Code)
 		}
 	}
+	story := fmt.Sprintf("/story/%d", entryID(t, h.store, testSource(t, h.store, 2, "layout", false)))
 	checkWidth(2, "/", "standard")
+	checkWidth(2, story, "standard")
 	for _, width := range []string{"full", "wide", "standard"} {
 		w := h.request(2, "POST", path, url.Values{"page_width": {width}, "return_to": {"/?view=saved"}})
 		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/?notice=layout&view=saved" {
 			t.Fatalf("save %s: status %d, location %s", width, w.Code, w.Header().Get("Location"))
 		}
 		checkWidth(2, w.Header().Get("Location"), width)
+		checkWidth(2, story, width)
 		checkWidth(3, "/", "standard")
 	}
 	for _, values := range []url.Values{

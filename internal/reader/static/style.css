@@ -257,6 +257,7 @@ html[data-page-width="full"] { --page-width: 100vw; }
 
 /* Article */
 .reading-paper { max-width: 800px; margin: 0 auto; padding: 40px 48px; }
+html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .reading-paper { max-width: none; }
 .reading-paper h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.25; overflow-wrap: anywhere; }
 .reading-paper header .story-actions { margin-top: 24px; }
 .reading-paper footer { border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; padding-top: 22px; }

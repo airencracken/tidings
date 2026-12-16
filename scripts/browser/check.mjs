@@ -138,13 +138,30 @@ db.commit()
     await page.locator('html[data-page-width="'+value+'"]').waitFor();
   };
   const mainWidth = async () => (await page.locator('#main').boundingBox()).width;
+  // The story page follows the width chosen on the shelves: standard keeps a
+  // narrow reading column, wide and full width fill the page like the shelves.
+  const storyWidth = async () => {
+    await act(page.locator('[data-story-open]').first(),'click');
+    await page.locator('.reading-paper').waitFor();
+    const paper = (await page.locator('.reading-paper').boundingBox()).width;
+    const main = await mainWidth();
+    await page.goBack();
+    await page.locator('[data-story-open]').first().waitFor();
+    return {paper, main};
+  };
   assert.equal(await mainWidth(),1200);
+  assert.equal((await storyWidth()).paper,800);
   await saveWidth('wide');
   assert.equal(await mainWidth(),1800);
+  let story = await storyWidth();
+  assert.equal(story.main,1800);
+  assert.equal(story.paper,1800-64);
   await saveWidth('full');
   assert.ok(await mainWidth() > 1800);
-  await act(page.locator('[data-story-open]').first(),'click');
-  assert.ok((await page.locator('.reading-paper').boundingBox()).width <= 800);
+  story = await storyWidth();
+  assert.equal(story.paper,story.main-64);
+  await saveWidth('standard');
+  assert.equal((await storyWidth()).paper,800);
   await page.goto(origin+'/');
   await page.setViewportSize({width:320,height:780});
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
