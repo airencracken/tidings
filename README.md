@@ -303,6 +303,19 @@ shows how many it hid with a link to see them. Saved, skipped and search
 results still show everything. You can mute up to 50 words or phrases of up to
 60 characters and 6 words each.
 
+## Your reading
+
+Open **Your reading** from the reading table to see what you read, open, save
+and skip, by publisher topic, source and your own tags, over the last 7, 30 or
+90 days or between dates you choose in your display time zone. Each topic,
+source and tag shows its most read and most skipped, with how much of what you
+decided on you skipped. From a topic you can save it as an interest or mute
+it; from a source, open its settings; from a tag, open its shelf. Only you can
+see the page: not other members and not owners. Tidings keeps a year of
+history, notes only the stories you acted on yourself (not other versions
+marked along with them), and forgets an action you undo. **Clear history**
+deletes all of yours without changing what is read, saved or skipped.
+
 ## Morning edition
 
 Turn on **Morning edition** under **Your account** for a short daily page of
@@ -508,10 +521,13 @@ Owners have an **Admin** link in the main navigation:
   and to stop every existing link working until you turn it back on; links
   still expire on their own dates meanwhile. The section lists every member's
   working links, and you can revoke any of them.
+- **Reading history:** on by default. Members see their own **Your reading**
+  page; owners never see anyone's. Turning it off stops recording and deletes
+  every member's history. It is stored in the database, so backups include it.
 - **Instance metrics:** member, source and story totals, sources with errors,
   database size and backup status, plus site health: requests, errors and
-  response times per kind of page, and counts of failed sign-ins. Tidings does
-  not record who signs in or what anyone reads.
+  response times per kind of page, and counts of failed sign-ins. Metrics do not
+  record who signs in or what anyone reads.
 
 Some candidate feed URLs were found through [Plenary's public feed directory](https://github.com/plenaryapp/awesome-rss-feeds)
 and [OPML News Feeds](https://github.com/ajdelaguila/opml-news-feeds).

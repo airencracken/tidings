@@ -3,6 +3,7 @@
 package reader
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -86,7 +87,7 @@ func (a *App) changeSavedInterest(remove bool) http.HandlerFunc {
 			a.fail(w, r, err)
 			return
 		}
-		target := "/sources#find-sources"
+		target := cmp.Or(readingReturn(r), "/sources#find-sources")
 		if r.PostForm.Get("from") == interestView {
 			target = "/?view=interests#saved-interests"
 		}

@@ -401,7 +401,8 @@ func TestJoinSchemaChecks(t *testing.T) {
 }
 
 // v24 rebuilds the database as schema 24 had it: without the users and
-// instance_options columns, index and triggers schema 25 adds.
+// instance_options columns, index and triggers schema 25 adds, or schema
+// 26's reading history.
 func v24(t *testing.T, db *sql.DB) {
 	t.Helper()
 	var create string
@@ -430,7 +431,10 @@ func v24(t *testing.T, db *sql.DB) {
 		"DROP TABLE users", "ALTER TABLE users_v24 RENAME TO users"}
 	statements = append(statements, triggers...)
 	statements = append(statements, "ALTER TABLE instance_options DROP COLUMN ask_to_join", "ALTER TABLE instance_options DROP COLUMN join_waiting_limit",
-		"ALTER TABLE instance_options DROP COLUMN join_hourly_limit", "PRAGMA user_version=24", "COMMIT", "PRAGMA foreign_keys=ON")
+		"ALTER TABLE instance_options DROP COLUMN join_hourly_limit",
+		// Schema 26's reading history came later still.
+		"DROP TABLE reading_events", "ALTER TABLE instance_options DROP COLUMN reading_dashboard",
+		"PRAGMA user_version=24", "COMMIT", "PRAGMA foreign_keys=ON")
 	for _, statement := range statements {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatalf("%s: %v", statement, err)
@@ -467,7 +471,7 @@ func TestJoinMigrationFromSchema24(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = upgraded.Close() })
 	var version, saved, pending, owners int
-	if err := upgraded.DB.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 25 || currentSchema != 25 {
+	if err := upgraded.DB.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != currentSchema || currentSchema < 25 {
 		t.Fatalf("schema %d: %v", version, err)
 	}
 	if err := upgraded.DB.QueryRow("SELECT count(*) FROM states WHERE saved=1").Scan(&saved); err != nil || saved != 1 {

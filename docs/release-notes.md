@@ -25,7 +25,19 @@ names in a story's link and matches singular or plural, so muting “sports”
 hides stories filed under a sport section or labelled “Sport”. On a sample of
 real feeds, muting “sports” hid 94 of 97 sport stories, up from 6.
 
-For the person who runs the server: pictures on a share page load from
+**Your reading** shows what you read, save and skip most, by publisher
+topic, source and tag, over the last 7, 30 or 90 days or dates you choose.
+Save a topic as an interest or mute it from the same page. Only you can see
+it; owners can turn reading history off under Admin, which deletes it.
+
+For the person who runs the server: this release upgrades the database to
+schema 26, adding the `reading_events` table and the `reading_dashboard`
+setting (on). Existing read and skip markers are not turned into history, so
+pages start empty. Stop Tidings and back up the data directory before
+upgrading; older versions refuse to open the upgraded database. Reading
+history is stored in the database, so backups include it.
+
+Pictures on a share page load from
 `GET /share/{token}/image` and `GET /share/{token}/image/{key}`, which are
 already under `/share/`. They are rate limited per client network separately
 from page visits.

@@ -86,6 +86,13 @@ The owner can revoke any link and turn sharing by link off under Admin, which st
 Suspending a member, or resetting their password with tidings set-password, revokes their links; changing your own password keeps them. Revoke all my links stops all of yours together after you tick its confirmation box.
 Sharing by link needs TIDINGS_BASE_URL.
 
+@chapter Your reading
+
+Open Your reading from the reading table to see what you read, open, save and skip, by publisher topic, source and your own tags, over the last 7, 30 or 90 days or between dates you choose.
+Each list shows the most read and the most skipped. From a topic you can save it as an interest or mute it.
+Only you can see the page. Tidings keeps a year of history and forgets an action you undo; Clear history deletes all of yours.
+The owner can turn reading history off under Admin, which stops recording and deletes every member's history.
+
 @chapter Restore rehearsal
 
 @example

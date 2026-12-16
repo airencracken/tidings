@@ -85,7 +85,10 @@ var migrationV24 string
 //go:embed migration_v25.sql
 var migrationV25 string
 
-const currentSchema = 25
+//go:embed migration_v26.sql
+var migrationV26 string
+
+const currentSchema = 26
 
 type addedColumn struct{ name, definition string }
 
@@ -141,6 +144,12 @@ var joinUserColumns = []addedColumn{
 // owner's "Let people ask to join" switch, off unless an owner turns it on,
 // and the two limits owners can change, with comfylib join's defaults and
 // bounds.
+// readingDashboardColumns is the owner's switch for members' reading
+// history (schema 26), on unless the owner turns it off.
+var readingDashboardColumns = []addedColumn{
+	{"reading_dashboard", "INTEGER NOT NULL DEFAULT 1 CHECK(reading_dashboard IN(0,1))"},
+}
+
 var joinOptionColumns = []addedColumn{
 	{"ask_to_join", "INTEGER NOT NULL DEFAULT 0 CHECK(ask_to_join IN(0,1))"},
 	{"join_waiting_limit", "INTEGER NOT NULL DEFAULT 50 CHECK(join_waiting_limit BETWEEN 1 AND 1000)"},
@@ -379,6 +388,12 @@ END;`)
 	}
 	if err == nil && version < 25 {
 		_, err = tx.Exec(migrationV25)
+	}
+	if err == nil && version < 26 {
+		err = addMissingColumns(tx, "instance_options", readingDashboardColumns)
+	}
+	if err == nil && version < 26 {
+		_, err = tx.Exec(migrationV26)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
@@ -803,6 +818,16 @@ func (s *Store) SetState(ctx context.Context, uid, id int64, field string, value
 			return err
 		}
 	}
+	now := time.Now()
+	if err := recordReading(ctx, tx, uid, id, field, value, now); err != nil {
+		return err
+	}
+	if field == "saved" && value {
+		// Saving brought a skipped story back.
+		if err := recordReading(ctx, tx, uid, id, readingSkipped, false, now); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
 
@@ -830,6 +855,11 @@ func (s *Store) markPage(ctx context.Context, uid int64, ids []int64, includeVer
 		}
 		if n == 0 {
 			return sql.ErrNoRows
+		}
+		// Only the stories on the page count as read in the history, not
+		// the versions marked along with them.
+		if e := recordReading(ctx, tx, uid, id, readingRead, true, time.Now()); e != nil {
+			return e
 		}
 	}
 	if includeVersions && len(ids) > 0 {
@@ -1074,6 +1104,14 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
               JOIN entries real ON real.feed_id=own.feed_id AND real.key=own.original_key AND real.url=own.url AND real.import_owner IS NULL
               WHERE own.feed_id=? AND own.original_key=? AND own.url=?
               ON CONFLICT(user_id,entry_id) DO NOTHING`, f.ID, e.Key, e.URL); err != nil {
+				return err
+			}
+			if _, err = tx.ExecContext(ctx, `INSERT INTO reading_events(user_id,entry_id,kind,at)
+              SELECT r.user_id,real.id,r.kind,r.at FROM entries own
+              JOIN reading_events r ON r.entry_id=own.id AND r.user_id=own.import_owner
+              JOIN entries real ON real.feed_id=own.feed_id AND real.key=own.original_key AND real.url=own.url AND real.import_owner IS NULL
+              WHERE own.feed_id=? AND own.original_key=? AND own.url=?
+              ON CONFLICT(user_id,entry_id,kind) DO NOTHING`, f.ID, e.Key, e.URL); err != nil {
 				return err
 			}
 			if _, err = tx.ExecContext(ctx, `INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched)

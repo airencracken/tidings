@@ -3222,5 +3222,301 @@
     "after": "return false",
     "package": "./internal/reader",
     "run": "^TestLinkSections$"
+  },
+  {
+    "name": "reading history records while the owner has it off",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "SELECT ?,?,?,? WHERE (SELECT reading_dashboard FROM instance_options WHERE id=1)=1",
+    "after": "SELECT ?,?,?,? WHERE 1",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistorySwitch$"
+  },
+  {
+    "name": "undoing an action keeps it in the history",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\t\t_, err := tx.ExecContext(ctx, \"DELETE FROM reading_events WHERE user_id=? AND entry_id=? AND kind=?\", uid, id, kind)\n\t\treturn err",
+    "after": "\t\treturn nil",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistoryFollowsMemberActions$"
+  },
+  {
+    "name": "reading again keeps the old time",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "ON CONFLICT(user_id,entry_id,kind) DO UPDATE SET at=excluded.at",
+    "after": "ON CONFLICT(user_id,entry_id,kind) DO NOTHING",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistoryFollowsMemberActions$"
+  },
+  {
+    "name": "reading history is never pruned",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\"DELETE FROM reading_events WHERE user_id=? AND at<?\", uid, now.AddDate(0, 0, -readingHistoryDays).Unix())",
+    "after": "\"DELETE FROM reading_events WHERE user_id=? AND at<?\", uid, 0)",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistoryPrunesAfterAYear$"
+  },
+  {
+    "name": "pruning reaches other members",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\"DELETE FROM reading_events WHERE user_id=? AND at<?\", uid,",
+    "after": "\"DELETE FROM reading_events WHERE ?>0 AND at<?\", uid,",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistoryPrunesAfterAYear$"
+  },
+  {
+    "name": "any member can turn reading history off",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": " AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0 AND join_nonce IS NULL)`",
+    "after": " AND ?>0`",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistorySwitch$"
+  },
+  {
+    "name": "turning reading history off keeps it",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\t\tif _, err = tx.ExecContext(ctx, \"DELETE FROM reading_events\"); err != nil {\n\t\t\treturn err\n\t\t}",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistorySwitch$"
+  },
+  {
+    "name": "clearing history clears everyone's",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\"DELETE FROM reading_events WHERE user_id=?\", uid)\n\tif err != nil {\n\t\treturn 0, err",
+    "after": "\"DELETE FROM reading_events WHERE ?>0\", uid)\n\tif err != nil {\n\t\treturn 0, err",
+    "package": "./internal/reader",
+    "run": "^TestClearReadingHistoryRoute$"
+  },
+  {
+    "name": "custom windows leave out the last day",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "until := time.Date(end.Year(), end.Month(), end.Day()+1, 0, 0, 0, 0, location)",
+    "after": "until := time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, location)",
+    "package": "./internal/reader",
+    "run": "^TestParseReadingWindow$"
+  },
+  {
+    "name": "preset windows leave out today",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "return readingWindow{From: start, Until: today.AddDate(0, 0, 1), Days: days,",
+    "after": "return readingWindow{From: start, Until: today, Days: days,",
+    "package": "./internal/reader",
+    "run": "^TestParseReadingWindow$"
+  },
+  {
+    "name": "preset windows are a day too long",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "start := today.AddDate(0, 0, 1-days)",
+    "after": "start := today.AddDate(0, 0, -days)",
+    "package": "./internal/reader",
+    "run": "^TestParseReadingWindow$"
+  },
+  {
+    "name": "windows use the server's time zone",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\tnow = now.In(location)\n",
+    "after": "\tnow = now.UTC()\n",
+    "package": "./internal/reader",
+    "run": "^TestParseReadingWindowUsesMemberDate$"
+  },
+  {
+    "name": "future dates are accepted",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\tif start.After(today) || end.After(today) {\n\t\treturn readingWindow{}, errReadingFuture",
+    "after": "\tif false {\n\t\treturn readingWindow{}, errReadingFuture",
+    "package": "./internal/reader",
+    "run": "^TestParseReadingWindow$"
+  },
+  {
+    "name": "windows older than the history are accepted",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\tif start.Before(oldest) {",
+    "after": "\tif false {",
+    "package": "./internal/reader",
+    "run": "^TestParseReadingWindow$"
+  },
+  {
+    "name": "reversed dates are accepted",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\tif end.Before(start) {\n\t\treturn readingWindow{}, errReadingDates",
+    "after": "\tif false {\n\t\treturn readingWindow{}, errReadingDates",
+    "package": "./internal/reader",
+    "run": "^TestParseReadingWindow$"
+  },
+  {
+    "name": "any number of days is accepted",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\t\t\tif days == 0 {\n\t\t\t\treturn readingWindow{}, errReadingRange",
+    "after": "\t\t\tif days < 0 {\n\t\t\t\treturn readingWindow{}, errReadingRange",
+    "package": "./internal/reader",
+    "run": "^TestParseReadingWindow$"
+  },
+  {
+    "name": "repeated window parameters are accepted",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\t\tif len(q[key]) > 1 {\n\t\t\treturn readingWindow{}, errReadingDates",
+    "after": "\t\tif len(q[key]) > 9 {\n\t\t\treturn readingWindow{}, errReadingDates",
+    "package": "./internal/reader",
+    "run": "^TestParseReadingWindow$"
+  },
+  {
+    "name": "presets and dates together are accepted",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\tif q.Get(\"days\") != \"\" {\n\t\treturn readingWindow{}, errReadingDates",
+    "after": "\tif false {\n\t\treturn readingWindow{}, errReadingDates",
+    "package": "./internal/reader",
+    "run": "^TestParseReadingWindow$"
+  },
+  {
+    "name": "rankings keep rows with nothing in them",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "func(r readingRow) bool { return r.Skipped == 0 })",
+    "after": "func(r readingRow) bool { return false })",
+    "package": "./internal/reader",
+    "run": "^TestRankReadingProperty$"
+  },
+  {
+    "name": "most read ignores reads",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "cmp.Or(cmp.Compare(b.Read, a.Read), cmp.Compare(b.Opened, a.Opened)",
+    "after": "cmp.Or(cmp.Compare(b.Opened, a.Opened)",
+    "package": "./internal/reader",
+    "run": "^TestRankReadingProperty$"
+  },
+  {
+    "name": "most skipped ignores skips",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "cmp.Or(cmp.Compare(b.Skipped, a.Skipped), cmp.Compare(b.SkipShare(), a.SkipShare())",
+    "after": "cmp.Or(cmp.Compare(b.SkipShare(), a.SkipShare())",
+    "package": "./internal/reader",
+    "run": "^TestRankReadingProperty$"
+  },
+  {
+    "name": "rankings are unlimited",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "MostRead: read[:min(len(read), readingDashboardRows)]",
+    "after": "MostRead: read",
+    "package": "./internal/reader",
+    "run": "^TestRankReadingProperty$"
+  },
+  {
+    "name": "rankings depend on input order",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "byLabel(a, b))\n\t})\n\tskipped",
+    "after": "0)\n\t})\n\tskipped",
+    "package": "./internal/reader",
+    "run": "^TestRankReadingProperty$"
+  },
+  {
+    "name": "topic spellings are not merged",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\t\tkey := interestWords(row.Label)\n",
+    "after": "\t\tkey := row.Label\n",
+    "package": "./internal/reader",
+    "run": "^TestMergeTopics$"
+  },
+  {
+    "name": "merged topics keep the first spelling",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\t\tif total > uses[key] {",
+    "after": "\t\tif false {",
+    "package": "./internal/reader",
+    "run": "^TestMergeTopics$"
+  },
+  {
+    "name": "skip share counts saves",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "return c.Skipped * 100 / (c.Read + c.Skipped)",
+    "after": "return c.Skipped * 100 / (c.Read + c.Skipped + c.Saved)",
+    "package": "./internal/reader",
+    "run": "^TestReadingSummaryRanksSourcesTagsAndTopics$"
+  },
+  {
+    "name": "summary includes other members",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "WHERE r.user_id=? AND r.at>=? AND r.at<? GROUP BY f.id`",
+    "after": "WHERE r.user_id>=? AND r.at>=? AND r.at<? GROUP BY f.id`",
+    "package": "./internal/reader",
+    "run": "^TestReadingSummaryRanksSourcesTagsAndTopics$"
+  },
+  {
+    "name": "summary ignores the window",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "WHERE r.user_id=? AND r.at>=? AND r.at<? AND topic.type='text' GROUP BY topic.value`",
+    "after": "WHERE r.user_id=? AND r.at>=0*? AND r.at<? AND topic.type='text' GROUP BY topic.value`",
+    "package": "./internal/reader",
+    "run": "^TestReadingSummaryRanksSourcesTagsAndTopics$"
+  },
+  {
+    "name": "tags come from any member",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "JOIN subscription_tags t ON t.user_id=r.user_id AND t.feed_id=e.feed_id",
+    "after": "JOIN subscription_tags t ON t.feed_id=e.feed_id",
+    "package": "./internal/reader",
+    "run": "^TestReadingSummaryRanksSourcesTagsAndTopics$"
+  },
+  {
+    "name": "forms from Your reading return anywhere",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "\tif target != \"/reading\" && !strings.HasPrefix(target, \"/reading?\") {\n\t\treturn \"/reading\"",
+    "after": "\tif target == \"\" {\n\t\treturn \"/reading\"",
+    "package": "./internal/reader",
+    "run": "^TestReadingReturn$"
+  },
+  {
+    "name": "clearing needs no confirmation",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "if values := r.PostForm[\"confirm\"]; len(values) != 1 || values[0] != \"yes\" {",
+    "after": "if values := r.PostForm[\"confirm\"]; false && len(values) != 1 && values[0] != \"yes\" {",
+    "package": "./internal/reader",
+    "run": "^TestClearReadingHistoryRoute$"
+  },
+  {
+    "name": "the switch accepts any value",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "if len(values) > 1 || len(values) == 1 && values[0] != \"true\" {",
+    "after": "if len(values) > 1 {",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistoryAdminSwitchRoute$"
+  },
+  {
+    "name": "saving does not bring a skipped story back in the history",
+    "file": "internal/reader/store.go",
+    "before": "\t\tif err := recordReading(ctx, tx, uid, id, readingSkipped, false, now); err != nil {",
+    "after": "\t\tif err := recordReading(ctx, tx, uid, id, readingSkipped, true, now); err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistoryFollowsMemberActions$"
+  },
+  {
+    "name": "state changes are not recorded",
+    "file": "internal/reader/store.go",
+    "before": "\tif err := recordReading(ctx, tx, uid, id, field, value, now); err != nil {\n\t\treturn err\n\t}",
+    "after": "\tif err := error(nil); err != nil {\n\t\treturn err\n\t}",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistoryFollowsMemberActions$"
+  },
+  {
+    "name": "a failed history write is ignored",
+    "file": "internal/reader/store.go",
+    "before": "\t\tif e := recordReading(ctx, tx, uid, id, readingRead, true, time.Now()); e != nil {\n\t\t\treturn e\n\t\t}",
+    "after": "\t\t_ = recordReading(ctx, tx, uid, id, readingRead, true, time.Now())",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistoryAtomicity$"
+  },
+  {
+    "name": "history stays on the restored copy",
+    "file": "internal/reader/store.go",
+    "before": "              ON CONFLICT(user_id,entry_id,kind) DO NOTHING`, f.ID, e.Key, e.URL); err != nil {",
+    "after": "              AND 0 ON CONFLICT(user_id,entry_id,kind) DO NOTHING`, f.ID, e.Key, e.URL); err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistoryFollowsRestoredStoryToPublisherEntry$"
+  },
+  {
+    "name": "opening a story is not recorded",
+    "file": "internal/reader/reading_habits.go",
+    "before": "\tif err = recordReading(ctx, tx, uid, id, readingOpened, true, now); err != nil {",
+    "after": "\tif err = recordReading(ctx, tx, uid, id, readingOpened, false, now); err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestReadingHistoryFollowsMemberActions$"
   }
 ]

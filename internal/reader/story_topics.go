@@ -3,6 +3,7 @@
 package reader
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"database/sql/driver"
@@ -262,6 +263,6 @@ func (a *App) changeMutedTopic(remove bool) http.HandlerFunc {
 			a.fail(w, r, err)
 			return
 		}
-		http.Redirect(w, r, "/?view=interests#muted-topics", http.StatusSeeOther)
+		http.Redirect(w, r, cmp.Or(readingReturn(r), "/?view=interests#muted-topics"), http.StatusSeeOther)
 	}
 }

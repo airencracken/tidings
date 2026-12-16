@@ -28,6 +28,9 @@ WHERE story_visits.opened < excluded.opened-3600`, uid, now.Unix(), uid, id, uid
 	if err != nil || n == 0 {
 		return err
 	}
+	if err = recordReading(ctx, tx, uid, id, readingOpened, true, now); err != nil {
+		return err
+	}
 	_, err = tx.ExecContext(ctx, `DELETE FROM story_visits WHERE user_id=? AND
 (opened<? OR entry_id IN (SELECT entry_id FROM story_visits WHERE user_id=? ORDER BY opened DESC,entry_id DESC LIMIT -1 OFFSET 200))`,
 		uid, now.AddDate(0, 0, -recommendationDays).Unix(), uid)
