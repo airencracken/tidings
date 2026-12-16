@@ -32,6 +32,7 @@ type repeatCandidate struct {
 	members                     int
 	url, title, body            string
 	terms, qualifiers           map[string]bool
+	stems, bodyStems            map[string]bool
 }
 
 func storyTerms(title string) (words, qualifiers map[string]bool) {
@@ -93,6 +94,134 @@ func likelyRepeat(a, b repeatCandidate) bool {
 		(overlap >= 2 && sharedStoryPassage(a, b))
 }
 
+// Publishers word one story differently, and so does one publisher across a
+// live page, a report and an update, so a pair also counts when the stories
+// share enough rare words: a name or a place in
+// both says more than "Trump" or "court". With a feed summary on both
+// sides, headline and summary are weighed together; without, the headline
+// alone must carry more of the evidence. See storyRarity.
+const (
+	weightedStoryMatch    = 0.5
+	weightedStoryWords    = 2
+	weightedHeadlineMatch = 0.5
+	weightedHeadlineWords = 4
+	// A story may join a group through a member it matches, if it is also
+	// at least this close to the group's first story, so a group cannot
+	// drift from one story to the next.
+	looseStoryMatch = 0.3
+)
+
+// sameStory is likelyRepeat plus the weighted match across feeds.
+func sameStory(a, b repeatCandidate, rarity storyRarity) bool {
+	return likelyRepeat(a, b) || rareWordMatch(a, b, rarity, false)
+}
+
+// nearStory is the looser test against a group's first story.
+func nearStory(a, b repeatCandidate, rarity storyRarity) bool {
+	return likelyRepeat(a, b) || rareWordMatch(a, b, rarity, true)
+}
+
+// rareWordMatch compares stories from different feeds by rare words.
+func rareWordMatch(a, b repeatCandidate, rarity storyRarity, loose bool) bool {
+	if a.published < b.published || uint64(a.published)-uint64(b.published) > uint64(storyRepeatWindow) {
+		return false
+	}
+	compatible, oneSided := compatibleQualifiers(a.qualifiers, b.qualifiers)
+	if !compatible {
+		return false
+	}
+	similarity, shared := rarity.headlines.headlineSimilarity(a.stems, b.stems)
+	if len(a.bodyStems) >= summaryWords && len(b.bodyStems) >= summaryWords {
+		similarity = rarity.storySimilarity(a.stems, a.bodyStems, b.stems, b.bodyStems)
+		if loose {
+			return shared >= weightedStoryWords && similarity >= looseStoryMatch
+		}
+		return shared >= weightedStoryWords && similarity >= weightedStoryMatch
+	}
+	// Without summaries, a number only one headline mentions (a year, a
+	// count) is too likely to mark a different story.
+	if oneSided {
+		return false
+	}
+	if loose {
+		return shared >= weightedStoryWords && similarity >= looseStoryMatch
+	}
+	return shared >= weightedHeadlineWords && similarity >= weightedHeadlineMatch
+}
+
+// Words in most of one feed's summaries are that feed's boilerplate, such as
+// "The post appeared first on" or a standing disclaimer, not evidence.
+const (
+	boilerplateStories = 3
+	boilerplateShare   = 0.5
+)
+
+// dropSummaryBoilerplate removes each feed's boilerplate words from its
+// stories' summaries, once the sample holds enough of that feed's stories
+// to tell.
+func dropSummaryBoilerplate(stories []repeatCandidate) {
+	perFeed := map[int64]int{}
+	counts := map[int64]map[string]int{}
+	for _, story := range stories {
+		perFeed[story.feed]++
+		if counts[story.feed] == nil {
+			counts[story.feed] = map[string]int{}
+		}
+		for stem := range story.bodyStems {
+			counts[story.feed][stem]++
+		}
+	}
+	for i := range stories {
+		n := perFeed[stories[i].feed]
+		if n < boilerplateStories {
+			continue
+		}
+		for stem := range stories[i].bodyStems {
+			if float64(counts[stories[i].feed][stem]) >= boilerplateShare*float64(n) {
+				delete(stories[i].bodyStems, stem)
+			}
+		}
+	}
+}
+
+// ordered calls match with the newer story first, as likelyRepeat expects.
+func ordered(match func(a, b repeatCandidate, rarity storyRarity) bool, x, y repeatCandidate, rarity storyRarity) bool {
+	if x.published < y.published {
+		return match(y, x, rarity)
+	}
+	return match(x, y, rarity)
+}
+
+// compatibleQualifiers lets reports differ in numbers they mention, as long
+// as they share one when both mention any ("$200M" and "$200m worth"), but
+// a headline that denies something never matches one that does not.
+// oneSided reports a number in only one headline, which needs more evidence.
+func compatibleQualifiers(a, b map[string]bool) (compatible, oneSided bool) {
+	numbers := func(set map[string]bool) (out []string) {
+		for word := range set {
+			if strings.IndexFunc(word, unicode.IsNumber) >= 0 {
+				out = append(out, word)
+			}
+		}
+		return out
+	}
+	for _, negation := range []string{"no", "not", "never", "without"} {
+		if a[negation] != b[negation] {
+			return false, false
+		}
+	}
+	left, right := numbers(a), numbers(b)
+	if len(left) == 0 || len(right) == 0 {
+		return true, len(left) != len(right)
+	}
+	for _, number := range left {
+		if b[number] {
+			return true, false
+		}
+	}
+	return false, false
+}
+
 // Look for an intact excerpt that contains supporting details from both
 // headlines. This discounts generic passages shared by unrelated articles.
 func sharedStoryPassage(a, b repeatCandidate) bool {
@@ -120,9 +249,11 @@ func sharedStoryPassage(a, b repeatCandidate) bool {
 	return false
 }
 
-// Each version matches its anchor directly, so overlapping headlines cannot
-// chain unrelated stories together. A refresh only adds matches involving its
-// own feed, while an upgrade revisits the bounded recent shelf across feeds.
+// A version matches its group's first story (the anchor), or matches another
+// member strongly while still being near the anchor, so overlapping
+// headlines cannot chain unrelated stories together. A refresh only adds
+// matches involving its own feed, while an upgrade revisits the bounded
+// recent shelf across feeds.
 func matchStoryVersions(ctx context.Context, tx *sql.Tx, feedID int64, sample string, args ...any) error {
 	rows, err := tx.QueryContext(ctx, `SELECT recent.id,recent.feed_id,recent.published,recent.title,recent.url,recent.body,
   coalesce(v.anchor_id,0),EXISTS(SELECT 1 FROM story_variants member WHERE member.anchor_id=recent.id)
@@ -146,32 +277,60 @@ func matchStoryVersions(ctx context.Context, tx *sql.Tx, feedID int64, sample st
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	// Rarity counts every story in the sample, grouped or not, so a word
+	// common on the shelf weighs little whichever stories carry it.
+	headlines, bodies := make([]map[string]bool, len(stories)), make([]map[string]bool, len(stories))
+	for i := range stories {
+		stories[i].stems = headlineStems(stories[i].title)
+		stories[i].bodyStems = headlineStems(stories[i].body)
+	}
+	dropSummaryBoilerplate(stories)
+	for i := range stories {
+		headlines[i], bodies[i] = stories[i].stems, stories[i].bodyStems
+	}
+	rarity := storyRarity{headlines: newStemRarity(headlines), bodies: newStemRarity(bodies)}
 	var anchors []repeatCandidate
+	members := map[int][]repeatCandidate{}
+	anchorIndex := map[int64]int{}
 	byLink := map[string][]int{}
 	byTerm := map[string][]int{}
-	votes := map[int]int{}
+	byStem := map[string][]int{}
+	votes, stemVotes := map[int]int{}, map[int]int{}
 	addAnchor := func(story repeatCandidate) {
 		index := len(anchors)
 		anchors = append(anchors, story)
+		anchorIndex[story.id] = index
 		if story.url != "" {
 			byLink[story.url] = append(byLink[story.url], index)
 		}
 		for word := range story.terms {
 			byTerm[word] = append(byTerm[word], index)
 		}
+		for stem := range story.stems {
+			byStem[stem] = append(byStem[stem], index)
+		}
 	}
 	for i := range stories {
 		story := &stories[i]
-		if story.anchor != 0 {
-			continue
-		}
 		story.url = repeatURL(story.url)
 		story.terms, story.qualifiers = storyTerms(story.title)
 		story.body = strings.Join(strings.FieldsFunc(strings.ToLower(story.body), func(r rune) bool {
 			return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r)
 		}), " ")
-		if story.members != 0 {
+		if story.anchor == 0 && story.members != 0 {
 			addAnchor(*story)
+		}
+	}
+	// Versions grouped earlier can vouch for newcomers too.
+	joinGroup := func(index int, story repeatCandidate) {
+		members[index] = append(members[index], story)
+		for stem := range story.stems {
+			byStem[stem] = append(byStem[stem], index)
+		}
+	}
+	for _, story := range stories {
+		if index, ok := anchorIndex[story.anchor]; ok && story.anchor != 0 {
+			joinGroup(index, story)
 		}
 	}
 	for _, story := range stories {
@@ -184,10 +343,18 @@ func matchStoryVersions(ctx context.Context, tx *sql.Tx, feedID int64, sample st
 			if feedID != 0 && story.feed != feedID && anchor.feed != feedID {
 				return false
 			}
-			if story.published < anchor.published {
-				return likelyRepeat(anchor, story)
+			if ordered(sameStory, story, anchor, rarity) {
+				return true
 			}
-			return likelyRepeat(story, anchor)
+			if len(members[index]) == 0 || !ordered(nearStory, story, anchor, rarity) {
+				return false
+			}
+			for _, member := range members[index] {
+				if ordered(sameStory, story, member, rarity) {
+					return true
+				}
+			}
+			return false
 		}
 		for _, index := range byLink[story.url] {
 			if canMatch(index) {
@@ -196,10 +363,19 @@ func matchStoryVersions(ctx context.Context, tx *sql.Tx, feedID int64, sample st
 		}
 		if best < 0 {
 			clear(votes)
+			clear(stemVotes)
 			for word := range story.terms {
 				for _, index := range byTerm[word] {
 					votes[index]++
 				}
+			}
+			for stem := range story.stems {
+				for _, index := range byStem[stem] {
+					stemVotes[index]++
+				}
+			}
+			for index, overlap := range stemVotes {
+				votes[index] = max(votes[index], overlap)
 			}
 			for index, overlap := range votes {
 				if overlap >= 2 && index > best && canMatch(index) {
@@ -211,6 +387,7 @@ func matchStoryVersions(ctx context.Context, tx *sql.Tx, feedID int64, sample st
 			if _, err := tx.ExecContext(ctx, "INSERT INTO story_variants(entry_id,anchor_id) VALUES(?,?)", story.id, anchors[best].id); err != nil {
 				return err
 			}
+			joinGroup(best, story)
 			continue
 		}
 		addAnchor(story)

@@ -46,6 +46,15 @@ func TestStoryRepeatEvidence(t *testing.T) {
 			}
 		})
 	}
+	// Wire copy under different headlines matches across publishers by its
+	// shared passage alone.
+	wire := "the harbor commission voted on tuesday to run an electric ferry across the bay from next spring after a long consultation"
+	wireA, wireB := repeatCandidate{feed: 1, published: 1, body: "reporting by our staff " + wire}, repeatCandidate{feed: 2, body: wire + " the agency said"}
+	wireA.terms, wireA.qualifiers = storyTerms("Harbor commission approves electric ferry")
+	wireB.terms, wireB.qualifiers = storyTerms("Harbor commission backs electric boats")
+	if !likelyRepeat(wireA, wireB) {
+		t.Fatal("a shared wire passage did not match across publishers")
+	}
 	now := repeatCandidate{feed: 1, url: "https://example.org/", published: math.MaxInt64}
 	older := repeatCandidate{feed: 1, url: now.url, published: math.MinInt64}
 	if likelyRepeat(now, older) {

@@ -12,6 +12,14 @@ pictures, served by Tidings from its own cache. Only pictures Tidings already
 cached when a member read the story appear; a visit never makes Tidings
 contact a publisher, and the page still loads nothing from other sites.
 
+Story grouping finds far more coverage of the same story. It now weighs the
+words of headlines and feed summaries by how rare they are on your shelf, so
+reports worded differently by each publisher, or a publisher's live page and
+its report, appear as one story with **Other versions**. Tested against
+twenty news feeds, it grouped eleven stories across publishers where it used
+to group one. Stories already grouped stay grouped; new groups form as feeds
+refresh.
+
 For the person who runs the server: pictures on a share page load from
 `GET /share/{token}/image` and `GET /share/{token}/image/{key}`, which are
 already under `/share/`. They are rate limited per client network separately

@@ -1109,7 +1109,7 @@
     "before": "overlap >= 2 && sharedStoryPassage(a, b)",
     "after": "a.feed == b.feed && overlap >= 2 && sharedStoryPassage(a, b)",
     "package": "./internal/reader",
-    "run": "^TestStoryGroupingAcrossPublishersAndPrivateShelves$"
+    "run": "^TestStoryRepeatEvidence$"
   },
   {
     "name": "skipping a story hides its alternate editions",
@@ -3046,5 +3046,133 @@
     "after": "info.Size() > imageDownloadLimit",
     "package": "./internal/reader",
     "run": "^TestImageCacheLookupNeverFetches$"
+  },
+  {
+    "name": "stories with summaries group at the loose bar",
+    "file": "internal/reader/story_groups.go",
+    "before": "return shared >= weightedStoryWords && similarity >= weightedStoryMatch",
+    "after": "return shared >= weightedStoryWords && similarity >= looseStoryMatch",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingKeepsRelatedButDifferentStoriesApart$"
+  },
+  {
+    "name": "a number in one headline groups without summaries",
+    "file": "internal/reader/story_groups.go",
+    "before": "\tif oneSided {\n\t\treturn false",
+    "after": "\tif oneSided && false {\n\t\treturn false",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingKeepsRelatedButDifferentStoriesApart$"
+  },
+  {
+    "name": "negated headlines group with affirmed ones",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\tif a[negation] != b[negation] {",
+    "after": "\t\tif false && a[negation] != b[negation] {",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingKeepsRelatedButDifferentStoriesApart$"
+  },
+  {
+    "name": "members vouch without the anchor being near",
+    "file": "internal/reader/story_groups.go",
+    "before": "if len(members[index]) == 0 || !ordered(nearStory, story, anchor, rarity) {",
+    "after": "if len(members[index]) == 0 {",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingJoinsThroughMembersWithoutDrifting$"
+  },
+  {
+    "name": "members cannot vouch for newcomers",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\t\t\tif ordered(sameStory, story, member, rarity) {",
+    "after": "\t\t\t\tif false && ordered(sameStory, story, member, rarity) {",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingJoinsThroughMembersWithoutDrifting$"
+  },
+  {
+    "name": "earlier versions are not loaded as members",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\t\tjoinGroup(index, story)\n\t\t}\n\t}",
+    "after": "\t\t\t_ = index\n\t\t}\n\t}",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingJoinsThroughMembersWithoutDrifting$"
+  },
+  {
+    "name": "stem votes do not find candidates",
+    "file": "internal/reader/story_groups.go",
+    "before": "votes[index] = max(votes[index], overlap)",
+    "after": "votes[index] = max(votes[index], overlap*0)",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingMatchesInflectedHeadlines$"
+  },
+  {
+    "name": "every word weighs the same",
+    "file": "internal/reader/story_similarity.go",
+    "before": "return math.Log((r.stories + imagined) / float64(r.counts[stem]+1))",
+    "after": "return math.Log(r.stories + imagined)",
+    "package": "./internal/reader",
+    "run": "^TestStemRarityProperty$"
+  },
+  {
+    "name": "summaries count as much as headlines",
+    "file": "internal/reader/story_similarity.go",
+    "before": "v[stem] += 2 * r.headlines.weight(stem)",
+    "after": "v[stem] += r.headlines.weight(stem)",
+    "package": "./internal/reader",
+    "run": "^TestStorySimilarityFavoursHeadlines$"
+  },
+  {
+    "name": "short summaries count as evidence",
+    "file": "internal/reader/story_groups.go",
+    "before": "if len(a.bodyStems) >= summaryWords && len(b.bodyStems) >= summaryWords {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingKeepsRelatedButDifferentStoriesApart$"
+  },
+  {
+    "name": "past tense is not stemmed",
+    "file": "internal/reader/story_similarity.go",
+    "before": "\tcase strings.HasSuffix(word, \"ed\") && len(word) > 4:\n\t\tword = word[:len(word)-2]\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestWordStem$"
+  },
+  {
+    "name": "won't leaves a stray stem",
+    "file": "internal/reader/story_similarity.go",
+    "before": "\"won't\", \"will not\", \"won’t\", \"will not\", ",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestHeadlineStems$"
+  },
+  {
+    "name": "stories are scored without stems",
+    "file": "internal/reader/story_groups.go",
+    "before": "stories[i].stems = headlineStems(stories[i].title)",
+    "after": "stories[i].stems = map[string]bool{}",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingMatchesDifferentlyWordedCoverage$"
+  },
+  {
+    "name": "newly grouped stories cannot vouch",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\t\tjoinGroup(best, story)\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingRegroupMatchesRefresh$"
+  },
+  {
+    "name": "summary boilerplate counts as evidence",
+    "file": "internal/reader/story_groups.go",
+    "before": "\tdropSummaryBoilerplate(stories)\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingIgnoresSummaryBoilerplate$"
+  },
+  {
+    "name": "boilerplate is dropped from feeds too small to tell",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\tif n < boilerplateStories {\n\t\t\tcontinue",
+    "after": "\t\tif n < 0 {\n\t\t\tcontinue",
+    "package": "./internal/reader",
+    "run": "^TestDropSummaryBoilerplate$"
   }
 ]

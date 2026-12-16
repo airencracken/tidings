@@ -147,7 +147,13 @@ marked read, and **Skipped stories** lets you bring it back.
 
 Tidings groups likely repeats across publishers when they appear within three
 days. It checks cleaned article links, close headline matches, and shared
-passages that support both headlines. Expand **Other versions** to see the
+passages that support both headlines. It also compares the words of each
+headline and the feed's own summary, giving most weight to words few recent
+stories use, such as names and places, so coverage worded differently by each
+publisher still groups. Members' fetched full articles are never used, so
+grouping is the same for everyone in the household. Headlines that name
+different numbers, or where one denies what the other reports, are kept
+apart. Expand **Other versions** to see the
 publisher and link for each available edition. Marking a story read takes its
 group off Unread, and skipping it hides the group from the reading shelves.
 Search still includes skipped stories and Saved keeps each bookmarked edition.
