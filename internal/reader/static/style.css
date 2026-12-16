@@ -171,8 +171,8 @@ html[data-page-width="full"] { --page-width: 100vw; }
 .story-versions ul { margin: 8px 0; padding-inline-start: 22px; }
 .story-versions li { overflow-wrap: anywhere; }
 .keyboard-selected { outline: 3px solid var(--green); outline-offset: 4px; }
-.reading-end { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px; margin-top: 24px; }
-.reading-end button, .pagination .button { font-size: 13px; padding: 9px 14px; }
+.reading-end { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 18px; margin-top: 24px; }
+.pagination .button { font-size: 13px; padding: 9px 14px; }
 .pagination { display: flex; gap: 10px; }
 .empty-state { padding: 55px 25px; text-align: center; }
 .empty-state h2 { font-size: 30px; }
