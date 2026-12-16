@@ -109,9 +109,14 @@ db.commit()
   await page.locator('h1').scrollIntoViewIfNeeded();
   await page.setViewportSize({width:1440,height:1000});
   await page.goto(origin+'/');
-  const versions=page.locator('.story-versions');
-  assert.equal(await versions.count(),1);
-  await versions.locator('summary').click();
+  // Coverage of one story from two publishers is one stacked card that
+  // lists the other publisher's headline without expanding anything.
+  const stack=page.locator('.story-stack');
+  assert.equal(await stack.count(),1);
+  assert.equal(await stack.getAttribute('data-stack'),'1');
+  assert.notEqual(await stack.evaluate(card=>getComputedStyle(card).boxShadow),'none');
+  assert.equal(await stack.locator('.story-coverage-count').innerText(),'2 sources');
+  const versions=stack.getByRole('region',{name:'Other coverage of this story'});
   const alternate=versions.getByRole('link',{name:'Understanding our tools: test story 00',exact:true});
   assert.ok(await alternate.isVisible());
   assert.ok(await versions.getByText('Independent test publisher').isVisible());

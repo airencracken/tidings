@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/url"
 	"strings"
@@ -19,6 +20,28 @@ const (
 	recentPublisherStories = 2000
 	backfillStories        = 4000
 )
+
+// storyStackShown is how many other versions a grouped story card lists
+// before the rest fold away under "N more".
+const storyStackShown = 3
+
+// versionsBeyond counts the versions a card folds away.
+func versionsBeyond(versions []StoryVersion) int {
+	return max(len(versions)-storyStackShown, 0)
+}
+
+// storyCoverage labels a grouped card: how many publishers covered the
+// story, or, when one publisher put out every version, how many there are.
+func storyCoverage(e Entry) string {
+	sources := map[string]bool{e.Source: true}
+	for _, v := range e.OtherVersions {
+		sources[v.Source] = true
+	}
+	if len(sources) > 1 {
+		return fmt.Sprintf("%d sources", len(sources))
+	}
+	return fmt.Sprintf("%d versions", len(e.OtherVersions)+1)
+}
 
 // StoryVersion identifies another entry in the same story by its original ID.
 type StoryVersion struct {

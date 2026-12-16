@@ -103,7 +103,8 @@ func TestStoryGroupsOnShelvesAndReadingActions(t *testing.T) {
 		response := h.request(2, "GET", path, nil)
 		body := response.Body.String()
 		if response.Code != http.StatusOK || strings.Count(body, `class="story-row `) != 2 ||
-			!strings.Contains(body, "Other versions (1)") || !strings.Contains(body, fmt.Sprintf(`href="/story/%d?return_to=`, oldID)) || !strings.Contains(body, ferryHeadline+"</a>") {
+			strings.Count(body, `story-stack" data-stack="1"`) != 1 || !strings.Contains(body, `<span class="story-coverage-count">2 versions</span>`) ||
+			!strings.Contains(body, `aria-label="Other coverage of this story"`) || !strings.Contains(body, fmt.Sprintf(`href="/story/%d?return_to=`, oldID)) || !strings.Contains(body, ferryHeadline+"</a>") {
 			t.Fatalf("%s did not present two source-scoped cards with the older version attached (status %d)", path, response.Code)
 		}
 	}
@@ -441,5 +442,91 @@ func TestStoryGroupsRegroupOnceOnUpgrade(t *testing.T) {
 	var groups int
 	if err := s.DB.QueryRow("SELECT count(*) FROM story_variants").Scan(&groups); err != nil || groups != 0 {
 		t.Fatalf("opening a current store regrouped again: %d rows, %v", groups, err)
+	}
+}
+
+func TestStoryCoverageLabelsAndFold(t *testing.T) {
+	t.Parallel()
+	versions := func(sources ...string) []StoryVersion {
+		var v []StoryVersion
+		for i, s := range sources {
+			v = append(v, StoryVersion{ID: int64(i + 2), Title: "t", Source: s})
+		}
+		return v
+	}
+	for _, c := range []struct {
+		entry Entry
+		want  string
+	}{
+		{Entry{Source: "Wire", OtherVersions: versions("Daily")}, "2 sources"},
+		{Entry{Source: "Wire", OtherVersions: versions("Daily", "Daily", "Wire")}, "2 sources"},
+		{Entry{Source: "Wire", OtherVersions: versions("Wire")}, "2 versions"},
+		{Entry{Source: "Wire", OtherVersions: versions("Wire", "Wire")}, "3 versions"},
+		{Entry{Source: "Wire", OtherVersions: versions("A", "B", "C", "D")}, "5 sources"},
+	} {
+		if got := storyCoverage(c.entry); got != c.want {
+			t.Errorf("storyCoverage(%v) = %q, want %q", c.entry.OtherVersions, got, c.want)
+		}
+	}
+	// Every version is either listed or folded, never both or neither.
+	for n := range 12 {
+		v := make([]StoryVersion, n)
+		beyond := versionsBeyond(v)
+		if beyond < 0 || min(n, storyStackShown)+beyond != n {
+			t.Fatalf("%d versions: %d folded with %d shown", n, beyond, storyStackShown)
+		}
+	}
+}
+
+// A story several publishers covered appears once as a stacked card naming
+// them, with the first few listed and the rest folded away.
+func TestStoryStackOnShelf(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	var ids []int64
+	for i := range 5 {
+		f := testSource(t, h.store, 2, fmt.Sprintf("publisher%d", i), false)
+		id := entryID(t, h.store, f)
+		title := fmt.Sprintf("Report %d on the harbour bridge", i)
+		if i == 0 {
+			title = `<b>Report 0</b> on the harbour bridge`
+		}
+		if _, err := h.store.DB.Exec("UPDATE entries SET title=?,published=? WHERE id=?", title, fixtureTime.Unix()+int64(i), id); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	if _, err := h.store.DB.Exec("DELETE FROM story_variants"); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids[1:] {
+		if _, err := h.store.DB.Exec("INSERT INTO story_variants(entry_id,anchor_id) VALUES(?,?)", id, ids[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, path := range []string{"/", "/?view=all"} {
+		w := h.request(2, "GET", path, nil)
+		body := w.Body.String()
+		if w.Code != http.StatusOK || strings.Count(body, `class="story-row `) != 1 {
+			t.Fatalf("%s: the group did not become one card (status %d)", path, w.Code)
+		}
+		if !strings.Contains(body, `story-stack" data-stack="2"`) || !strings.Contains(body, `<span class="story-coverage-count">5 sources</span>`) {
+			t.Fatalf("%s: the card is not stacked and labelled with its five sources", path)
+		}
+		section := body[strings.Index(body, `class="story-coverage"`):]
+		section = section[:strings.Index(section, "</section>")]
+		listed, folded, _ := strings.Cut(section, `<details class="story-coverage-more"><summary>1 more</summary>`)
+		if folded == "" {
+			t.Fatalf("%s: the fifth report was not folded under 1 more", path)
+		}
+		for i, part := range []string{listed, listed, listed, folded} {
+			id := ids[3-i]
+			if !strings.Contains(part, fmt.Sprintf(`href="/story/%d?return_to=`, id)) || !strings.Contains(part, fmt.Sprintf("publisher%d</span>", 3-i)) {
+				t.Fatalf("%s: report %d is not where it belongs", path, 3-i)
+			}
+		}
+		if strings.Contains(listed, fmt.Sprintf(`href="/story/%d?`, ids[0])) || strings.Contains(body, "<b>Report 0</b>") || !strings.Contains(folded, "&lt;b&gt;Report 0&lt;/b&gt;") {
+			t.Fatalf("%s: the folded report leaked into the list or was not escaped", path)
+		}
 	}
 }

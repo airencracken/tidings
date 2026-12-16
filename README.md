@@ -156,8 +156,9 @@ stories use, such as names and places, so coverage worded differently by each
 publisher still groups. Members' fetched full articles are never used, so
 grouping is the same for everyone in the household. Headlines that name
 different numbers, or where one denies what the other reports, are kept
-apart. Expand **Other versions** to see the
-publisher and link for each available edition. Marking a story read takes its
+apart. A grouped story appears once, as a stacked card that says how many
+sources covered it and lists the other headlines and publishers; past three,
+the rest fold under **more**. Marking a story read takes its
 group off Unread, and skipping it hides the group from the reading shelves.
 Search still includes skipped stories and Saved keeps each bookmarked edition.
 Upgrading rechecks the latest 4,000 stored entries for groups.

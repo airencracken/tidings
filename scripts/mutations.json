@@ -3534,5 +3534,45 @@
     "after": "if err == nil && version <= 27 && !fresh {",
     "package": "./internal/reader",
     "run": "^TestStoryGroupsRegroupOnceOnUpgrade$"
+  },
+  {
+    "name": "a card names how many publishers covered the story",
+    "file": "internal/reader/story_groups.go",
+    "before": "if len(sources) > 1 {",
+    "after": "if len(sources) > 2 {",
+    "package": "./internal/reader",
+    "run": "^TestStoryCoverageLabelsAndFold$"
+  },
+  {
+    "name": "a card never folds a negative number of versions",
+    "file": "internal/reader/story_groups.go",
+    "before": "return max(len(versions)-storyStackShown, 0)",
+    "after": "return len(versions) - storyStackShown",
+    "package": "./internal/reader",
+    "run": "^TestStoryCoverageLabelsAndFold$"
+  },
+  {
+    "name": "larger groups stack two cards deep",
+    "file": "internal/reader/templates/pages.html",
+    "before": "data-stack=\"{{if gt (len .OtherVersions) 1}}2",
+    "after": "data-stack=\"{{if gt (len .OtherVersions) 4}}2",
+    "package": "./internal/reader",
+    "run": "^TestStoryStackOnShelf$"
+  },
+  {
+    "name": "versions past the first few fold under more",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{if ge $i storyStackShown}}",
+    "after": "{{if gt $i storyStackShown}}",
+    "package": "./internal/reader",
+    "run": "^TestStoryStackOnShelf$"
+  },
+  {
+    "name": "the card lists only the first few versions",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{if lt $i storyStackShown}}",
+    "after": "{{if le $i storyStackShown}}",
+    "package": "./internal/reader",
+    "run": "^TestStoryStackOnShelf$"
   }
 ]
