@@ -4,7 +4,7 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
-## Unreleased
+## 0.25.0
 
 The story page follows the page width you choose under **Layout**. Wide and
 Full width used to widen only the shelves; Standard keeps the narrow
