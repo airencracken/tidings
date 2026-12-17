@@ -222,7 +222,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		return nil, err
 	}
 	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 2), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, ctx: ctx, mux: http.NewServeMux()}
-	funcs := template.FuncMap{"storyCoverage": storyCoverage, "versionsBeyond": versionsBeyond, "storyStackShown": func() int { return storyStackShown }, "readingSection": readingSectionView, "readingRow": readingRowView, "backLabel": backLabel, "episodeClock": clock, "speeds": func() []int { return listeningSpeeds }, "speedLabel": speedLabel, "speedValue": func(percent int) string { return strings.TrimSuffix(speedLabel(percent), "x") }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
+	funcs := template.FuncMap{"autoReadSeconds": func() int { return storyAutoReadSeconds }, "storyCoverage": storyCoverage, "versionsBeyond": versionsBeyond, "storyStackShown": func() int { return storyStackShown }, "readingSection": readingSectionView, "readingRow": readingRowView, "backLabel": backLabel, "episodeClock": clock, "speeds": func() []int { return listeningSpeeds }, "speedLabel": speedLabel, "speedValue": func(percent int) string { return strings.TrimSuffix(speedLabel(percent), "x") }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
 		"themePicker": func() template.HTML { return ui.ThemePicker(true) },
 		"palettes":    ui.Palettes,
 		"uploadLimit": func(name string) string {
@@ -459,6 +459,7 @@ func withRequest(r *http.Request, rc requestContext) *http.Request {
 func (a *App) routes() {
 	a.mux.HandleFunc("POST /account/keyboard", a.saveKeyboard)
 	a.mux.HandleFunc("POST /account/auto-fetch", a.saveAutoFetch)
+	a.mux.HandleFunc("POST /account/auto-read", a.saveAutoRead)
 	a.mux.HandleFunc("POST /account/layout", a.saveLayout)
 	a.mux.HandleFunc("POST /story/{id}/fetch", a.fetchArticle)
 	a.mux.HandleFunc("POST /story/{id}/read", a.readArticle)

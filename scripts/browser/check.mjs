@@ -81,6 +81,16 @@ db.commit()
   const cacheDirectory=path.join(env.TIDINGS_DATA_DIR,'cache','images');await mkdir(cacheDirectory,{recursive:true,mode:0o700});
   await writeFile(path.join(cacheDirectory,createHash('sha256').update('https://example.org/preview.png').digest('hex')+'.jpg'),Buffer.from(preview,'base64'),{mode:0o600});
   await signIn(page,origin);
+  // Story pages mark themselves read after a few seconds on screen; keep that
+  // off for this reader so timing cannot change later shelf checks. The
+  // finished-story checks near the end turn it back on.
+  const setAutoRead=async(target,on)=>{
+    await target.goto(origin+'/account');
+    await target.getByLabel('Mark a story read when I reach its end',{exact:true}).setChecked(on);
+    await act(target.getByRole('button',{name:'Save finished-story preference',exact:true}),'click');
+  };
+  await setAutoRead(page,false);
+  await page.goto(origin+'/');
   await checkSuiteControls(page, { apps: true });
   await act(page.getByRole('link',{name:'Discover',exact:true}), 'click');
   assert.equal(await page.getByRole('combobox',{name:'Language',exact:true}).inputValue(), 'English');
@@ -1067,9 +1077,85 @@ db.commit();print(ids[0],ids[1])
     {method:'POST',path:'/search',fields:{q:'community news in Cebu RSS',format:'json',language:'all',engines:'google'}},
   ]);
   await plainContext.close();
+  // A story is marked read only once its end is on screen and the page has
+  // been visible for the dwell time; Mark unread undoes it in place and the
+  // page never marks it read again on that visit.
+  const finishContext=await browser.newContext({storageState:await context.storageState(),viewport:{width:1200,height:320}});
+  finishContext.on('request',request => observed.add(request.url()));
+  const finish=await finishContext.newPage();finish.on('pageerror',error => errors.push(String(error)));
+  await setAutoRead(finish,true);
+  await finish.clock.install();
+  await finish.clock.pauseAt(Date.now()+60000);
+  // Time moves only when the check advances it; a reply to a state change
+  // still takes real time, so negative checks let it settle first.
+  const settle=()=>finish.waitForTimeout(500);
+  const finishStory=origin+'/story/33';
+  const readStatus=finish.locator('[data-read-status]');
+  const markReadButton=finish.getByRole('button',{name:'Mark read and return',exact:true});
+  const markUnreadButton=finish.getByRole('button',{name:'Mark unread',exact:true});
+  const savedAsRead=async()=>(await (await finishContext.request.get(finishStory)).text()).includes('You’ve read this story.');
+  await finish.goto(finishStory);
+  assert.equal(await finish.locator('[data-auto-read]').getAttribute('data-auto-read'),'8');
+  await finish.clock.runFor(20000);
+  await finish.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await finish.clock.runFor(1000);
+  await settle();
+  assert.equal(await readStatus.innerText(),'','marked read without reaching the end');
+  assert.equal(await savedAsRead(),false);
+  await finish.locator('footer[data-auto-read-end]').scrollIntoViewIfNeeded();
+  await readStatus.filter({hasText:'Marked read.'}).waitFor();
+  assert.equal(await savedAsRead(),true);
+  assert.equal(finish.url(),finishStory);
+  assert.equal(await markReadButton.isVisible(),false);
+  await act(markUnreadButton,'click');
+  await readStatus.filter({hasText:'Marked unread.'}).waitFor();
+  assert.equal(finish.url(),finishStory);
+  assert.equal(await savedAsRead(),false);
+  assert.ok(await markReadButton.isVisible());
+  await finish.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await finish.clock.runFor(30000);
+  await settle();
+  assert.equal(await readStatus.innerText(),'Marked unread.','marked read again after Mark unread');
+  assert.equal(await savedAsRead(),false);
+  // With the end in view from the start, the dwell time alone decides.
+  await finish.setViewportSize({width:1200,height:2000});
+  await finish.goto(finishStory);
+  await finish.clock.runFor(5000);
+  await settle();
+  assert.equal(await readStatus.innerText(),'','marked read before the dwell time');
+  // Time in a background tab does not count towards the dwell time.
+  const setVisibility=state=>finish.evaluate(value=>{
+    Object.defineProperty(document,'visibilityState',{value,configurable:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+  },state);
+  await setVisibility('hidden');
+  await finish.clock.runFor(60000);
+  await setVisibility('visible');
+  await finish.clock.runFor(1000);
+  await settle();
+  assert.equal(await readStatus.innerText(),'','time in a background tab counted as reading');
+  await finish.clock.runFor(2500);
+  await readStatus.filter({hasText:'Marked read.'}).waitFor();
+  assert.equal(await savedAsRead(),true);
+  // A read story shows its state and Mark unread without any script.
+  await finish.reload();
+  assert.equal(await readStatus.innerText(),'You’ve read this story.');
+  assert.ok(await markUnreadButton.isVisible());
+  assert.equal(await finish.locator('[data-auto-read]').count(),0);
+  await act(markUnreadButton,'click');
+  await readStatus.filter({hasText:'Marked unread.'}).waitFor();
+  // Readers who turn the preference off keep stories unread until they say.
+  await setAutoRead(finish,false);
+  await finish.goto(finishStory);
+  assert.equal(await finish.locator('[data-auto-read]').count(),0);
+  await finish.clock.runFor(30000);
+  await settle();
+  assert.equal(await readStatus.innerText(),'');
+  assert.equal(await savedAsRead(),false);
+  await finishContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: page width, story spacing, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch and a confirmed revoke-all, requests to join with the owner switch, limits, approval and decline, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, both themes, and twelve routes at four widths.');
+  console.log('Browser checks passed: page width, story spacing, stacked story groups, marking a finished story read after the dwell time with Mark unread, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch and a confirmed revoke-all, requests to join with the owner switch, limits, approval and decline, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, both themes, and twelve routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);

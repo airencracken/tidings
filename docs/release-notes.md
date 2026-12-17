@@ -4,6 +4,29 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## Unreleased
+
+The story page follows the page width you choose under **Layout**. Wide and
+Full width used to widen only the shelves; Standard keeps the narrow
+reading column.
+
+A story covered by several sources appears as a stacked card that says how
+many sources covered it and lists their headlines, instead of a small
+**Other versions** link. Upgrading regroups your newest 4,000 stories, so
+coverage you already had groups too; 0.24.0 grouped only stories fetched
+after the upgrade.
+
+Reaching the end of a story after a few seconds on the page marks it read,
+with **Mark unread** at the foot of the story to undo it. Time in a
+background tab does not count. Each reader can turn this off under
+**Reading preferences**. **Mark this page read** is gone from the shelves,
+because one click could hide a page of stories nobody looked at; the
+morning edition and story groups keep their own buttons.
+
+For the person who runs the server: Tidings upgrades its database to schema
+27, which adds the reading preference and regroups recent stories once.
+Back up the stopped data directory before upgrading.
+
 ## 0.24.0
 
 Share links show pictures. When the owner has turned on **Feed images**, a

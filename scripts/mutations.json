@@ -3574,5 +3574,53 @@
     "after": "{{if le $i storyStackShown}}",
     "package": "./internal/reader",
     "run": "^TestStoryStackOnShelf$"
+  },
+  {
+    "name": "a read story does not mark itself read again",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{if and .User.AutoRead (not .Story.Read)}} data-auto-read=",
+    "after": "{{if .User.AutoRead}} data-auto-read=",
+    "package": "./internal/reader",
+    "run": "^TestStoryFooterReadState$"
+  },
+  {
+    "name": "only story pages load the auto-read script",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{if and (eq .Kind \"story\") .User.ID}}<script src=\"/static/auto-read.js\"",
+    "after": "{{if .User.ID}}<script src=\"/static/auto-read.js\"",
+    "package": "./internal/reader",
+    "run": "^TestStoryFooterReadState$"
+  },
+  {
+    "name": "marking finished stories read is on by default",
+    "file": "internal/reader/auth.go",
+    "before": "coalesce(o.auto_read,1)",
+    "after": "coalesce(o.auto_read,0)",
+    "package": "./internal/reader",
+    "run": "^TestAutoReadPreference$"
+  },
+  {
+    "name": "the finished-story preference is saved",
+    "file": "internal/reader/articles.go",
+    "before": "ON CONFLICT(user_id) DO UPDATE SET auto_read=excluded.auto_read",
+    "after": "ON CONFLICT(user_id) DO NOTHING",
+    "package": "./internal/reader",
+    "run": "^TestAutoReadPreference$"
+  },
+  {
+    "name": "the finished-story preference takes one value",
+    "file": "internal/reader/articles.go",
+    "before": "\t\ta.bad(w, r, \"Choose whether to mark stories read when you finish them\")",
+    "after": "\t\t_ = 0",
+    "package": "./internal/reader",
+    "run": "^TestAutoReadPreference$"
+  },
+  {
+    "name": "upgrading adds the finished-story preference",
+    "file": "internal/reader/store.go",
+    "before": "err = addMissingColumns(tx, \"reading_options\", readingOptionColumns)",
+    "after": "err = nil",
+    "package": "./internal/reader",
+    "run": "^TestAutoReadColumnOnUpgrade$"
   }
 ]

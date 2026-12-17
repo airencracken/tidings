@@ -189,6 +189,27 @@ func (a *App) saveKeyboard(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/account?notice=keyboard#reading-preferences", http.StatusSeeOther)
 }
 
+// storyAutoReadSeconds is how long a story page must be on screen before
+// reaching its end marks the story read.
+const storyAutoReadSeconds = 8
+
+// saveAutoRead stores whether reaching the end of a story marks it read.
+func (a *App) saveAutoRead(w http.ResponseWriter, r *http.Request) {
+	values := r.PostForm["enabled"]
+	if len(values) > 1 || len(values) == 1 && values[0] != "true" {
+		a.bad(w, r, "Choose whether to mark stories read when you finish them")
+		return
+	}
+	_, err := a.Store.DB.ExecContext(r.Context(), `INSERT INTO reading_options(user_id,auto_fetch,auto_read)
+SELECT id,0,? FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL
+ON CONFLICT(user_id) DO UPDATE SET auto_read=excluded.auto_read`, len(values) == 1, current(r).User.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/account?notice=keyboard#reading-preferences", http.StatusSeeOther)
+}
+
 func (a *App) saveAutoFetch(w http.ResponseWriter, r *http.Request) {
 	values := r.PostForm["enabled"]
 	if len(values) > 1 || len(values) == 1 && values[0] != "true" {

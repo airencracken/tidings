@@ -171,6 +171,14 @@ Under **Your account → Reading preferences**, you can also have **Read here**
 fetch a full story automatically. If the publisher cannot return a full story,
 the feed copy stays available.
 
+When you reach the end of a story and it has been on screen for a few
+seconds, Tidings marks it read and says so at the foot of the page, with
+**Mark unread** beside it to undo that without leaving the story. Time in a
+background tab does not count. Turn this off under **Reading preferences**
+with **Mark a story read when I reach its end**. Shelves have no button that
+marks a whole page read; mark stories one at a time, or a whole story group
+with **Mark all versions read**.
+
 Use **Previous story** and **Next story** at the end of an article to move
 through the shelf or search results you opened it from. The back link still
 returns to the story’s position in that list.

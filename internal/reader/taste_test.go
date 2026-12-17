@@ -204,9 +204,13 @@ func TestArticleHasOnePrimaryAction(t *testing.T) {
 	if !strings.Contains(header, `rel="noopener noreferrer">Read on `) {
 		t.Fatal("read-on-host link missing")
 	}
-	footer := article[strings.Index(article, "<footer><form"):]
-	if !strings.Contains(footer, "<button>Mark read and return</button>") {
-		t.Fatal("primary action missing")
+	footer := article[strings.Index(article, "<footer data-auto-read-end>"):]
+	footer = footer[:strings.Index(footer, "</footer>")]
+	if !strings.Contains(footer, "<button>Mark read and return</button>") || strings.Count(footer, "<button>") != 1 {
+		t.Fatal("the footer needs exactly one primary action", footer)
+	}
+	if !strings.Contains(footer, `<button class="button secondary">Mark unread</button>`) {
+		t.Fatal("Mark unread is not a secondary action", footer)
 	}
 }
 

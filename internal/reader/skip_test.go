@@ -171,7 +171,9 @@ func TestSkippedViewRouteAndLabels(t *testing.T) {
 			t.Errorf("article is missing %q", want)
 		}
 	}
-	if strings.Contains(article, ">Mark read</button>") || strings.Contains(article, ">Mark unread</button>") {
+	story := article[strings.Index(article, `<article class="paper reading-paper"`):]
+	header := story[strings.Index(story, "<header>"):strings.Index(story, "</header>")]
+	if strings.Contains(header, ">Mark read</button>") || strings.Contains(header, ">Mark unread</button>") {
 		t.Error("article header still carries a separate read toggle")
 	}
 	if saved := h.request(2, "GET", "/?view=saved", nil).Body.String(); !strings.Contains(saved, "<title>Saved for later · Tidings</title>") {

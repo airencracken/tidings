@@ -271,6 +271,9 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
 .reading-paper h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.25; overflow-wrap: anywhere; }
 .reading-paper header .story-actions { margin-top: 24px; }
 .reading-paper footer { border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; padding-top: 22px; }
+.reading-paper footer [hidden] { display: none; }
+.reading-paper .read-state { color: var(--muted); font-size: 14px; margin: 0; }
+.reading-paper .read-state:empty { display: none; }
 .story-neighbors { display: flex; flex-wrap: wrap; gap: .5rem; }
 .reading-paper .button { font-size: 13px; }
 .breadcrumb { display: inline-block; font-size: 13px; margin-bottom: 34px; }

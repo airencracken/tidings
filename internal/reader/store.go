@@ -150,6 +150,12 @@ var readingDashboardColumns = []addedColumn{
 	{"reading_dashboard", "INTEGER NOT NULL DEFAULT 1 CHECK(reading_dashboard IN(0,1))"},
 }
 
+// readingOptionColumns hold each reader's own choices (schema 27): marking
+// a story read once they reach its end is on unless they turn it off.
+var readingOptionColumns = []addedColumn{
+	{"auto_read", "INTEGER NOT NULL DEFAULT 1 CHECK(auto_read IN(0,1))"},
+}
+
 var joinOptionColumns = []addedColumn{
 	{"ask_to_join", "INTEGER NOT NULL DEFAULT 0 CHECK(ask_to_join IN(0,1))"},
 	{"join_waiting_limit", "INTEGER NOT NULL DEFAULT 50 CHECK(join_waiting_limit BETWEEN 1 AND 1000)"},
@@ -194,6 +200,7 @@ type User struct {
 	Suspended         bool
 	KeyboardShortcuts bool
 	AutoFetch         bool `json:"-"`
+	AutoRead          bool `json:"-"`
 }
 type Feed struct {
 	ID        int64  `json:"id"`
@@ -398,6 +405,9 @@ END;`)
 	// Schema 27 regroups recent stories once with the matcher from 0.24.0,
 	// which otherwise only grouped stories fetched after the upgrade. A later
 	// change to how stories are matched should regroup in its own schema step.
+	if err == nil && version < 27 {
+		err = addMissingColumns(tx, "reading_options", readingOptionColumns)
+	}
 	if err == nil && version < 27 && !fresh {
 		err = regroupRecentStories(context.Background(), tx)
 	}
