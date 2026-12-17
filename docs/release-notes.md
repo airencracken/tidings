@@ -4,14 +4,7 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
-## Unreleased
-
-Story grouping reads amounts the way publishers write them: "$2B",
-"$2bn", "$2 billion" and even "$2 bilion" are one amount, so coverage of
-the same fine or deal is stacked together. Before, a headline giving
-"$2B" and one giving "$2 billion" were kept apart because their numbers
-seemed to differ. Upgrading regroups your newest 4,000 stories with the
-new matching.
+## 0.27.0
 
 Tidings now tells you when you have not got the whole story. Many
 publishers send readers who are not signed in only a story's opening and a
@@ -43,11 +36,17 @@ each source's last 50 checks and nothing about who asked for one or who
 follows the source; the owner sees other members' private sources only as a
 count.
 
+Story grouping reads amounts the way publishers write them: "$2B",
+"$2bn", "$2 billion" and even "$2 bilion" are one amount, so coverage of
+the same fine or deal is stacked together. Before, a headline giving
+"$2B" and one giving "$2 billion" were kept apart because their numbers
+seemed to differ. Upgrading regroups your newest 4,000 stories with the
+new matching.
+
 For the person who runs the server: this release upgrades the database to
 schema 28, which adds three columns and a table of recent feed checks, and
-regroups recent stories. Back up the
-stopped data directory before upgrading; an older binary cannot open the
-upgraded database.
+regroups recent stories. Back up the stopped data directory before
+upgrading; an older binary cannot open the upgraded database.
 
 ## 0.26.1
 
