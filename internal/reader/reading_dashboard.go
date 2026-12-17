@@ -214,24 +214,31 @@ type readingRow struct {
 // readingRanking is one dimension's most read and most skipped rows.
 type readingRanking struct {
 	MostRead, MostSkipped []readingRow
+	// Bars draw both rankings as one two-sided chart.
+	Bars []readingBar
 }
 
 // readingDashboard is the Your reading page.
 type readingDashboard struct {
-	Enabled  bool
-	Window   readingWindow
-	Presets  []int
-	Error    string
-	Notice   string
-	Total    readingCounts
-	Sources  readingRanking
-	Tags     readingRanking
-	Topics   readingRanking
-	Empty    bool
-	History  int
-	MaxDays  int
-	Earliest string
-	Today    string
+	Enabled bool
+	Window  readingWindow
+	Presets []int
+	Error   string
+	Notice  string
+	Total   readingCounts
+	// Mix splits Total into the segmented bar; Calendar is the day-by-day
+	// heatmap, and ActiveDays its table view.
+	Mix        []mixSegment
+	Calendar   []calendarWeek
+	ActiveDays []readingDay
+	Sources    readingRanking
+	Tags       readingRanking
+	Topics     readingRanking
+	Empty      bool
+	History    int
+	MaxDays    int
+	Earliest   string
+	Today      string
 }
 
 // readingSummary gathers the member's history within the window.
@@ -267,6 +274,19 @@ WHERE r.user_id=? AND r.at>=? AND r.at<? AND topic.type='text' GROUP BY topic.va
 		return d, err
 	}
 	d.Sources, d.Tags, d.Topics = rankReading(sources), rankReading(tags), rankReading(mergeTopics(labels))
+	for _, r := range []*readingRanking{&d.Sources, &d.Tags, &d.Topics} {
+		r.Bars = readingBars(*r)
+	}
+	days, err := s.readingDays(ctx, uid, w)
+	if err != nil {
+		return d, err
+	}
+	d.Mix, d.Calendar = readingMix(d.Total), readingCalendar(days)
+	for _, day := range days {
+		if day.Read+day.Saved+day.Skipped > 0 {
+			d.ActiveDays = append(d.ActiveDays, day)
+		}
+	}
 	return d, nil
 }
 

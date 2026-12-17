@@ -3622,5 +3622,133 @@
     "after": "err = nil",
     "package": "./internal/reader",
     "run": "^TestAutoReadColumnOnUpgrade$"
+  },
+  {
+    "name": "reading days run midnight to midnight in the member's zone",
+    "file": "internal/reader/reading_charts.go",
+    "before": "d = d.AddDate(0, 0, 1)",
+    "after": "d = d.Add(24 * time.Hour)",
+    "package": "./internal/reader",
+    "run": "^TestReadingDaysFollowMemberMidnights$"
+  },
+  {
+    "name": "a skip counts as a skip on its day",
+    "file": "internal/reader/reading_charts.go",
+    "before": "days[i].Skipped++",
+    "after": "days[i].Read++",
+    "package": "./internal/reader",
+    "run": "^TestReadingDaysFollowMemberMidnights$"
+  },
+  {
+    "name": "an event belongs to the day that starts at or before it",
+    "file": "internal/reader/reading_charts.go",
+    "before": "return starts[i] > at }) - 1",
+    "after": "return starts[i] >= at }) - 1",
+    "package": "./internal/reader",
+    "run": "^TestReadingDaysFollowMemberMidnights$"
+  },
+  {
+    "name": "heatmap levels round up so any reading shows",
+    "file": "internal/reader/reading_charts.go",
+    "before": "level = (4*d.Read + most - 1) / most",
+    "after": "level = 4 * d.Read / most",
+    "package": "./internal/reader",
+    "run": "^TestReadingCalendarLayout$"
+  },
+  {
+    "name": "heatmap weeks start on Monday",
+    "file": "internal/reader/reading_charts.go",
+    "before": "row := (int(d.Date.Weekday()) + 6) % 7",
+    "after": "row := int(d.Date.Weekday())",
+    "package": "./internal/reader",
+    "run": "^TestReadingCalendarLayout$"
+  },
+  {
+    "name": "month labels keep three weeks apart",
+    "file": "internal/reader/reading_charts.go",
+    "before": "week-lastLabel >= 3",
+    "after": "week-lastLabel >= 0",
+    "package": "./internal/reader",
+    "run": "^TestReadingCalendarLayout$"
+  },
+  {
+    "name": "a short window gets large heatmap squares",
+    "file": "internal/reader/reading_charts.go",
+    "before": "case weeks <= 6:",
+    "after": "case weeks < 6:",
+    "package": "./internal/reader",
+    "run": "^TestCalendarSize$"
+  },
+  {
+    "name": "a share is printed only when it fits its block",
+    "file": "internal/reader/reading_charts.go",
+    "before": "Fits: width >= 12",
+    "after": "Fits: width >= 10",
+    "package": "./internal/reader",
+    "run": "^TestReadingMix$"
+  },
+  {
+    "name": "a kind with nothing gets no block",
+    "file": "internal/reader/reading_charts.go",
+    "before": "\t\tif part.count == 0 {\n\t\t\tcontinue",
+    "after": "\t\tif part.count < 0 {\n\t\t\tcontinue",
+    "package": "./internal/reader",
+    "run": "^TestReadingMix$"
+  },
+  {
+    "name": "each source, tag or topic gets one bar",
+    "file": "internal/reader/reading_charts.go",
+    "before": "if !seen[key] {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestReadingBarsJoinRankings$"
+  },
+  {
+    "name": "both sides of the bars share one scale",
+    "file": "internal/reader/reading_charts.go",
+    "before": "most = max(most, row.Read, row.Skipped)",
+    "after": "most = max(most, row.Read)",
+    "package": "./internal/reader",
+    "run": "^TestReadingBarsJoinRankings$"
+  },
+  {
+    "name": "the bar chart keeps to the ranking's row limit",
+    "file": "internal/reader/reading_charts.go",
+    "before": "rows = rows[:min(len(rows), readingDashboardRows)]",
+    "after": "rows = rows[:len(rows)]",
+    "package": "./internal/reader",
+    "run": "^TestReadingBarsProperty$"
+  },
+  {
+    "name": "every bar chart has a table view",
+    "file": "internal/reader/templates/reading.html",
+    "before": "<summary>Show as a table</summary>",
+    "after": "<summary>Details</summary>",
+    "package": "./internal/reader",
+    "run": "^TestReadingChartsRender$"
+  },
+  {
+    "name": "the heatmap has a day by day table",
+    "file": "internal/reader/templates/reading.html",
+    "before": "<summary>Show day by day</summary>",
+    "after": "<summary>Days</summary>",
+    "package": "./internal/reader",
+    "run": "^TestReadingChartsRender$"
+  },
+  {
+    "name": "bars take keyboard focus for their tooltip",
+    "file": "internal/reader/templates/reading.html",
+    "before": "role=\"img\" tabindex=\"0\" aria-label=\"{{.Label}}: {{.Tip}}\"",
+    "after": "role=\"img\" aria-label=\"{{.Label}}: {{.Tip}}\"",
+    "package": "./internal/reader",
+    "run": "^TestReadingChartsRender$"
+  },
+  {
+    "name": "the chart script loads only on Your reading",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{if eq .Kind \"reading\"}}<script src=\"/static/reading-charts.js\" defer></script>{{end}}",
+    "after": "{{if .User.ID}}<script src=\"/static/reading-charts.js\" defer></script>{{end}}",
+    "package": "./internal/reader",
+    "run": "^TestReadingChartsRender$"
   }
 ]

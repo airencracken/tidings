@@ -4,6 +4,16 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## Unreleased
+
+**Your reading** draws your history as charts instead of lists. A bar
+splits what you read, saved and skipped; a calendar shades each day by how
+many stories you read; and each topic, source and tag gets a two-sided bar,
+skipped to the left of the centre line and read to the right. Point at or
+tab to any mark for its numbers. Every chart has **Show as a table** for the
+same figures, and the colours are chosen to stay distinct for colour-blind
+readers in both themes.
+
 ## 0.25.0
 
 The story page follows the page width you choose under **Layout**. Wide and

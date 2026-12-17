@@ -316,9 +316,12 @@ results still show everything. You can mute up to 50 words or phrases of up to
 
 Open **Your reading** from the reading table to see what you read, open, save
 and skip, by publisher topic, source and your own tags, over the last 7, 30 or
-90 days or between dates you choose in your display time zone. Each topic,
-source and tag shows its most read and most skipped, with how much of what you
-decided on you skipped. From a topic you can save it as an interest or mute
+90 days or between dates you choose in your display time zone. A bar splits
+what you read, saved and skipped, and a calendar shades each day by how much
+you read. Each topic, source and tag gets a two-sided bar, skipped to the left
+of the centre line and read to the right, so the ones you skip stand out.
+Point at or tab to any mark for its numbers, and open **Show as a table** under
+any chart for the same figures as a table. From a topic you can save it as an interest or mute
 it; from a source, open its settings; from a tag, open its shelf. Only you can
 see the page: not other members and not owners. Tidings keeps a year of
 history, notes only the stories you acted on yourself (not other versions

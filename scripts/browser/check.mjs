@@ -811,7 +811,7 @@ db.commit()
     await act(page.getByLabel('Color theme',{exact:true}), 'selectOption', theme);
     for(const width of [375,768,1024,1440]) {
       await page.setViewportSize({width,height:1000});
-      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights','/listening']) {
+      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights','/listening','/reading?days=90']) {
         await page.goto(origin+route);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1),`${route} overflows at ${width} in ${theme}`);
         if(screenshotDir && route==='/account/invitations' && [375,1440].includes(width))await page.screenshot({path:path.join(screenshotDir,`invitations-${theme}-${width}.png`),fullPage:true});
@@ -1153,9 +1153,69 @@ db.commit();print(ids[0],ids[1])
   assert.equal(await readStatus.innerText(),'');
   assert.equal(await savedAsRead(),false);
   await finishContext.close();
+  // Your reading draws its history as charts. Each mark shows its numbers in
+  // a tooltip on hover and on keyboard focus, and every chart has a table.
+  const chartsContext=await browser.newContext({storageState:await context.storageState(),viewport:{width:1200,height:900}});
+  const charts=await chartsContext.newPage();charts.on('pageerror',error => errors.push(String(error)));
+  charts.on('console',message => { if(message.type()==='error') errors.push(message.text()); });
+  await charts.goto(origin+'/reading?days=7');
+  assert.ok(await charts.locator('.reading-mix svg rect').first().isVisible(),'the totals have no split bar');
+  assert.equal(await charts.locator('.reading-calendar .heat:not(.heat-blank)').count(),7);
+  assert.ok(await charts.locator('.reading-calendar').evaluate(node => node.classList.contains('calendar-large')));
+  const tooltip=charts.locator('.chart-tooltip');
+  assert.equal(await tooltip.isVisible(),false);
+  const firstBar=charts.locator('.reading-bar').first();
+  await firstBar.hover();
+  await tooltip.waitFor();
+  assert.equal(await tooltip.locator('strong').innerText(),await firstBar.getAttribute('data-chart-tip'));
+  assert.equal(await tooltip.locator('span').innerText(),await firstBar.getAttribute('data-chart-label'));
+  const tipBox=await tooltip.boundingBox(), barBox=await firstBar.boundingBox();
+  assert.ok(tipBox.x>=0 && tipBox.x+tipBox.width<=1200,'the tooltip leaves the screen');
+  assert.ok(tipBox.y+tipBox.height<=barBox.y || tipBox.y>=barBox.y+barBox.height,'the tooltip covers its bar');
+  assert.ok(await firstBar.evaluate(node => node.classList.contains('is-active')));
+  await charts.mouse.move(2,2);
+  await tooltip.waitFor({state:'hidden'});
+  assert.equal(await charts.locator('.is-active').count(),0);
+  await firstBar.focus();
+  await tooltip.waitFor();
+  await charts.keyboard.press('Escape');
+  await tooltip.waitFor({state:'hidden'});
+  // Tabbing on passes the next row's actions and reaches its bar.
+  for(let i=0;i<4;i++) {
+    await charts.keyboard.press('Tab');
+    const onBar=await charts.evaluate(() => document.activeElement.matches('.reading-bar'));
+    assert.equal(await tooltip.isVisible(),onBar);
+    if(onBar) break;
+  }
+  assert.equal(await charts.evaluate(() => document.activeElement.dataset.chartLabel),await charts.locator('.reading-bar').nth(1).getAttribute('data-chart-label'));
+  await tooltip.waitFor();
+  const today=charts.locator('.reading-calendar .heat:not(.heat-blank)').last();
+  await today.hover();
+  assert.equal(await tooltip.locator('span').innerText(),await today.getAttribute('data-chart-label'));
+  assert.match(await tooltip.locator('strong').innerText(),/^(Nothing read|\d+ read · \d+ saved · \d+ skipped)$/);
+  const mixPart=charts.locator('.reading-mix g').first();
+  await mixPart.hover();
+  assert.equal(await tooltip.locator('span').innerText(),await mixPart.getAttribute('data-chart-label'));
+  for(const name of ['Show day by day','Show as a table']) {
+    const table=charts.locator('details.reading-table',{has:charts.locator('summary',{hasText:name})}).first();
+    assert.equal(await table.locator('table').isVisible(),false);
+    await table.locator('summary').click();
+    assert.ok(await table.locator('table').isVisible(),`${name} shows no table`);
+  }
+  // A year on a phone starts at today, with the page itself not overflowing.
+  await charts.setViewportSize({width:375,height:800});
+  const yearAgo=new Date(Date.now()-364*86400000).toISOString().slice(0,10);
+  await charts.goto(origin+'/reading?from='+yearAgo);
+  const scroller=charts.locator('[data-calendar-scroll]');
+  const scroll=await scroller.evaluate(node => ({left:node.scrollLeft,room:node.scrollWidth-node.clientWidth}));
+  assert.ok(scroll.room>0 && scroll.left>=scroll.room-1,'the year does not start at today');
+  assert.ok(await charts.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1),'Your reading overflows on a phone');
+  assert.ok(await charts.locator('.reading-calendar').evaluate(node => node.classList.contains('calendar-tiny')));
+  if(screenshotDir) await charts.screenshot({path:path.join(screenshotDir,'reading-375.png'),fullPage:true});
+  await chartsContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: page width, story spacing, stacked story groups, marking a finished story read after the dwell time with Mark unread, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch and a confirmed revoke-all, requests to join with the owner switch, limits, approval and decline, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, both themes, and twelve routes at four widths.');
+  console.log('Browser checks passed: page width, story spacing, stacked story groups, marking a finished story read after the dwell time with Mark unread, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch and a confirmed revoke-all, requests to join with the owner switch, limits, approval and decline, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, Your reading charts with tooltips on hover and focus and table views, both themes, and thirteen routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);

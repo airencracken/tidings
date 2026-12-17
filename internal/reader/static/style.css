@@ -1,5 +1,14 @@
 :root {
   color-scheme: light dark;
+  /* Your reading charts: read, skipped and saved, and the heatmap ramp. */
+  --chart-read: light-dark(#257de0, #338ced);
+  --chart-skipped: light-dark(#f47230, #e76624);
+  --chart-saved: light-dark(#00b894, #00a888);
+  --heat-0: color-mix(in srgb, var(--ink) 8%, var(--paper));
+  --heat-1: light-dark(#84b9f3, #1757ac);
+  --heat-2: light-dark(#338ced, #257de0);
+  --heat-3: light-dark(#1b64be, #6aabf1);
+  --heat-4: light-dark(#0e3d7e, #b6d5f8);
   /* Tidings maps its colours to the shared Comfyware tokens once. These are
      the sage palette's values, so pages look right before palettes.css
      loads; a chosen palette overrides them. */
@@ -541,6 +550,9 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .finder-actions span { margin-right: auto; font-variant-numeric: tabular-nums; }
 .has-picks .finder-actions { position: sticky; z-index: 2; bottom: 10px; border-color: var(--green); box-shadow: 0 4px 18px #0001; }
 @media (max-width: 640px) {
+ .reading-calendar.calendar-large { --cell: 28px; }
+ .reading-calendar.calendar-medium { --cell: 20px; }
+ .reading-calendar.calendar-small { --cell: 15px; }
  .finder-row { grid-template-columns: 1fr; }
  .finder-actions { padding: 10px; gap: 6px; }
  .finder-actions button { padding: 8px 10px; font-size: 14px; flex-grow: 1; }
@@ -565,10 +577,62 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .reading-dates { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .reading-totals dl { display: flex; flex-wrap: wrap; gap: 24px; margin: 0; }
 .reading-totals dt { font-size: .85em; }
-.reading-totals dd { margin: 0; font-size: 1.6em; font-variant-numeric: tabular-nums; }
-.reading-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 24px; }
-.reading-list { padding-left: 1.4em; margin: 0; }
-.reading-list li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.reading-list .field-help { display: block; margin: 2px 0 0; }
+.reading-totals dd { margin: 0; font-size: 1.6em; }
+/* Your reading charts. Read is blue, skipped orange and saved aqua on every
+   chart; the heatmap is one blue ramp, lighter for more in dark mode. These
+   are validated for colour-blind separation and contrast on both palettes'
+   raised surfaces. The colours themselves are tokens in :root. */
+.chart-read { fill: var(--chart-read); }
+.chart-skipped { fill: var(--chart-skipped); }
+.chart-saved { fill: var(--chart-saved); }
+.chart-axis { stroke: var(--line); stroke-width: 1px; }
+.chart-value { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart-inside { fill: #ffffff; font-size: 12px; font-weight: 650; }
+.chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0; color: var(--muted); font-size: 13px; }
+.chart-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-key { flex: none; }
+.reading-chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; }
+.reading-mix { margin: 20px 0 8px; }
+.reading-mix svg { display: block; overflow: visible; }
+.reading-mix rect { stroke: var(--paper); stroke-width: 2px; }
+.reading-bars { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
+.reading-bars li { overflow-wrap: anywhere; }
+.reading-bar-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; }
+.reading-bar { display: block; overflow: visible; margin-top: 2px; border-radius: 4px; }
+@media (min-width: 900px) {
+  .reading-bars li { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: 0 24px; align-items: center; }
+  .reading-bar-head { flex-direction: column; align-items: flex-start; justify-content: center; }
+  .reading-bar { margin-top: 0; }
+}
+.reading-bar:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.reading-bar.is-active rect, .reading-mix g.is-active rect, .heat.is-active { opacity: .8; }
+.chart-scale { gap: 4px; }
+.reading-calendar-scroll { overflow-x: auto; margin-top: 10px; padding-bottom: 6px; }
+.calendar-week, .calendar-weekdays { display: flex; flex-direction: column; gap: 3px; }
+.calendar-weekdays { padding-right: 4px; }
+.reading-calendar { --cell: 13px; display: flex; gap: 3px; width: max-content; }
+.reading-calendar.calendar-large { --cell: 36px; gap: 4px; }
+.reading-calendar.calendar-medium { --cell: 28px; gap: 4px; }
+.reading-calendar.calendar-small { --cell: 20px; }
+.calendar-large .calendar-week, .calendar-medium .calendar-week, .calendar-large .calendar-weekdays, .calendar-medium .calendar-weekdays { gap: 4px; }
+.calendar-weekdays span, .calendar-month { height: var(--cell); color: var(--muted); font-size: 12px; line-height: var(--cell); }
+.calendar-month { width: var(--cell); white-space: nowrap; overflow: visible; }
+.heat { display: inline-block; width: 13px; height: 13px; border-radius: 3px; background: var(--heat-0); }
+.reading-calendar .heat { width: var(--cell); height: var(--cell); border-radius: 4px; }
+.heat-1 { background: var(--heat-1); }
+.heat-2 { background: var(--heat-2); }
+.heat-3 { background: var(--heat-3); }
+.heat-4 { background: var(--heat-4); }
+.heat-blank { background: transparent; }
+.reading-table { margin-top: 14px; font-size: 14px; }
+.reading-table summary { cursor: pointer; color: var(--green); }
+.reading-table table { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.reading-table th, .reading-table td { padding: 4px 14px 4px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+.reading-table thead th { color: var(--muted); }
+.reading-table td { text-align: right; font-variant-numeric: tabular-nums; }
+.chart-tooltip { position: fixed; z-index: 30; pointer-events: none; max-width: 18rem; padding: 6px 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 15%, transparent); font-size: 13px; line-height: 1.4; }
+.chart-tooltip[hidden] { display: none; }
+.chart-tooltip strong { display: block; color: var(--ink); }
+.chart-tooltip span { color: var(--muted); }
 .reading-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: .9em; }
 .reading-actions form { display: inline; }
