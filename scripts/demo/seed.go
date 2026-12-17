@@ -94,6 +94,9 @@ func seed(ctx context.Context, s *reader.Store) error {
 			return err
 		}
 	}
+	if err := seedFetchHistory(ctx, s, ids, time.Now()); err != nil {
+		return err
+	}
 	for _, name := range []string{"demo", "freya", "jules"} {
 		u := users[name]
 		tag := "research"
@@ -172,4 +175,34 @@ func (sampleTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 	}
 	return nil, errors.New("this disposable demo refreshes only its offline sample feeds; use your own instance for live subscriptions")
+}
+
+// seedFetchHistory gives each sample source a week of feed checks, so the
+// Fetching page has something to show: the second source once filled its
+// feed with new items between checks, and the third lists items without
+// links.
+func seedFetchHistory(ctx context.Context, s *reader.Store, ids []int64, now time.Time) error {
+	for i, id := range ids {
+		for step := 1; step <= 12; step++ {
+			at := now.Add(-time.Duration(step) * 14 * time.Hour).Unix()
+			outcome, items, added, skipped, gap, status := "unchanged", 20, 0, 0, 0, 200
+			switch {
+			case step%3 == 0:
+				outcome, added = "new", 2
+			case step%4 == 1:
+				outcome, items, status = "not-modified", 0, 304
+			}
+			if i == 1 && step == 5 {
+				outcome, items, added, gap, status = "new", 20, 20, 1, 200
+			}
+			if i == 2 && outcome != "not-modified" {
+				skipped = 1
+			}
+			if _, err := s.DB.ExecContext(ctx, `INSERT INTO feed_checks(feed_id,at,outcome,status,items,added,skipped,gap,bytes,millis) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+				id, at, outcome, status, items, added, skipped, gap, 18000+step*311, 140+step*7); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

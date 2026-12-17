@@ -112,6 +112,22 @@ own subscription, and an owner for the household table. A new address starts
 fresh, without the old title or validators, and joins an existing source with
 that address rather than making a second one.
 
+To see whether Tidings is getting everything, open **Fetching** from
+**Sources**. It lists your sources and the household's, worst first, with
+whether checks succeed, how often each is checked, a bar for each of the last
+14 days of stories, and a health name in words: **Stopped**, **Failing**,
+**May miss stories**, **Skips items**, **Full stories cut short**, **Quiet**
+or **Healthy**. A source *may miss stories* when a check finds every item in
+its feed new: more may have come and gone since the check before, so Tidings
+checks it again sooner, within a quarter of the time the feed took to fill.
+If that keeps happening the feed lists too few items, and the publisher may
+offer a fuller one. **Needs attention** narrows the list to the sources with
+a problem. A source's page lists its last 20 checks: when, what came back,
+how many items the feed listed, how many Tidings could not use, the size and
+how long it took. Tidings keeps each source's last 50 checks and nothing
+about who asked for a check or who follows a source. The owner sees other
+members' private sources only as a count, never by name.
+
 The reading table shows a finite page of stories, newest first. There are no
 unread counts. Open **Search** in the main navigation to find stories by title,
 publisher topic, article text, or source. Use **Reading status** to limit results

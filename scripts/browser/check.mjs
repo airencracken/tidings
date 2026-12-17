@@ -814,10 +814,11 @@ db.commit()
     await act(page.getByLabel('Color theme',{exact:true}), 'selectOption', theme);
     for(const width of [375,768,1024,1440]) {
       await page.setViewportSize({width,height:1000});
-      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights','/listening','/reading?days=90']) {
+      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights','/listening','/reading?days=90','/sources/fetching','/source/1']) {
         await page.goto(origin+route);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1),`${route} overflows at ${width} in ${theme}`);
         if(screenshotDir && route==='/account/invitations' && [375,1440].includes(width))await page.screenshot({path:path.join(screenshotDir,`invitations-${theme}-${width}.png`),fullPage:true});
+        if(screenshotDir && route==='/sources/fetching' && [375,1440].includes(width))await page.screenshot({path:path.join(screenshotDir,`fetching-${theme}-${width}.png`),fullPage:true});
         if(screenshotDir && route==='/account' && [375,1440].includes(width))await page.screenshot({path:path.join(screenshotDir,`account-${theme}-${width}.png`),fullPage:true});
       }
       if(screenshotDir && (width===375 || width===1440)) {

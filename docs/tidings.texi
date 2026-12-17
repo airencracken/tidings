@@ -19,6 +19,7 @@ Read feeds and manage your subscriptions from the web or SSH.
 * Followed stories::
 * Reading packs::
 * Restore rehearsal::
+* Fetching::
 * Reading shelf access::
 * SSH::
 @end menu
@@ -97,6 +98,13 @@ Open Your reading from the reading table to see what you read, open, save and sk
 A bar splits what you read, saved and skipped, a calendar shades each day by how much you read, and each topic, source and tag gets a two-sided bar, skipped to the left and read to the right. Every chart can also be shown as a table. From a topic you can save it as an interest or mute it.
 Only you can see the page. Tidings keeps a year of history and forgets an action you undo; Clear history deletes all of yours.
 The owner can turn reading history off under Admin, which stops recording and deletes every member's history.
+
+@node Fetching
+@chapter Fetching
+
+Open Fetching from Sources to see how your sources and the household's are being fetched, worst first: whether checks succeed, how often each source is checked, how many stories it brought in each of the last 14 days, and its health. A source may miss stories when a check finds every item in its feed new, since more may have come and gone since the check before; Tidings then checks it again sooner. Items without a link Tidings can open are counted, as are full stories that arrive cut short. Each source's page lists its last 20 checks with what came back, how many items the feed listed, its size and how long it took.
+
+Tidings keeps each source's last 50 checks and nothing about who asked for a check or who follows a source. The owner sees other members' private sources only as a count, never by name.
 
 @chapter Restore rehearsal
 

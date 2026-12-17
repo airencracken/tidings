@@ -570,6 +570,13 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
  .finder-actions button { padding: 8px 10px; font-size: 14px; flex-grow: 1; }
  .finder-actions label { width: 100%; }
  .finder-card { scroll-margin-bottom: 12rem; }
+ .fetch-help dl { grid-template-columns: 1fr; }
+ .fetch-help dd { margin-bottom: 8px; }
+ .fetch-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ .fetch-cards, .fetch-cards tbody, .fetch-cards tr, .fetch-cards th, .fetch-cards td { display: block; }
+ .fetch-cards tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+ .fetch-cards th, .fetch-cards td { padding: 3px 0; border-bottom: 0; }
+ .fetch-cards td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; }
 }
 @media (max-height: 540px) {
  .has-picks .finder-actions { position: static; }
@@ -648,3 +655,29 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .chart-tooltip span { color: var(--muted); }
 .reading-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: .9em; }
 .reading-actions form { display: inline; }
+
+/* Fetching: every followed source's fetch health. A health is always named
+   in words; the rust marker only adds weight to the ones needing attention. */
+.fetch-totals { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
+.fetch-total { flex: 1 1 9rem; margin: 0; padding: 12px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--comfy-radius); }
+.fetch-total strong { display: block; font-size: 1.6em; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fetch-total span { color: var(--muted); font-size: 13px; }
+.fetch-total-alert { border-left: 4px solid var(--rust); }
+.table-scroll { overflow-x: auto; }
+.fetch-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.fetch-table th, .fetch-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.fetch-table thead th { color: var(--muted); font-size: 13px; font-weight: 400; }
+.fetch-table tbody th { font-weight: 600; min-width: 9rem; }
+.fetch-health { display: inline-block; font-weight: 600; }
+.fetch-health-1, .fetch-health-2, .fetch-health-3, .fetch-health-4, .fetch-health-5 { padding-left: 8px; border-left: 4px solid var(--rust); }
+.fetch-health-6, .fetch-health-7 { color: var(--muted); }
+.fetch-note { display: block; max-width: 28rem; color: var(--muted); font-size: 13px; }
+.fetch-failed { color: var(--rust); font-weight: 600; }
+.fetch-number { font-variant-numeric: tabular-nums; }
+.fetch-nowrap { white-space: nowrap; }
+.fetch-spark-cell { white-space: nowrap; }
+.fetch-spark { vertical-align: middle; margin-right: 8px; overflow: visible; }
+.fetch-spark rect:focus-visible { outline: 2px solid var(--ink); }
+.fetch-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.fetch-help dt { font-weight: 600; }
+.fetch-help dd { margin: 0; color: var(--muted); }

@@ -151,6 +151,8 @@ type page struct {
 	TimezoneInput                                      *string
 	TimezoneError, TimezoneNotice                      string
 	Overview                                           admin.View
+	Fetching                                           fetchDashboard
+	SourceChecks                                       []sourceCheck
 	PaletteAttrs                                       template.HTMLAttr
 	SitePalette                                        ui.Palette
 	Title, Kind, Error, Notice, CSRF, ReturnTo, Invite string
@@ -245,6 +247,9 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		"catalogCard": func(p page, source catalogSource) catalogCardView {
 			return catalogCardView{catalogSource: source, CSRF: p.CSRF, GroupScope: p.GroupScope, Filter: p.CatalogFilter}
 		},
+		"byteSize":  func(n int) string { return ui.Size(int64(n)) },
+		"roughWait": roughDuration,
+		"plural":    plural,
 		"checked": func(n int64) string {
 			if n == 0 {
 				return "Not fetched yet"
@@ -556,6 +561,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /account/reading-token", a.readingTokenSettings)
 	a.mux.HandleFunc("POST /account/timezone", a.saveTimezone)
 	a.mux.HandleFunc("GET /admin/metrics", a.metrics)
+	a.mux.HandleFunc("GET /sources/fetching", a.fetching)
 	a.mux.HandleFunc("GET /admin", a.admin)
 	a.mux.HandleFunc("POST /admin/palette", a.savePalette)
 	a.mux.HandleFunc("POST /admin/ask-to-join", a.saveAskToJoin)

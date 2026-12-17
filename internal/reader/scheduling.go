@@ -228,7 +228,9 @@ func (a *App) refreshSource(f Feed, force bool) {
 	if !force && time.Since(time.Unix(checked, 0)) < 5*time.Minute {
 		return
 	}
+	started := time.Now()
 	result, err := a.Fetcher.Fetch(a.ctx, f.URL, f.ETag, f.Modified)
+	result.Took = time.Since(started)
 	if err == nil {
 		err = a.Store.ApplyFetch(a.ctx, f, result)
 	}
@@ -236,18 +238,26 @@ func (a *App) refreshSource(f Feed, force bool) {
 		if failure := a.Store.recordFetchFailure(a.ctx, f.ID, err, time.Now()); failure != nil && !errors.Is(failure, context.Canceled) {
 			slog.Error("record refresh failure", "error", failure)
 		}
+		if failure := recordFeedCheck(a.ctx, a.Store.DB, f.ID, failedCheck(err, result.Took, time.Now())); failure != nil && !errors.Is(failure, context.Canceled) {
+			slog.Error("record feed check", "error", failure)
+		}
 	}
 }
 
 // Kept small enough for a transaction to use the same schedule state as its
 // article upserts. A failed upsert never advances the next check.
-func saveSchedule(ctx context.Context, tx *sql.Tx, id int64, added int, notBefore time.Time) error {
+func saveSchedule(ctx context.Context, tx *sql.Tx, id int64, added int, notBefore time.Time, gap bool) error {
 	var checked, interval int64
 	if err := tx.QueryRowContext(ctx, "SELECT checked,poll_interval FROM feeds WHERE id=?", id).Scan(&checked, &interval); err != nil {
 		return err
 	}
 	now := time.Now()
 	delay := pollDelay(time.Duration(interval)*time.Second, checked, now.Unix(), added)
+	// Every item was new, so stories may have come and gone unseen: check
+	// again well within the time the feed took to fill.
+	if gap && checked > 0 {
+		delay = gapDelay(delay, now.Sub(time.Unix(checked, 0)))
+	}
 	// The stored interval stays exact; only the next check is spread out.
 	next := now.Add(time.Duration(float64(delay) * (0.9 + 0.2*scheduleJitter())))
 	if notBefore.After(next) {

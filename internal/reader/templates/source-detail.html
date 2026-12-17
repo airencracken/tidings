@@ -43,5 +43,19 @@
   </form>
   {{end}}
   {{if $source.Following}}<p><a href="/sources/{{$source.ID}}/mutes">Source rules</a></p>{{end}}
+  {{if .SourceChecks}}
+  <h2 id="source-checks">Recent checks</h2>
+  <p class="field-help">The last {{len .SourceChecks}} times Tidings fetched this feed, newest first. <a href="/sources/fetching">All your sources</a></p>
+  <div class="table-scroll"><table class="fetch-table fetch-cards source-checks">
+    <thead><tr><th scope="col">When</th><th scope="col">Result</th><th scope="col">Items in feed</th><th scope="col">Size</th><th scope="col">Took</th></tr></thead>
+    <tbody>{{range .SourceChecks}}<tr>
+      <td data-label="When">{{checked .At}}</td>
+      <td data-label="Result">{{if eq .Outcome "failed"}}<span class="fetch-failed">{{.Result}}</span>{{if .Error}}<span class="fetch-note">{{.Error}}</span>{{end}}{{else}}{{.Result}}{{end}}{{if .Gap}}<span class="fetch-note fetch-gap">Every item was new; some may have been missed.</span>{{end}}{{if .Skipped}}<span class="fetch-note">{{.Skipped}} without a usable link</span>{{end}}</td>
+      <td data-label="Items in feed" class="fetch-nowrap">{{if or (eq .Outcome "new") (eq .Outcome "unchanged")}}{{.Items}}{{else}}–{{end}}</td>
+      <td data-label="Size" class="fetch-nowrap">{{if .Bytes}}{{byteSize .Bytes}}{{else}}–{{end}}</td>
+      <td data-label="Took" class="fetch-nowrap">{{if .Millis}}{{.Millis}} ms{{else}}–{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{end}}
 </section>
 {{end}}

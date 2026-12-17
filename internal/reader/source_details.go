@@ -82,8 +82,17 @@ func (a *App) showSource(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	// The check history is for people who follow the source or see it on
+	// the household table.
+	var checks []sourceCheck
+	if detail.Following || detail.Household {
+		if checks, err = a.Store.sourceChecks(r.Context(), id); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
 	a.render(w, r, page{
-		Title: detail.Title, Kind: "source-detail", SourceDetail: detail, GroupScope: household, Notice: notice(r),
+		Title: detail.Title, Kind: "source-detail", SourceDetail: detail, GroupScope: household, Notice: notice(r), SourceChecks: checks,
 	}, http.StatusOK)
 }
 

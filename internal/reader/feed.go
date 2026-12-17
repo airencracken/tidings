@@ -65,6 +65,10 @@ type Entry struct {
 type ParsedFeed struct {
 	Title   string
 	Entries []Entry
+	// Skipped counts items Tidings could not use: no usable link, or past
+	// MaxEntries. Each is a story nobody will see, so the Fetching page
+	// shows the count.
+	Skipped int
 }
 type xmlText struct {
 	Text     string `xml:",chardata"`
@@ -228,10 +232,13 @@ func ParseFeed(data []byte, base string, now time.Time) (ParsedFeed, error) {
 				}
 				depth--
 				if len(result.Entries) >= MaxEntries {
+					result.Skipped++
 					continue
 				}
 				if e, ok := normalizeEntry(item, base, now); ok {
 					result.Entries = append(result.Entries, e)
+				} else {
+					result.Skipped++
 				}
 			}
 		case xml.EndElement:

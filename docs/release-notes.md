@@ -31,8 +31,21 @@ that refuses fetches, **Read here** opens the feed's summary at once instead
 of waiting for the refusal. Tidings keeps only the last five outcomes for
 each source, with no record of who fetched.
 
+A new **Fetching** page, under **Sources**, shows whether Tidings is getting
+everything from your sources. Each source gets a health name in words, a
+bar for each of the last 14 days of stories, and its check counts and timing;
+problem sources come first, and **Needs attention** hides the rest. A source
+whose feed was entirely new at a check may have lost stories between checks,
+so it is labeled **May miss stories** and Tidings checks it again sooner.
+Items with no link Tidings can open, which used to disappear without a word,
+are now counted. Each source's page lists its last 20 checks. Tidings keeps
+each source's last 50 checks and nothing about who asked for one or who
+follows the source; the owner sees other members' private sources only as a
+count.
+
 For the person who runs the server: this release upgrades the database to
-schema 28, which adds three columns and regroups recent stories. Back up the
+schema 28, which adds three columns and a table of recent feed checks, and
+regroups recent stories. Back up the
 stopped data directory before upgrading; an older binary cannot open the
 upgraded database.
 

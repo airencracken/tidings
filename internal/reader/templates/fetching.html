@@ -1,0 +1,37 @@
+{{define "fetching"}}{{$d := .Fetching}}
+<div class="page-heading"><div><a href="/sources">Back to sources</a><h1>Fetching</h1><p class="lede">How your sources and the household’s are being fetched, worst first. Tidings keeps each source’s last 50 checks, and nothing about who follows or reads it.</p></div></div>
+<section class="fetch-totals" aria-label="Totals">
+  <p class="fetch-total"><strong>{{$d.Followed}}</strong><span>{{if eq $d.Followed 1}}source{{else}}sources{{end}}</span></p>
+  <p class="fetch-total{{if $d.Attention}} fetch-total-alert{{end}}"><strong>{{$d.Attention}}</strong><span>{{if eq $d.Attention 1}}needs{{else}}need{{end}} attention</span></p>
+  <p class="fetch-total"><strong>{{$d.Checks24}}</strong><span>checks in 24 hours, {{$d.Failed24}} failed</span></p>
+  <p class="fetch-total"><strong>{{$d.Added24}}</strong><span>new stories in 24 hours</span></p>
+  <p class="fetch-total{{if $d.Gaps7}} fetch-total-alert{{end}}"><strong>{{$d.Gaps7}}</strong><span>possible gaps this week</span></p>
+</section>
+<section class="paper fetch-sources" aria-labelledby="fetch-sources-title">
+  <div class="reading-chart-head"><h2 id="fetch-sources-title">Sources</h2>
+  <nav class="reading-presets" aria-label="Which sources"><a href="/sources/fetching"{{if not $d.Only}} aria-current="page"{{end}}>All</a><a href="/sources/fetching?show=attention"{{if $d.Only}} aria-current="page"{{end}}>Needs attention</a></nav></div>
+  {{if $d.Sources}}
+  <div class="table-scroll"><table class="fetch-table fetch-cards">
+    <thead><tr><th scope="col">Source</th><th scope="col">Health</th><th scope="col">Stories, last 14 days</th><th scope="col">Checks this week</th><th scope="col">Checks every</th><th scope="col">Last checked</th></tr></thead>
+    <tbody>{{range $d.Sources}}<tr>
+      <th scope="row"><a href="/source/{{.ID}}">{{.Title}}</a></th>
+      <td data-label="Health"><span class="fetch-health fetch-health-{{.Level}}">{{.Health}}</span>{{range .Notes}}<span class="fetch-note">{{.}}</span>{{end}}</td>
+      <td class="fetch-spark-cell" data-label="Stories, last 14 days"><svg class="fetch-spark" width="112" height="24" viewBox="0 0 112 24" preserveAspectRatio="none" role="img" aria-label="{{.DayTotal}} stories in 14 days">{{range .Spark}}{{if .Count}}<rect class="chart-read" x="{{.X}}" y="{{.Y}}" width="5.5%" height="{{.Height}}" rx="1.5" tabindex="0" data-chart-label="{{$.Title}}" data-chart-tip="{{.Label}}"/>{{end}}{{end}}<line class="chart-axis" x1="0" x2="112" y1="23.5" y2="23.5"/></svg><span class="fetch-number">{{.DayTotal}}</span></td>
+      <td data-label="Checks this week"><span class="fetch-number">{{.Checks}}</span>{{if .Failed}} <span class="fetch-failed">{{.Failed}} failed</span>{{end}}{{if .AverageMillis}}<span class="fetch-note">about {{.AverageMillis}} ms each</span>{{end}}</td>
+      <td data-label="Checks every" class="fetch-nowrap">{{if .Interval}}{{roughWait .Interval}}{{else}}Not yet set{{end}}</td>
+      <td data-label="Last checked" class="fetch-nowrap">{{checked .Checked}}{{if .NextCheck}}<span class="fetch-note">Next {{checked .NextCheck}}</span>{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{else if $d.Only}}<p>No source needs attention. Every followed source is being fetched as expected.</p>
+  {{else}}<p>You don’t follow any sources yet. <a href="/sources">Add a source</a></p>{{end}}
+  {{if $d.Private}}<p class="field-help fetch-private">Plus {{plural $d.Private "private source" "private sources"}} other members follow{{if $d.PrivateAttention}}, {{$d.PrivateAttention}} needing attention{{end}}. Members’ private sources are not shown by name; each member can see their own here. The totals above include them.</p>{{end}}
+</section>
+<section class="paper fetch-help"><h2>What the health names mean</h2><dl>
+  <dt>Stopped</dt><dd>The publisher says the feed is gone. Remove the source, or ask your host to refresh all sources to try again.</dd>
+  <dt>Failing</dt><dd>The last check failed. Tidings tries again with growing waits, up to six hours.</dd>
+  <dt>May miss stories</dt><dd>Every item in a check was new, so more may have come and gone since the check before. Tidings checks such sources sooner. If it keeps happening, the feed lists too few items; the publisher may offer a fuller one.</dd>
+  <dt>Skips items</dt><dd>Some items had no link Tidings could open, so they are not shown.</dd>
+  <dt>Full stories cut short</dt><dd>The publisher sends only openings, or refuses full-story fetches. Feed checks are fine.</dd>
+  <dt>Quiet</dt><dd>Checks succeed but nothing new has arrived for a month.</dd>
+</dl></section>
+{{end}}

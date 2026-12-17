@@ -88,6 +88,9 @@ var migrationV25 string
 //go:embed migration_v26.sql
 var migrationV26 string
 
+//go:embed migration_v28.sql
+var migrationV28 string
+
 const currentSchema = 28
 
 type addedColumn struct{ name, definition string }
@@ -431,6 +434,9 @@ END;`)
 	}
 	if err == nil && version < 28 {
 		err = addMissingColumns(tx, "feeds", feedArticleColumns)
+	}
+	if err == nil && version < 28 {
+		_, err = tx.Exec(migrationV28)
 	}
 	if err == nil && version < 28 && version >= 27 && !fresh {
 		err = regroupRecentStories(context.Background(), tx)
@@ -1109,6 +1115,10 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 	}
 	defer tx.Rollback()
 	var newStories []followCandidate
+	var fetchedBefore bool
+	if err = tx.QueryRowContext(ctx, `SELECT checked>0 FROM feeds WHERE id=?`, f.ID).Scan(&fetchedBefore); err != nil {
+		return err
+	}
 	if !r.Unchanged {
 		// Imported private copies are rare; when a source has none, the
 		// statements that move them onto the publisher's stories are skipped.
@@ -1199,7 +1209,19 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 			return err
 		}
 	}
-	err = saveSchedule(ctx, tx, f.ID, len(newStories), r.NotBefore)
+	check := feedCheck{At: time.Now(), Outcome: checkUnchanged, Status: r.Status, Items: len(r.Feed.Entries), Added: len(newStories),
+		Skipped: r.Feed.Skipped, Bytes: r.Bytes, Took: r.Took}
+	switch {
+	case r.Unchanged:
+		check.Outcome = checkNotModified
+	case len(newStories) > 0:
+		check.Outcome = checkNew
+	}
+	check.Gap = !r.Unchanged && possibleGap(fetchedBefore, check.Items, check.Added)
+	if err = recordFeedCheck(ctx, tx, f.ID, check); err != nil {
+		return err
+	}
+	err = saveSchedule(ctx, tx, f.ID, len(newStories), r.NotBefore, check.Gap)
 	if err != nil {
 		return err
 	}

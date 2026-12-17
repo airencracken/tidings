@@ -18,6 +18,11 @@ type FetchResult struct {
 	NotBefore      time.Time
 	// MovedTo is set when every redirect on the way was permanent.
 	MovedTo string
+	// Status, Bytes and Took describe the response, for the source's
+	// check history.
+	Status int
+	Bytes  int
+	Took   time.Duration
 }
 type Fetcher struct{ Client *http.Client }
 
@@ -90,6 +95,7 @@ func (f *Fetcher) Fetch(ctx context.Context, raw, etag, modified string) (FetchR
 	defer res.Body.Close()
 	out.NotBefore = publisherDelay(res.Header, time.Now())
 	out.MovedTo = permanentTarget(res)
+	out.Status = res.StatusCode
 	if res.StatusCode == http.StatusNotModified {
 		out.Unchanged = true
 		return out, nil
@@ -105,6 +111,7 @@ func (f *Fetcher) Fetch(ctx context.Context, raw, etag, modified string) (FetchR
 	if err != nil {
 		return out, err
 	}
+	out.Bytes = len(body)
 	out.Address, err = WebURL(res.Request.URL.String())
 	if err != nil {
 		return out, err

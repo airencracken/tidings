@@ -3744,10 +3744,10 @@
     "run": "^TestReadingChartsRender$"
   },
   {
-    "name": "the chart script loads only on Your reading",
+    "name": "the chart script loads only on Your reading and Fetching",
     "file": "internal/reader/templates/pages.html",
-    "before": "{{if eq .Kind \"reading\"}}<script src=\"/static/reading-charts.js\" defer></script>{{end}}",
-    "after": "{{if .User.ID}}<script src=\"/static/reading-charts.js\" defer></script>{{end}}",
+    "before": "{{if eq .Kind \"reading\" \"fetching\"}}<script src=\"/static/reading-charts.js\" defer></script>{{end}}",
+    "after": "<script src=\"/static/reading-charts.js\" defer></script>",
     "package": "./internal/reader",
     "run": "^TestReadingChartsRender$"
   },
@@ -3934,5 +3934,133 @@
     "after": "\tif err == nil && version < 28 && version >= 99 && !fresh {",
     "package": "./internal/reader",
     "run": "^TestPartialCopyMigrationAndRegroup$"
+  },
+  {
+    "name": "a first fetch is never a gap",
+    "file": "internal/reader/feed_checks.go",
+    "before": "return fetchedBefore && items >= gapItems && added == items",
+    "after": "return items >= gapItems && added == items",
+    "package": "./internal/reader",
+    "run": "^TestFirstFetchIsNeverAGap$"
+  },
+  {
+    "name": "a gap needs every item new",
+    "file": "internal/reader/feed_checks.go",
+    "before": "return fetchedBefore && items >= gapItems && added == items",
+    "after": "return fetchedBefore && items >= gapItems && added > 0",
+    "package": "./internal/reader",
+    "run": "^TestFeedChecksRecordEachRefresh$"
+  },
+  {
+    "name": "a gap checks the source again sooner",
+    "file": "internal/reader/scheduling.go",
+    "before": "\tif gap && checked > 0 {",
+    "after": "\tif false && gap && checked > 0 {",
+    "package": "./internal/reader",
+    "run": "^TestFeedChecksRecordEachRefresh$"
+  },
+  {
+    "name": "gap delay is a quarter of the time since the last check",
+    "file": "internal/reader/feed_checks.go",
+    "before": "min(delay, sinceLastCheck/4)",
+    "after": "min(delay, sinceLastCheck/2)",
+    "package": "./internal/reader",
+    "run": "^TestPossibleGapAndGapDelay$"
+  },
+  {
+    "name": "items without a usable link are counted",
+    "file": "internal/reader/feed.go",
+    "before": "\t\t\t\t} else {\n\t\t\t\t\tresult.Skipped++\n\t\t\t\t}",
+    "after": "\t\t\t\t}",
+    "package": "./internal/reader",
+    "run": "^TestParseFeedCountsSkippedItems$"
+  },
+  {
+    "name": "items past the entry limit are counted",
+    "file": "internal/reader/feed.go",
+    "before": "\t\t\t\t\tresult.Skipped++\n\t\t\t\t\tcontinue",
+    "after": "\t\t\t\t\tcontinue",
+    "package": "./internal/reader",
+    "run": "^TestParseFeedCountsSkippedItems$"
+  },
+  {
+    "name": "each source keeps its last fifty checks",
+    "file": "internal/reader/feed_checks.go",
+    "before": "ORDER BY id DESC LIMIT 1 OFFSET ?)`, feedID, feedID, keptChecks)",
+    "after": "ORDER BY id DESC LIMIT 1 OFFSET ?)`, feedID, feedID, keptChecks+10)",
+    "package": "./internal/reader",
+    "run": "^TestRecordFeedCheckKeepsTheLastFifty$"
+  },
+  {
+    "name": "pruning stays within one source",
+    "file": "internal/reader/feed_checks.go",
+    "before": "DELETE FROM feed_checks WHERE feed_id=? AND id<=(",
+    "after": "DELETE FROM feed_checks WHERE ? > 0 AND id<=(",
+    "package": "./internal/reader",
+    "run": "^TestRecordFeedCheckKeepsTheLastFifty$"
+  },
+  {
+    "name": "a failed refresh records a check",
+    "file": "internal/reader/scheduling.go",
+    "before": "\t\tif failure := recordFeedCheck(a.ctx, a.Store.DB, f.ID, failedCheck(err, result.Took, time.Now())); failure != nil",
+    "after": "\t\tif failure := error(nil); failure != nil",
+    "package": "./internal/reader",
+    "run": "^TestFeedChecksRecordEachRefresh$"
+  },
+  {
+    "name": "failing outranks a possible gap",
+    "file": "internal/reader/fetch_dashboard.go",
+    "before": "\thealthFailing\n\thealthMissing",
+    "after": "\thealthMissing\n\thealthFailing",
+    "package": "./internal/reader",
+    "run": "^TestFetchHealth$"
+  },
+  {
+    "name": "members' private sources are not listed to others",
+    "file": "internal/reader/fetch_dashboard.go",
+    "before": "\t\tif !visible {\n\t\t\tif owner {",
+    "after": "\t\tif false {\n\t\t\tif owner {",
+    "package": "./internal/reader",
+    "run": "^TestFetchingPage$"
+  },
+  {
+    "name": "only the owner counts others' private sources",
+    "file": "internal/reader/fetch_dashboard.go",
+    "before": "\t\t\tif owner {\n\t\t\t\td.Private++",
+    "after": "\t\t\tif true {\n\t\t\t\td.Private++",
+    "package": "./internal/reader",
+    "run": "^TestFetchingTotalsCountPrivateSourcesOnlyForTheOwner$"
+  },
+  {
+    "name": "Needs attention filters the list",
+    "file": "internal/reader/fetch_dashboard.go",
+    "before": "return !f.Attention() })",
+    "after": "return false })",
+    "package": "./internal/reader",
+    "run": "^TestFetchingPage$"
+  },
+  {
+    "name": "source checks are only for its followers",
+    "file": "internal/reader/source_details.go",
+    "before": "\tif detail.Following || detail.Household {",
+    "after": "\tif true {",
+    "package": "./internal/reader",
+    "run": "^TestSourcePageRecentChecks$"
+  },
+  {
+    "name": "source checks are newest first",
+    "file": "internal/reader/fetch_dashboard.go",
+    "before": "ORDER BY at DESC,id DESC LIMIT ?",
+    "after": "ORDER BY at,id LIMIT ?",
+    "package": "./internal/reader",
+    "run": "^TestSourcePageRecentChecks$"
+  },
+  {
+    "name": "a quiet source has gone a month without stories",
+    "file": "internal/reader/fetch_dashboard.go",
+    "before": "now.Sub(time.Unix(f.Newest, 0)) > quietAfterDays*24*time.Hour",
+    "after": "now.Sub(time.Unix(f.Newest, 0)) > 0",
+    "package": "./internal/reader",
+    "run": "^TestFetchHealth$"
   }
 ]
