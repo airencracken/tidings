@@ -4,6 +4,13 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.26.1
+
+Fixes two of 0.26.0's new tests, which occasionally failed on random
+inputs where rounding moved a chart's edge by a hundredth of a percent.
+Tidings itself is unchanged; this matters only if you build it with its
+tests, such as Gentoo's `test` USE flag.
+
 ## 0.26.0
 
 **Your reading** draws your history as charts instead of lists. A bar
