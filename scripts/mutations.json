@@ -3531,7 +3531,7 @@
     "name": "the upgrade regroup runs once",
     "file": "internal/reader/store.go",
     "before": "if err == nil && version < 27 && !fresh {",
-    "after": "if err == nil && version <= 27 && !fresh {",
+    "after": "if err == nil && version <= 28 && !fresh {",
     "package": "./internal/reader",
     "run": "^TestStoryGroupsRegroupOnceOnUpgrade$"
   },
@@ -3806,5 +3806,133 @@
     "after": "\t\tif slices.Contains(right, number) && b[number] {",
     "package": "./internal/reader",
     "run": "^TestCompatibleQualifiers$"
+  },
+  {
+    "name": "a story counts as partial below its share of the declared words",
+    "file": "internal/reader/article_partial.go",
+    "before": "return float64(words) < partialShare*float64(d.Words)",
+    "after": "return float64(words) <= float64(d.Words)/4",
+    "package": "./internal/reader",
+    "run": "^TestIsPartial$"
+  },
+  {
+    "name": "without a word count, a story marked not free is partial",
+    "file": "internal/reader/article_partial.go",
+    "before": "\treturn d.Paywalled\n}",
+    "after": "\treturn false\n}",
+    "package": "./internal/reader",
+    "run": "^TestIsPartial$"
+  },
+  {
+    "name": "a paywalled part marks the story paywalled",
+    "file": "internal/reader/article_partial.go",
+    "before": "\t\t\t\t\tif m, ok := part.(map[string]any); ok && jsonFalse(m[\"isAccessibleForFree\"]) {",
+    "after": "\t\t\t\t\tif m, ok := part.(map[string]any); ok && !jsonFalse(m[\"isAccessibleForFree\"]) {",
+    "package": "./internal/reader",
+    "run": "^TestReadDeclaredLength$"
+  },
+  {
+    "name": "only article types give a word count",
+    "file": "internal/reader/article_partial.go",
+    "before": "\t\tif isArticleType(v[\"@type\"]) {",
+    "after": "\t\tif true {",
+    "package": "./internal/reader",
+    "run": "^TestReadDeclaredLength$"
+  },
+  {
+    "name": "structured data reading stops at its depth limit",
+    "file": "internal/reader/article_partial.go",
+    "before": "\tif depth > maxLengthDepth || d.objs > maxLengthObjects {",
+    "after": "\tif d.objs > maxLengthObjects {",
+    "package": "./internal/reader",
+    "run": "^TestReadDeclaredLengthBounds$"
+  },
+  {
+    "name": "a pitch block never reaches the story's first line",
+    "file": "internal/reader/article_partial.go",
+    "before": "paragraphs(block.Parent) <= maxPitchParagraphs && !contains(block.Parent, first) {",
+    "after": "paragraphs(block.Parent) <= maxPitchParagraphs && (first != nil || first == nil) {",
+    "package": "./internal/reader",
+    "run": "^TestDropSubscriptionPitch$"
+  },
+  {
+    "name": "a pitch link must be the whole of its paragraph",
+    "file": "internal/reader/article_partial.go",
+    "before": "\t\tif block == nil || block == root || strings.TrimSpace(nodeText(block)) != strings.TrimSpace(nodeText(link)) {",
+    "after": "\t\tif block == nil || block == root {",
+    "package": "./internal/reader",
+    "run": "^TestDropSubscriptionPitch$"
+  },
+  {
+    "name": "the pitch is dropped from fetched stories",
+    "file": "internal/reader/articles.go",
+    "before": "\tmarkup, _ = dropSubscriptionPitch(markup)\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestFetchArticleMarksOpeningsAndDropsPitch$"
+  },
+  {
+    "name": "a missing story says nothing about its publisher",
+    "file": "internal/reader/article_partial.go",
+    "before": "\t\tcase http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusUnavailableForLegalReasons:",
+    "after": "\t\tcase http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusUnavailableForLegalReasons, http.StatusNotFound:",
+    "package": "./internal/reader",
+    "run": "^TestFetchOutcome$"
+  },
+  {
+    "name": "a source label counts only fetches since its last whole story",
+    "file": "internal/reader/article_partial.go",
+    "before": "\tif i := strings.LastIndex(results, outcomeWhole); i >= 0 {",
+    "after": "\tif i := strings.Index(results, outcomeWhole); i >= 0 {",
+    "package": "./internal/reader",
+    "run": "^TestSourceFetchLabel$"
+  },
+  {
+    "name": "a source keeps only its last few outcomes",
+    "file": "internal/reader/article_partial.go",
+    "before": "article_results=substr(article_results||?,-?)",
+    "after": "article_results=substr(article_results||?,1,?)",
+    "package": "./internal/reader",
+    "run": "^TestRecordArticleOutcomeKeepsTheLastFew$"
+  },
+  {
+    "name": "fetch outcomes are recorded on the source",
+    "file": "internal/reader/articles.go",
+    "before": "\tif recordErr := a.Store.recordArticleOutcome(context.WithoutCancel(ctx), entry.FeedID, fetchOutcome(article, err)); recordErr != nil {",
+    "after": "\tif recordErr := error(nil); recordErr != nil {",
+    "package": "./internal/reader",
+    "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
+  },
+  {
+    "name": "Read here skips sources that refuse fetches",
+    "file": "internal/reader/articles.go",
+    "before": "\t\tif labeled[0].SourceFetch == sourceRefusesFetch {",
+    "after": "\t\tif labeled[0].SourceFetch == \"never\" {",
+    "package": "./internal/reader",
+    "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
+  },
+  {
+    "name": "a whole copy keeps no declared length",
+    "file": "internal/reader/articles.go",
+    "before": "\tif a.Partial {\n\t\tdeclared = a.DeclaredWords",
+    "after": "\tif true {\n\t\tdeclared = a.DeclaredWords",
+    "package": "./internal/reader",
+    "run": "^TestPartialFlagSurvivesExportAndRestore$"
+  },
+  {
+    "name": "only short feed copies are called summaries",
+    "file": "internal/reader/article_partial.go",
+    "before": "len(strings.Fields(readerText(e.Body, 8000))) < excerptWords",
+    "after": "len(strings.Fields(readerText(e.Body, 8000))) >= 0",
+    "package": "./internal/reader",
+    "run": "^TestFeedSummaryNoticeOnlyForShortCopies$"
+  },
+  {
+    "name": "schema 28 regroups stores upgraded from 27",
+    "file": "internal/reader/store.go",
+    "before": "\tif err == nil && version < 28 && version >= 27 && !fresh {",
+    "after": "\tif err == nil && version < 28 && version >= 99 && !fresh {",
+    "package": "./internal/reader",
+    "run": "^TestPartialCopyMigrationAndRegroup$"
   }
 ]

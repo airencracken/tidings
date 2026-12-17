@@ -212,7 +212,11 @@ func (s *Store) RestorePersonal(ctx context.Context, u User, data Export) error 
 			return err
 		}
 		if inserted > 0 && e.FullStory {
-			_, err = tx.ExecContext(ctx, "INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched) VALUES(?,?,?,?,?) ON CONFLICT(user_id,entry_id) DO NOTHING", u.ID, id, e.Body, articleHTML(e.BodyHTML, e.URL, func(address string) string { return address }), time.Now().Unix())
+			declared := 0
+			if e.PartialStory && e.DeclaredWords > 0 && e.DeclaredWords <= 500000 {
+				declared = e.DeclaredWords
+			}
+			_, err = tx.ExecContext(ctx, "INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched,partial,declared_words) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,entry_id) DO NOTHING", u.ID, id, e.Body, articleHTML(e.BodyHTML, e.URL, func(address string) string { return address }), time.Now().Unix(), e.PartialStory, declared)
 			if err != nil {
 				return err
 			}

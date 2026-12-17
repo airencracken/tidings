@@ -88,7 +88,7 @@ var migrationV25 string
 //go:embed migration_v26.sql
 var migrationV26 string
 
-const currentSchema = 27
+const currentSchema = 28
 
 type addedColumn struct{ name, definition string }
 
@@ -154,6 +154,19 @@ var readingDashboardColumns = []addedColumn{
 // a story read once they reach its end is on unless they turn it off.
 var readingOptionColumns = []addedColumn{
 	{"auto_read", "INTEGER NOT NULL DEFAULT 1 CHECK(auto_read IN(0,1))"},
+}
+
+// articleCopyColumns note a fetched copy the publisher sent only part of,
+// and the length the publisher gave for the whole story (schema 28).
+var articleCopyColumns = []addedColumn{
+	{"partial", "INTEGER NOT NULL DEFAULT 0 CHECK(partial IN(0,1))"},
+	{"declared_words", "INTEGER NOT NULL DEFAULT 0 CHECK(declared_words>=0)"},
+}
+
+// feedArticleColumns keep a source's last few full-story fetch outcomes,
+// one letter each, with no record of who fetched (schema 28).
+var feedArticleColumns = []addedColumn{
+	{"article_results", "TEXT NOT NULL DEFAULT '' CHECK(length(article_results)<=5 AND replace(replace(replace(article_results,'w',''),'p',''),'x','')='')"},
 }
 
 var joinOptionColumns = []addedColumn{
@@ -409,6 +422,17 @@ END;`)
 		err = addMissingColumns(tx, "reading_options", readingOptionColumns)
 	}
 	if err == nil && version < 27 && !fresh {
+		err = regroupRecentStories(context.Background(), tx)
+	}
+	// Schema 28 notes partial copies, and regroups recent stories once more
+	// now that amounts such as "$2B" and "$2 billion" match.
+	if err == nil && version < 28 {
+		err = addMissingColumns(tx, "article_copies", articleCopyColumns)
+	}
+	if err == nil && version < 28 {
+		err = addMissingColumns(tx, "feeds", feedArticleColumns)
+	}
+	if err == nil && version < 28 && version >= 27 && !fresh {
 		err = regroupRecentStories(context.Background(), tx)
 	}
 	if err == nil && fresh {
@@ -689,6 +713,9 @@ func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool
 	}
 	if f.View == interestView {
 		entries, err := s.recommendations(ctx, uid, f, time.Now())
+		if err == nil {
+			err = s.attachSourceFetchLabels(ctx, entries)
+		}
 		return entries, false, err
 	}
 	q, params := entriesQuery(uid, f)
@@ -721,7 +748,11 @@ func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool
 		// from which the reader followed Previous.
 		more = len(out) > 0
 	}
-	return out, more, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, false, err
+	}
+	rows.Close()
+	return out, more, s.attachSourceFetchLabels(ctx, out)
 }
 
 // entriesQuery builds the query for one page of a reading shelf. It is
@@ -779,11 +810,14 @@ func readEntry(ctx context.Context, db entryQueryer, uid, id int64) (Entry, erro
 	if err == nil {
 		e.Topics = decodeTopics(topics)
 		var body, rich string
-		copyErr := db.QueryRowContext(ctx, "SELECT body,body_html FROM article_copies WHERE user_id=? AND entry_id=?", uid, id).Scan(&body, &rich)
+		var partial bool
+		var declared int
+		copyErr := db.QueryRowContext(ctx, "SELECT body,body_html,partial,declared_words FROM article_copies WHERE user_id=? AND entry_id=?", uid, id).Scan(&body, &rich, &partial, &declared)
 		if copyErr == nil {
 			e.articleBlocked = isArticleDenial(body)
 			if !e.articleBlocked {
 				e.Body, e.BodyHTML, e.FullStory = body, rich, true
+				e.PartialStory, e.DeclaredWords = partial, declared
 			}
 		} else if copyErr != sql.ErrNoRows {
 			return Entry{}, copyErr
@@ -1130,8 +1164,8 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
               ON CONFLICT(user_id,entry_id,kind) DO NOTHING`, f.ID, e.Key, e.URL); err != nil {
 				return err
 			}
-			if _, err = tx.ExecContext(ctx, `INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched)
-              SELECT c.user_id,real.id,c.body,c.body_html,c.fetched FROM entries own
+			if _, err = tx.ExecContext(ctx, `INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched,partial,declared_words)
+              SELECT c.user_id,real.id,c.body,c.body_html,c.fetched,c.partial,c.declared_words FROM entries own
               JOIN article_copies c ON c.entry_id=own.id AND c.user_id=own.import_owner
               JOIN entries real ON real.feed_id=own.feed_id AND real.key=own.original_key AND real.url=own.url AND real.import_owner IS NULL
               WHERE own.feed_id=? AND own.original_key=? AND own.url=?
@@ -1272,14 +1306,14 @@ func (s *Store) Export(ctx context.Context, u User) (Export, error) {
 		return out, err
 	}
 	// The export includes only personally marked stories and subscribed sources.
-	rows, err := tx.QueryContext(ctx, `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,coalesce(c.body,e.body),coalesce(c.body_html,e.body_html),e.image_url,e.published,st.read,st.saved,st.skipped,f.title,c.entry_id IS NOT NULL FROM states st JOIN entries e ON e.id=st.entry_id JOIN feeds f ON f.id=e.feed_id LEFT JOIN article_copies c ON c.entry_id=e.id AND c.user_id=st.user_id WHERE st.user_id=? ORDER BY e.id`, u.ID)
+	rows, err := tx.QueryContext(ctx, `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,coalesce(c.body,e.body),coalesce(c.body_html,e.body_html),e.image_url,e.published,st.read,st.saved,st.skipped,f.title,c.entry_id IS NOT NULL,coalesce(c.partial,0),coalesce(c.declared_words,0) FROM states st JOIN entries e ON e.id=st.entry_id JOIN feeds f ON f.id=e.feed_id LEFT JOIN article_copies c ON c.entry_id=e.id AND c.user_id=st.user_id WHERE st.user_id=? ORDER BY e.id`, u.ID)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var e Entry
-		if err = rows.Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &e.FullStory); err != nil {
+		if err = rows.Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &e.FullStory, &e.PartialStory, &e.DeclaredWords); err != nil {
 			return out, err
 		}
 		out.Stories = append(out.Stories, e)

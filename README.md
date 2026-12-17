@@ -171,6 +171,18 @@ Under **Your account → Reading preferences**, you can also have **Read here**
 fetch a full story automatically. If the publisher cannot return a full story,
 the feed copy stays available.
 
+Tidings tells you when you have not got the whole story. Many publishers send
+readers who are not signed in only a story's opening; when the page itself
+says the story is longer, or marks it for subscribers, the end of the text
+says **This is only the opening**, how much arrived, and links to the rest on
+the publisher's site. A short feed summary says **This is the feed's
+summary** at its end instead. A story with neither note is the whole story.
+Subscription pitches ("Subscribe now") are left out of fetched text. When a
+source's recent full stories all arrived cut short or were refused, its
+stories carry an **Opening only** or **Summary only** label on the shelves and
+its source page explains why; one whole story clears the label. Tidings
+records only how each fetch went for the source, not who fetched it.
+
 When you reach the end of a story and it has been on screen for a few
 seconds, Tidings marks it read and says so at the foot of the page, with
 **Mark unread** beside it to undo that without leaving the story. Time in a

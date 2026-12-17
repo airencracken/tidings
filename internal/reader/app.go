@@ -222,7 +222,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		return nil, err
 	}
 	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 2), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, ctx: ctx, mux: http.NewServeMux()}
-	funcs := template.FuncMap{"calendarSize": calendarSize, "autoReadSeconds": func() int { return storyAutoReadSeconds }, "storyCoverage": storyCoverage, "versionsBeyond": versionsBeyond, "storyStackShown": func() int { return storyStackShown }, "readingSection": readingSectionView, "readingRow": readingRowView, "backLabel": backLabel, "episodeClock": clock, "speeds": func() []int { return listeningSpeeds }, "speedLabel": speedLabel, "speedValue": func(percent int) string { return strings.TrimSuffix(speedLabel(percent), "x") }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
+	funcs := template.FuncMap{"calendarSize": calendarSize, "partialStoryNote": partialStoryNote, "excerptOnly": excerptOnly, "sourceFetchBadge": sourceFetchBadge, "sourceFetchHint": sourceFetchHint, "autoReadSeconds": func() int { return storyAutoReadSeconds }, "storyCoverage": storyCoverage, "versionsBeyond": versionsBeyond, "storyStackShown": func() int { return storyStackShown }, "readingSection": readingSectionView, "readingRow": readingRowView, "backLabel": backLabel, "episodeClock": clock, "speeds": func() []int { return listeningSpeeds }, "speedLabel": speedLabel, "speedValue": func(percent int) string { return strings.TrimSuffix(speedLabel(percent), "x") }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
 		"themePicker": func() template.HTML { return ui.ThemePicker(true) },
 		"palettes":    ui.Palettes,
 		"uploadLimit": func(name string) string {
@@ -1024,6 +1024,12 @@ func (a *App) story(w http.ResponseWriter, r *http.Request) {
 // link" panel after a create, and opens it.
 func (a *App) renderStory(w http.ResponseWriter, r *http.Request, e Entry, status int, adjust func(*sharelink.Form, *shareLinkView)) {
 	id := e.ID
+	labeled := []Entry{e}
+	if err := a.Store.attachSourceFetchLabels(r.Context(), labeled); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	e = labeled[0]
 	follow, err := storyFollowForEntry(r.Context(), a.Store.DB, current(r).User.ID, id)
 	if err != nil {
 		a.fail(w, r, err)

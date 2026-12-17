@@ -276,7 +276,10 @@ db.commit()
   await page.goto(origin+'/story/1');assert.equal(await page.locator('.reader-body img').count(),0);
   assert.equal(await page.locator('[data-fetch-status]').count(),0);
   assert.equal(await page.locator('.reading-paper header a.button').count(),0);
-  assert.equal(await page.getByRole('button',{name:'Get full story',exact:true}).count(),1);
+  // A feed summary offers the fetch in the header and again where its text ends.
+  assert.equal(await page.locator('.reading-paper header').getByRole('button',{name:'Get full story',exact:true}).count(),1);
+  assert.equal(await page.locator('.story-partial').getByRole('button',{name:'Get full story',exact:true}).count(),1);
+  assert.equal(await page.getByRole('heading',{name:'This is the feed’s summary',exact:true}).count(),1);
   await page.goto(origin+'/');
   assert.equal(await page.locator('.story-row').count(),30);
   await act(page.getByRole('link',{name:'Next page',exact:true}), 'click');

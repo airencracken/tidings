@@ -16,6 +16,9 @@ type sourceDetail struct {
 	Feed
 	Following bool
 	Household bool
+	// FullStories labels a source whose full stories arrive cut short or
+	// not at all; see sourceFetchLabel.
+	FullStories string
 }
 
 const sourceFollowing = `EXISTS(SELECT 1 FROM subscriptions s WHERE s.user_id=viewer.id AND s.feed_id=f.id)`
@@ -28,7 +31,7 @@ func (s *Store) sourceDetails(ctx context.Context, user, id int64, household boo
 	var detail sourceDetail
 	var tags string
 	err := s.DB.QueryRowContext(ctx, `WITH viewer(id) AS (VALUES (?))
-SELECT f.id,f.url,f.title,f.checked,f.next_check,f.error,`+movedSuggestion+`,`+sourceFollowing+`,`+sourceHousehold+`,
+SELECT f.id,f.url,f.title,f.checked,f.next_check,f.error,`+movedSuggestion+`,`+sourceFollowing+`,`+sourceHousehold+`,f.article_results,
  CASE WHEN ? THEN (SELECT json_group_array(tag) FROM (
    SELECT tag FROM household_tags t WHERE t.feed_id=f.id ORDER BY t.position,t.tag
  )) ELSE (SELECT json_group_array(tag) FROM (
@@ -36,10 +39,11 @@ SELECT f.id,f.url,f.title,f.checked,f.next_check,f.error,`+movedSuggestion+`,`+s
  )) END
 FROM feeds f CROSS JOIN viewer WHERE f.id=? AND `+visibleSource, user, household, id).
 		Scan(&detail.ID, &detail.URL, &detail.Title, &detail.Checked, &detail.NextCheck, &detail.Error, &detail.MovedTo,
-			&detail.Following, &detail.Household, &tags)
+			&detail.Following, &detail.Household, &detail.FullStories, &tags)
 	if err != nil {
 		return sourceDetail{}, err
 	}
+	detail.FullStories = sourceFetchLabel(detail.FullStories)
 	return detail, json.Unmarshal([]byte(tags), &detail.Tags)
 }
 

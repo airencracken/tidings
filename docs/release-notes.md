@@ -10,8 +10,31 @@ Story grouping reads amounts the way publishers write them: "$2B",
 "$2bn", "$2 billion" and even "$2 bilion" are one amount, so coverage of
 the same fine or deal is stacked together. Before, a headline giving
 "$2B" and one giving "$2 billion" were kept apart because their numbers
-seemed to differ. Recent stories already on your shelves are regrouped the
-next time their sources are fetched.
+seemed to differ. Upgrading regroups your newest 4,000 stories with the
+new matching.
+
+Tidings now tells you when you have not got the whole story. Many
+publishers send readers who are not signed in only a story's opening and a
+subscription pitch, which Tidings used to show as if it were the whole
+story, pitch and all. When the publisher's page says the story is longer, or
+marks it for subscribers, the end of the text now says **This is only the
+opening**, how many of the story's words arrived, and links to the rest. A
+story shown from the feed's short summary says **This is the feed's
+summary**, with **Get full story** and a link to the original. A story with
+neither note is the whole story. Subscription pitches are left out of
+fetched text.
+
+A source whose recent full stories all arrived cut short, or were refused,
+labels its stories **Opening only** or **Summary only** on the shelves, and
+its source page explains why. One whole story clears the label. For a source
+that refuses fetches, **Read here** opens the feed's summary at once instead
+of waiting for the refusal. Tidings keeps only the last five outcomes for
+each source, with no record of who fetched.
+
+For the person who runs the server: this release upgrades the database to
+schema 28, which adds three columns and regroups recent stories. Back up the
+stopped data directory before upgrading; an older binary cannot open the
+upgraded database.
 
 ## 0.26.1
 

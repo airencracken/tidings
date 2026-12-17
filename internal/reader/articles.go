@@ -21,67 +21,88 @@ import (
 const maxArticleBytes = 2 << 20
 
 func (f *Fetcher) Article(ctx context.Context, raw string) (string, string, error) {
+	article, err := f.fetchArticle(ctx, raw)
+	return article.Text, article.HTML, err
+}
+
+// fetchArticle fetches a story's page, extracts the story, leaves out
+// subscription pitches, and notes when the publisher sent only part of it.
+func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle, error) {
 	address, err := WebURL(CleanArticleURL(raw))
 	if err != nil {
-		return "", "", err
+		return fetchedArticle{}, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return "", "", err
+		return fetchedArticle{}, err
 	}
 	req.Header.Set("User-Agent", "Tidings (+https://github.com/airencracken/tidings)")
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	res, err := f.Client.Do(req)
 	if err != nil {
-		return "", "", err
+		return fetchedArticle{}, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return "", "", &publisherError{Status: res.StatusCode}
+		return fetchedArticle{}, &publisherError{Status: res.StatusCode}
 	}
 	kind, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	if kind != "text/html" && kind != "application/xhtml+xml" {
-		return "", "", errArticleType
+		return fetchedArticle{}, errArticleType
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, maxArticleBytes+1))
 	if err != nil {
-		return "", "", err
+		return fetchedArticle{}, err
 	}
 	if len(data) > maxArticleBytes {
-		return "", "", errArticleTooLarge
+		return fetchedArticle{}, errArticleTooLarge
 	}
 	if isArticleDenial(readerText(string(data), 1024)) {
-		return "", "", errArticleBlocked
+		return fetchedArticle{}, errArticleBlocked
 	}
 	reader, err := charset.NewReader(bytes.NewReader(data), res.Header.Get("Content-Type"))
 	if err != nil {
-		return "", "", err
+		return fetchedArticle{}, err
 	}
 	parser := readability.NewParser()
 	parser.MaxElemsToParse = 12000
 	article, err := parser.Parse(reader, res.Request.URL)
 	if err != nil {
-		return "", "", fmt.Errorf("%w: %w", errArticleParse, err)
+		return fetchedArticle{}, fmt.Errorf("%w: %w", errArticleParse, err)
 	}
 	var rich bytes.Buffer
 	if err = article.RenderHTML(&rich); err != nil {
-		return "", "", err
+		return fetchedArticle{}, err
 	}
 	if rich.Len() > maxArticleHTML {
-		return "", "", errArticleTooLarge
+		return fetchedArticle{}, errArticleTooLarge
 	}
 	markup := articleHTML(rich.String(), res.Request.URL.String(), func(address string) string { return address })
+	markup, _ = dropSubscriptionPitch(markup)
 	text := readerText(markup, 64000)
 	if strings.TrimSpace(text) == "" {
-		return "", "", errArticleEmpty
+		return fetchedArticle{}, errArticleEmpty
 	}
-	return text, markup, nil
+	declared := readDeclaredLength(data)
+	words := len(strings.Fields(text))
+	return fetchedArticle{Text: text, HTML: markup, Words: words, DeclaredWords: declared.Words, Partial: isPartial(words, declared)}, nil
 }
 
 func (s *Store) saveArticle(ctx context.Context, uid, id int64, body, rich string) error {
-	result, err := s.DB.ExecContext(ctx, `INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched)
- SELECT ?,e.id,?,?,? FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND `+readableStory+`
- ON CONFLICT(user_id,entry_id) DO UPDATE SET body=excluded.body,body_html=excluded.body_html,fetched=excluded.fetched`, uid, body, rich, time.Now().Unix(), uid, id, uid, uid, uid)
+	return s.saveArticleCopy(ctx, uid, id, fetchedArticle{Text: body, HTML: rich})
+}
+
+// saveArticleCopy keeps a member's fetched copy of a story, with whether
+// the publisher sent only part of it and how much.
+func (s *Store) saveArticleCopy(ctx context.Context, uid, id int64, a fetchedArticle) error {
+	declared := 0
+	if a.Partial {
+		declared = a.DeclaredWords
+	}
+	result, err := s.DB.ExecContext(ctx, `INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched,partial,declared_words)
+ SELECT ?,e.id,?,?,?,?,? FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND `+readableStory+`
+ ON CONFLICT(user_id,entry_id) DO UPDATE SET body=excluded.body,body_html=excluded.body_html,fetched=excluded.fetched,partial=excluded.partial,declared_words=excluded.declared_words`,
+		uid, a.Text, a.HTML, time.Now().Unix(), a.Partial, declared, uid, id, uid, uid, uid)
 	if err != nil {
 		return err
 	}
@@ -120,6 +141,19 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 		http.Redirect(w, r, location, http.StatusSeeOther)
 		return
 	}
+	// Reading a story from a source that refuses fetches would only wait
+	// for the refusal; Get full story still tries, in case it has changed.
+	if auto {
+		labeled := []Entry{entry}
+		if err := a.Store.attachSourceFetchLabels(r.Context(), labeled); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		if labeled[0].SourceFetch == sourceRefusesFetch {
+			http.Redirect(w, r, location, http.StatusSeeOther)
+			return
+		}
+	}
 	if a.config.Demo {
 		a.render(w, r, page{Title: entry.Title, Kind: "story", Story: entry, Error: "Full-story fetching is available in your own instance."}, http.StatusOK)
 		return
@@ -141,7 +175,10 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 		a.render(w, r, page{Title: entry.Title, Kind: "story", Story: entry, Error: "Could not fetch the full story. Try again later."}, http.StatusServiceUnavailable)
 		return
 	}
-	body, rich, err := a.Fetcher.Article(ctx, entry.URL)
+	article, err := a.Fetcher.fetchArticle(ctx, entry.URL)
+	if recordErr := a.Store.recordArticleOutcome(context.WithoutCancel(ctx), entry.FeedID, fetchOutcome(article, err)); recordErr != nil {
+		slog.Warn("could not record full-story outcome", "story_id", id, "error", recordErr)
+	}
 	if err != nil {
 		message, reason, upstreamStatus := articleFailure(err)
 		publisher, _ := url.Parse(entry.URL)
@@ -157,7 +194,7 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 		a.render(w, r, page{Title: entry.Title, Kind: "story", Story: entry, Error: message}, http.StatusBadGateway)
 		return
 	}
-	if err = a.Store.saveArticle(ctx, current(r).User.ID, id, body, rich); errors.Is(err, sql.ErrNoRows) {
+	if err = a.Store.saveArticleCopy(ctx, current(r).User.ID, id, article); errors.Is(err, sql.ErrNoRows) {
 		a.problem(w, r, http.StatusNotFound, "", nil)
 		return
 	} else if err != nil {

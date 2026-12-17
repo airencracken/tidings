@@ -23,14 +23,21 @@ const MaxFeedBytes = 4 << 20
 const MaxEntries = 1000
 
 type Entry struct {
-	ID             int64  `json:"id"`
-	FeedID         int64  `json:"feed_id"`
-	Key            string `json:"key"`
-	Title          string `json:"title"`
-	URL            string `json:"url"`
-	Body           string `json:"body"`
-	BodyHTML       string `json:"body_html,omitempty"`
-	FullStory      bool   `json:"full_story,omitempty"`
+	ID        int64  `json:"id"`
+	FeedID    int64  `json:"feed_id"`
+	Key       string `json:"key"`
+	Title     string `json:"title"`
+	URL       string `json:"url"`
+	Body      string `json:"body"`
+	BodyHTML  string `json:"body_html,omitempty"`
+	FullStory bool   `json:"full_story,omitempty"`
+	// PartialStory marks a fetched copy the publisher sent only the opening
+	// of; DeclaredWords is the length the publisher gave for the whole.
+	PartialStory  bool `json:"partial_story,omitempty"`
+	DeclaredWords int  `json:"declared_words,omitempty"`
+	// SourceFetch labels a story whose source sends only openings or
+	// refuses full-story fetches; see sourceFetchLabel.
+	SourceFetch    string `json:"-"`
 	articleBlocked bool
 	ImageURL       string `json:"image_url,omitempty"`
 	Published      int64  `json:"published"`

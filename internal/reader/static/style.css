@@ -178,6 +178,9 @@ html[data-page-width="full"] { --page-width: 100vw; }
 .story-stack { --stack-layer: color-mix(in srgb, var(--line) 30%, var(--paper)); box-shadow: 0 8px 0 -5px var(--stack-layer), 0 8px 0 -4px var(--line); margin-bottom: 8px; }
 .story-stack[data-stack="2"] { box-shadow: 0 8px 0 -5px var(--stack-layer), 0 8px 0 -4px var(--line), 0 16px 0 -11px var(--stack-layer), 0 16px 0 -10px var(--line); margin-bottom: 16px; }
 .story-meta > .story-coverage-count { background: var(--soft); color: var(--ink); padding: 2px 8px; border-radius: 3px; font-weight: 650; }
+/* A source that sends only openings or refuses fetches: a text label, with
+   a dashed outline so it reads apart from the coverage count. */
+.story-meta > .source-fetch-badge { color: var(--muted); padding: 1px 7px; border: 1px dashed var(--muted); border-radius: 3px; }
 .story-coverage { margin: 0 0 18px; padding: 12px 16px; background: var(--soft); border-radius: 7px; font-size: 14px; }
 .story-coverage ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .story-coverage li { overflow-wrap: anywhere; }
@@ -217,6 +220,15 @@ html[data-page-width="full"] { --page-width: 100vw; }
 .source-move { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: var(--comfy-radius-small); background: var(--soft); }
 .source-move p { margin: 0 0 8px; font-size: 14px; }
 .source-move .feed-url { display: inline; font-size: inherit; }
+.source-fetch-note { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--muted); border-radius: var(--comfy-radius-small); background: var(--soft); font-size: 14px; }
+/* The end of a story that is not the whole story says so where the reader
+   would otherwise think they had finished. */
+.story-partial { margin: 28px 0 0; padding: 16px 18px; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: var(--comfy-radius-small); background: var(--soft); }
+.story-partial h2 { margin: 0 0 6px; font-size: 1.15em; }
+.story-partial p { margin: 0 0 12px; }
+.story-partial p:last-child { margin-bottom: 0; }
+.story-partial-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.story-partial-actions form { margin: 0; }
 .feed-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
 .feed-tags span { font-size: 12px; background: var(--soft); padding: 2px 8px; border-radius: 3px; }
 .tag-editor { font-size: 13px; margin-top: 12px; }
