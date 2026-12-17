@@ -3898,16 +3898,8 @@
   {
     "name": "fetch outcomes are recorded on the source",
     "file": "internal/reader/articles.go",
-    "before": "\tif recordErr := a.Store.recordArticleOutcome(context.WithoutCancel(ctx), entry.FeedID, fetchOutcome(article, err)); recordErr != nil {",
+    "before": "\tif recordErr := a.Store.recordArticleOutcome(context.WithoutCancel(ctx), entry.FeedID, fetchOutcome(article, err), time.Now()); recordErr != nil {",
     "after": "\tif recordErr := error(nil); recordErr != nil {",
-    "package": "./internal/reader",
-    "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
-  },
-  {
-    "name": "Read here skips sources that refuse fetches",
-    "file": "internal/reader/articles.go",
-    "before": "\t\tif labeled[0].SourceFetch == sourceRefusesFetch {",
-    "after": "\t\tif labeled[0].SourceFetch == \"never\" {",
     "package": "./internal/reader",
     "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
   },
@@ -4062,5 +4054,37 @@
     "after": "now.Sub(time.Unix(f.Newest, 0)) > 0",
     "package": "./internal/reader",
     "run": "^TestFetchHealth$"
+  },
+  {
+    "name": "Read here retries a refusing source after a day",
+    "file": "internal/reader/article_partial.go",
+    "before": "now.Sub(time.Unix(tried, 0)) < refusedRetry, nil",
+    "after": "true, nil",
+    "package": "./internal/reader",
+    "run": "^TestAutoFetchSkipped$"
+  },
+  {
+    "name": "Read here skips only sources that refuse",
+    "file": "internal/reader/article_partial.go",
+    "before": "return sourceFetchLabel(results) == sourceRefusesFetch && now",
+    "after": "return sourceFetchLabel(results) != \"\" && now",
+    "package": "./internal/reader",
+    "run": "^TestAutoFetchSkipped$"
+  },
+  {
+    "name": "each full-story try records when it happened",
+    "file": "internal/reader/article_partial.go",
+    "before": "substr(article_results||?,-?),article_tried=? WHERE id=?`, outcome, recentOutcomes, now.Unix(), feedID)",
+    "after": "substr(article_results||?,-?),article_tried=article_tried+0*? WHERE id=?`, outcome, recentOutcomes, now.Unix(), feedID)",
+    "package": "./internal/reader",
+    "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
+  },
+  {
+    "name": "Read here waits for a day before retrying",
+    "file": "internal/reader/articles.go",
+    "before": "\t\tif skip {\n\t\t\thttp.Redirect(w, r, location, http.StatusSeeOther)",
+    "after": "\t\tif false && skip {\n\t\t\thttp.Redirect(w, r, location, http.StatusSeeOther)",
+    "package": "./internal/reader",
+    "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
   }
 ]

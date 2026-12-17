@@ -196,7 +196,9 @@ summary** at its end instead. A story with neither note is the whole story.
 Subscription pitches ("Subscribe now") are left out of fetched text. When a
 source's recent full stories all arrived cut short or were refused, its
 stories carry an **Opening only** or **Summary only** label on the shelves and
-its source page explains why; one whole story clears the label. Tidings
+its source page explains why; one whole story clears the label. **Read here**
+skips fetches a source refused, but tries once a day so a publisher that
+recovers gets its label cleared. Tidings
 records only how each fetch went for the source, not who fetched it.
 
 When you reach the end of a story and it has been on screen for a few

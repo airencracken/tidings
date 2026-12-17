@@ -142,14 +142,15 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 		return
 	}
 	// Reading a story from a source that refuses fetches would only wait
-	// for the refusal; Get full story still tries, in case it has changed.
+	// for the refusal, so Read here tries such a source once a day; Get
+	// full story always tries, in case it has changed.
 	if auto {
-		labeled := []Entry{entry}
-		if err := a.Store.attachSourceFetchLabels(r.Context(), labeled); err != nil {
+		skip, err := a.Store.autoFetchSkipped(r.Context(), entry.FeedID, time.Now())
+		if err != nil {
 			a.fail(w, r, err)
 			return
 		}
-		if labeled[0].SourceFetch == sourceRefusesFetch {
+		if skip {
 			http.Redirect(w, r, location, http.StatusSeeOther)
 			return
 		}
@@ -176,7 +177,7 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 		return
 	}
 	article, err := a.Fetcher.fetchArticle(ctx, entry.URL)
-	if recordErr := a.Store.recordArticleOutcome(context.WithoutCancel(ctx), entry.FeedID, fetchOutcome(article, err)); recordErr != nil {
+	if recordErr := a.Store.recordArticleOutcome(context.WithoutCancel(ctx), entry.FeedID, fetchOutcome(article, err), time.Now()); recordErr != nil {
 		slog.Warn("could not record full-story outcome", "story_id", id, "error", recordErr)
 	}
 	if err != nil {

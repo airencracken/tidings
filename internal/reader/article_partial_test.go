@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"testing/quick"
+	"time"
 )
 
 // openingPage is shaped like a metered publisher's page: structured data
@@ -280,7 +281,7 @@ func TestRecordArticleOutcomeKeepsTheLastFew(t *testing.T) {
 		return r
 	}
 	for _, outcome := range []string{"w", "", "p", "p", "x", "p", "p", ""} {
-		if err := s.recordArticleOutcome(t.Context(), feed.ID, outcome); err != nil {
+		if err := s.recordArticleOutcome(t.Context(), feed.ID, outcome, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -341,8 +342,8 @@ func TestPartialStoriesOnTheStoryPageAndShelves(t *testing.T) {
 	if strings.Contains(shelf(), "source-fetch-badge") || strings.Contains(h.request(2, "GET", path, nil).Body.String(), "story-partial") {
 		t.Error("a whole story did not clear the label and the notice")
 	}
-	// Refusals label the source too; then the story page offers no fetch it
-	// cannot win, and Read here skips the wait.
+	// Refusals label the source too; then Read here skips the wait for a
+	// day, and the story page says Tidings will try again.
 	status = http.StatusForbidden
 	for range 2 {
 		h.request(2, "POST", path+"/fetch", nil)
@@ -354,7 +355,8 @@ func TestPartialStoriesOnTheStoryPageAndShelves(t *testing.T) {
 		t.Fatal(err)
 	}
 	story := h.request(2, "GET", path, nil).Body.String()
-	if !strings.Contains(story, "This is the feed’s summary") || !strings.Contains(story, "refuses full-story fetches") {
+	if !strings.Contains(story, "This is the feed’s summary") || !strings.Contains(story, "refused recent full-story fetches") ||
+		!strings.Contains(story, "Tidings tries again by itself once a day") || !strings.Contains(story, `<button class="button secondary">Get full story</button>`) {
 		t.Error("the story page does not say the summary is all there is")
 	}
 	if h.request(2, "POST", "/account/auto-fetch", url.Values{"enabled": {"true"}}).Code != http.StatusSeeOther {
@@ -371,6 +373,77 @@ func TestPartialStoriesOnTheStoryPageAndShelves(t *testing.T) {
 	var now string
 	if err := h.store.DB.QueryRow("SELECT article_results FROM feeds WHERE id=?", feed.ID).Scan(&now); err != nil || now != was {
 		t.Errorf("Read here fetched anyway: %q then %q", was, now)
+	}
+	tried := func() int64 {
+		t.Helper()
+		var at int64
+		if err := h.store.DB.QueryRow("SELECT article_tried FROM feeds WHERE id=?", feed.ID).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	age := func(d time.Duration) {
+		t.Helper()
+		if _, err := h.store.DB.Exec("UPDATE feeds SET article_tried=? WHERE id=?", time.Now().Add(-d).Unix(), feed.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Just under a day later Read here still skips; a day later it tries,
+	// and a refusal keeps the label and restarts the day.
+	age(refusedRetry - time.Minute)
+	before24 := tried()
+	h.request(2, "POST", path+"/read", nil)
+	if tried() != before24 {
+		t.Error("Read here retried a refusing source within the day")
+	}
+	age(refusedRetry + time.Minute)
+	h.request(2, "POST", path+"/read", nil)
+	if at := tried(); time.Since(time.Unix(at, 0)) > time.Minute || !strings.Contains(shelf(), ">Summary only</span>") {
+		t.Fatalf("a day later Read here did not retry, or a refusal cleared the label: tried %v ago", time.Since(time.Unix(at, 0)))
+	}
+	// The publisher recovers: the next day's Read here gets the whole story
+	// and the label clears without anyone pressing Get full story.
+	status = http.StatusOK
+	page = openingPage("110", 3, false)
+	age(refusedRetry + time.Minute)
+	if w := h.request(2, "POST", path+"/read", nil); w.Code != http.StatusSeeOther {
+		t.Fatal(w.Code)
+	}
+	if strings.Contains(shelf(), "source-fetch-badge") {
+		t.Error("a recovered publisher kept its Summary only label")
+	}
+}
+
+func TestAutoFetchSkipped(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	feed := testSource(t, s, 2, "skip-rule", false)
+	now := time.Now()
+	for _, tc := range []struct {
+		results string
+		ago     time.Duration
+		want    bool
+	}{
+		{"xx", time.Hour, true},
+		{"xx", refusedRetry - time.Second, true},
+		{"xx", refusedRetry + time.Second, false},
+		{"pp", time.Hour, false},
+		{"x", time.Hour, false},
+		{"xxw", time.Hour, false},
+		{"", 0, false},
+	} {
+		if _, err := s.DB.Exec("UPDATE feeds SET article_results=?,article_tried=? WHERE id=?", tc.results, now.Add(-tc.ago).Unix(), feed.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.autoFetchSkipped(t.Context(), feed.ID, now); err != nil || got != tc.want {
+			t.Errorf("%q tried %v ago: skipped %v, want %v (%v)", tc.results, tc.ago, got, tc.want, err)
+		}
+	}
+	if _, err := s.autoFetchSkipped(t.Context(), 999999, now); err == nil {
+		t.Error("a missing source was not an error")
+	}
+	if _, err := s.DB.Exec("UPDATE feeds SET article_tried=-1 WHERE id=?", feed.ID); err == nil {
+		t.Error("article_tried accepted a negative time")
 	}
 }
 
@@ -415,7 +488,7 @@ func TestPartialCopyMigrationAndRegroup(t *testing.T) {
 	if storyGroupOf(t, s, ids["second"]) != storyGroupOf(t, s, ids["first"]) {
 		t.Fatal("upgrading from schema 27 did not regroup with the new matcher")
 	}
-	for table, columns := range map[string][]string{"article_copies": {"partial", "declared_words"}, "feeds": {"article_results"}} {
+	for table, columns := range map[string][]string{"article_copies": {"partial", "declared_words"}, "feeds": {"article_results", "article_tried"}} {
 		for _, column := range columns {
 			var n int
 			if err := s.DB.QueryRow("SELECT count(*) FROM pragma_table_info(?) WHERE name=?", table, column).Scan(&n); err != nil || n != 1 {

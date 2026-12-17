@@ -21,7 +21,8 @@ A source whose recent full stories all arrived cut short, or were refused,
 labels its stories **Opening only** or **Summary only** on the shelves, and
 its source page explains why. One whole story clears the label. For a source
 that refuses fetches, **Read here** opens the feed's summary at once instead
-of waiting for the refusal. Tidings keeps only the last five outcomes for
+of waiting for the refusal, and tries again once a day, so a publisher that
+only refused for a while gets its label cleared by the next whole story. Tidings keeps only the last five outcomes for
 each source, with no record of who fetched.
 
 A new **Fetching** page, under **Sources**, shows whether Tidings is getting

@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"golang.org/x/net/html"
@@ -389,13 +390,32 @@ func fetchOutcome(article fetchedArticle, err error) string {
 	return ""
 }
 
-// recordArticleOutcome keeps a source's last few fetch outcomes.
-func (s *Store) recordArticleOutcome(ctx context.Context, feedID int64, outcome string) error {
+// recordArticleOutcome keeps a source's last few fetch outcomes and when
+// the last one happened.
+func (s *Store) recordArticleOutcome(ctx context.Context, feedID int64, outcome string, now time.Time) error {
 	if outcome == "" {
 		return nil
 	}
-	_, err := s.DB.ExecContext(ctx, `UPDATE feeds SET article_results=substr(article_results||?,-?) WHERE id=?`, outcome, recentOutcomes, feedID)
+	_, err := s.DB.ExecContext(ctx, `UPDATE feeds SET article_results=substr(article_results||?,-?),article_tried=? WHERE id=?`, outcome, recentOutcomes, now.Unix(), feedID)
 	return err
+}
+
+// refusedRetry is how long Read here goes without trying a source that
+// refuses fetches. After that one reader's Read here tries again, so a
+// publisher that only refused for a while, such as during an outage, gets
+// its label cleared by the next whole story without anyone noticing.
+const refusedRetry = 24 * time.Hour
+
+// autoFetchSkipped reports whether Read here should show a story's feed
+// copy without trying: its source refuses fetches and was tried within
+// refusedRetry.
+func (s *Store) autoFetchSkipped(ctx context.Context, feedID int64, now time.Time) (bool, error) {
+	var results string
+	var tried int64
+	if err := s.DB.QueryRowContext(ctx, `SELECT article_results,article_tried FROM feeds WHERE id=?`, feedID).Scan(&results, &tried); err != nil {
+		return false, err
+	}
+	return sourceFetchLabel(results) == sourceRefusesFetch && now.Sub(time.Unix(tried, 0)) < refusedRetry, nil
 }
 
 // sourceFetchLabel reads a source's recent outcomes: with a few fetches

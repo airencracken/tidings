@@ -167,8 +167,10 @@ var articleCopyColumns = []addedColumn{
 }
 
 // feedArticleColumns keep a source's last few full-story fetch outcomes,
-// one letter each, with no record of who fetched (schema 28).
+// one letter each, and when the last one happened, with no record of who
+// fetched (schema 28).
 var feedArticleColumns = []addedColumn{
+	{"article_tried", "INTEGER NOT NULL DEFAULT 0 CHECK(article_tried>=0)"},
 	{"article_results", "TEXT NOT NULL DEFAULT '' CHECK(length(article_results)<=5 AND replace(replace(replace(article_results,'w',''),'p',''),'x','')='')"},
 }
 
