@@ -234,12 +234,14 @@ func TestReadingMixProperty(t *testing.T) {
 		for _, m := range mix {
 			x, _ := strconv.ParseFloat(strings.TrimSuffix(m.X, "%"), 64)
 			w, _ := strconv.ParseFloat(strings.TrimSuffix(m.Width, "%"), 64)
-			if m.Count == 0 || w <= 0 || x < end-0.011 || x > end+0.011 || m.Share < 0 || m.Share > 100 {
+			// Each value is rounded to 0.01, so a tiny share can print as 0.00%
+			// and neighbors can be up to 0.01 apart.
+			if m.Count == 0 || w < 0 || x < end-0.02 || x > end+0.02 || m.Share < 0 || m.Share > 100 {
 				return false
 			}
 			end = x + w
 		}
-		return end > 99.98 && end < 100.02
+		return end > 99.97 && end < 100.03
 	}
 	if err := quick.Check(check, nil); err != nil {
 		t.Fatal(err)
@@ -304,7 +306,8 @@ func TestReadingBarsProperty(t *testing.T) {
 		widest := 0.0
 		for i, b := range bars {
 			num := func(s string) float64 { v, _ := strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64); return v }
-			if num(b.SkipX)+num(b.SkipWidth) < 49.99 || num(b.SkipX)+num(b.SkipWidth) > 50.01 || num(b.ReadEnd)-num(b.ReadWidth) < 49.99 ||
+			// Two values rounded to 0.01 can sum up to 0.01 off.
+			if num(b.SkipX)+num(b.SkipWidth) < 49.98 || num(b.SkipX)+num(b.SkipWidth) > 50.02 || num(b.ReadEnd)-num(b.ReadWidth) < 49.98 || num(b.ReadEnd)-num(b.ReadWidth) > 50.02 ||
 				num(b.SkipWidth) > readingBarArm || num(b.ReadWidth) > readingBarArm {
 				return false
 			}
