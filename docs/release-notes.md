@@ -4,7 +4,7 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
-## Unreleased
+## 0.26.0
 
 **Your reading** draws your history as charts instead of lists. A bar
 splits what you read, saved and skipped; a calendar shades each day by how
@@ -13,6 +13,12 @@ skipped to the left of the center line and read to the right. Point at or
 tab to any mark for its numbers. Every chart has **Show as a table** for the
 same figures, and the colors are chosen to stay distinct for colorblind
 readers in both themes.
+
+Tidings now uses American spelling throughout: **Site colors**, color
+palettes and the rest.
+
+Nothing changes for the person who runs the server: there is no schema
+change, and an older 0.25.0 binary still opens the data directory.
 
 ## 0.25.0
 
