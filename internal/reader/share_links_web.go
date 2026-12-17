@@ -55,7 +55,7 @@ func (a *App) newShareLinks() (*sharelink.Links, error) {
 // sharePage is how the public page looks: Tidings' stylesheets and the site
 // palette, and nothing about the household.
 func (a *App) sharePage(ctx context.Context) sharelink.Page {
-	palette, _ := a.Store.SitePalette(ctx) // a missing palette falls back to the default colours
+	palette, _ := a.Store.SitePalette(ctx) // a missing palette falls back to the default colors
 	return sharelink.Page{
 		Stylesheets: []string{"/static/style.css", "/static/comfyware/palettes.css", "/static/comfyware/components.css"},
 		Palette:     palette,

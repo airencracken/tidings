@@ -35,7 +35,7 @@ const (
 )
 
 var scaleWords = []string{"harbour", "council", "garden", "railway", "library", "winter", "festival", "river", "market", "school",
-	"bakery", "museum", "election", "bridge", "orchard", "theatre", "weather", "climate", "football", "budget",
+	"bakery", "museum", "election", "bridge", "orchard", "theater", "weather", "climate", "football", "budget",
 	"housing", "hospital", "ferry", "cycling", "village", "concert", "science", "planet", "ocean", "forest",
 	"recipe", "harvest", "storm", "lantern", "meadow", "quarry", "tram", "canal", "mill", "chapel",
 	"cottage", "lighthouse", "copper", "willow", "falcon", "granite", "pepper", "violet", "thunder", "ember"}

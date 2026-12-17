@@ -9,7 +9,7 @@ checksums. The current release is **0.25.0**. To create the first owner, see
 
 Download the archive for your architecture and the checksum file, then run
 `sha256sum -c tidings_0.25.0_checksums.txt --ignore-missing` in that directory.
-The archive holds the program, licences, guides, and service and proxy examples
+The archive holds the program, licenses, guides, and service and proxy examples
 under `deploy/`.
 
 Run Tidings as an unprivileged account with `TIDINGS_DATA_DIR` set to a private

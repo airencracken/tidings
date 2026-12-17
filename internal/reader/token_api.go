@@ -90,7 +90,7 @@ func refuseReadingToken(w http.ResponseWriter, _ *http.Request, refusal apiscope
 	message := "A reading token is required."
 	switch refusal.Code {
 	case "invalid_token":
-		message = "That reading token was not recognised. It may have been replaced or revoked."
+		message = "That reading token was not recognized. It may have been replaced or revoked."
 	case "insufficient_scope":
 		label := refusal.Scope
 		if scope, ok := TokenScopes.Lookup(refusal.Scope); ok {

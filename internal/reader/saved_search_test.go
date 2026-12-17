@@ -288,18 +288,18 @@ func TestSavedSearchFollowsChanges(t *testing.T) {
 	if err := s.DB.QueryRow(`SELECT id FROM highlights WHERE user_id=2 AND note<>''`).Scan(&highlight); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.updateHighlightNote(t.Context(), 2, highlight, "Ask the neighbour instead", time.Now()); err != nil {
+	if err := s.updateHighlightNote(t.Context(), 2, highlight, "Ask the neighbor instead", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	expect("grandmother")
-	expect("neighbour", story)
+	expect("neighbor", story)
 	// Unsaving drops the story's text but keeps the highlight searchable.
 	if err := s.SetState(t.Context(), 2, story, "saved", false); err != nil {
 		t.Fatal(err)
 	}
 	expect("tomatoes")
-	expect("neighbour", story)
-	results, _, err := s.searchSaved(t.Context(), 2, "neighbour", 0)
+	expect("neighbor", story)
+	results, _, err := s.searchSaved(t.Context(), 2, "neighbor", 0)
 	if err != nil || len(results) != 1 || results[0].Saved || !slices.Equal(savedKinds(results[0]), []string{"Note"}) {
 		t.Fatal("unsaved story with a highlight", results, err)
 	}
@@ -311,7 +311,7 @@ func TestSavedSearchFollowsChanges(t *testing.T) {
 	if err := s.deleteHighlight(t.Context(), 2, highlight); err != nil {
 		t.Fatal(err)
 	}
-	expect("neighbour")
+	expect("neighbor")
 	if err := s.SetState(t.Context(), 2, story, "saved", true); err != nil {
 		t.Fatal(err)
 	}

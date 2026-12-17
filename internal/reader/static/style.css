@@ -9,7 +9,7 @@
   --heat-2: light-dark(#338ced, #257de0);
   --heat-3: light-dark(#1b64be, #6aabf1);
   --heat-4: light-dark(#0e3d7e, #b6d5f8);
-  /* Tidings maps its colours to the shared Comfyware tokens once. These are
+  /* Tidings maps its colors to the shared Comfyware tokens once. These are
      the sage palette's values, so pages look right before palettes.css
      loads; a chosen palette overrides them. */
   --comfy-surface: light-dark(#f5f3ea, #171f1a);
@@ -580,8 +580,8 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .reading-totals dd { margin: 0; font-size: 1.6em; }
 /* Your reading charts. Read is blue, skipped orange and saved aqua on every
    chart; the heatmap is one blue ramp, lighter for more in dark mode. These
-   are validated for colour-blind separation and contrast on both palettes'
-   raised surfaces. The colours themselves are tokens in :root. */
+   are validated for colorblind separation and contrast on both palettes'
+   raised surfaces. The colors themselves are tokens in :root. */
 .chart-read { fill: var(--chart-read); }
 .chart-skipped { fill: var(--chart-skipped); }
 .chart-saved { fill: var(--chart-saved); }

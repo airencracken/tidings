@@ -47,12 +47,12 @@ func (a *App) savePalette(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(r.PostForm["palette"]) != 1 {
-		a.bad(w, r, "Choose one colour palette")
+		a.bad(w, r, "Choose one color palette")
 		return
 	}
 	if err := a.Store.SetSitePalette(r.Context(), current(r).User.ID, r.PostFormValue("palette")); err != nil {
 		if errors.Is(err, ui.ErrUnknownPalette) {
-			a.bad(w, r, "Choose one of the listed colour palettes")
+			a.bad(w, r, "Choose one of the listed color palettes")
 			return
 		}
 		a.fail(w, r, err)

@@ -511,7 +511,7 @@ func TestStoryStackOnShelf(t *testing.T) {
 			t.Fatalf("%s: the group did not become one card (status %d)", path, w.Code)
 		}
 		if !strings.Contains(body, `story-stack" data-stack="2"`) || !strings.Contains(body, `<span class="story-coverage-count">5 sources</span>`) {
-			t.Fatalf("%s: the card is not stacked and labelled with its five sources", path)
+			t.Fatalf("%s: the card is not stacked and labeled with its five sources", path)
 		}
 		section := body[strings.Index(body, `class="story-coverage"`):]
 		section = section[:strings.Index(section, "</section>")]

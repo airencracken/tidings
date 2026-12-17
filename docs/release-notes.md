@@ -9,9 +9,9 @@ upgrade, and keep that copy if you might return to an older version.
 **Your reading** draws your history as charts instead of lists. A bar
 splits what you read, saved and skipped; a calendar shades each day by how
 many stories you read; and each topic, source and tag gets a two-sided bar,
-skipped to the left of the centre line and read to the right. Point at or
+skipped to the left of the center line and read to the right. Point at or
 tab to any mark for its numbers. Every chart has **Show as a table** for the
-same figures, and the colours are chosen to stay distinct for colour-blind
+same figures, and the colors are chosen to stay distinct for colorblind
 readers in both themes.
 
 ## 0.25.0
@@ -55,7 +55,7 @@ refresh.
 
 Muted topics catch far more. A muted topic now also matches the section
 names in a story's link and matches singular or plural, so muting “sports”
-hides stories filed under a sport section or labelled “Sport”. On a sample of
+hides stories filed under a sport section or labeled “Sport”. On a sample of
 real feeds, muting “sports” hid 94 of 97 sport stories, up from 6.
 
 **Your reading** shows what you read, save and skip most, by publisher
@@ -135,7 +135,7 @@ Turn on a morning edition under Your account: a short daily page of what arrived
 
 Mute words and phrases. Stories whose headline, and optionally summary, contains a muted word leave your reading pages, groups, household table, followed-story updates and morning edition, everywhere or only in the sources and groups you choose. Matching ignores case and works on whole words in any script. Each shelf says how many stories it hid and links to them. Up to 50 per member.
 
-The reading shelf connection page lists what a reading token can do. Reading tokens now hold scopes, using Comfylib's shared API scopes: every existing and new token holds Read shelves (`read`), so Overlook and scripts keep working with the tokens they have. A request with an unrecognised token now gets `error="invalid_token"` in its 401 challenge, a token lacking a route's scope gets 403 with `error="insufficient_scope"`, and the reading-shelf endpoint answers `HEAD` as well as `GET`. Creating or replacing a reading token now asks for your current password. As before, changing or resetting a password, including with `tidings set-password`, or suspending an account revokes that member's token.
+The reading shelf connection page lists what a reading token can do. Reading tokens now hold scopes, using Comfylib's shared API scopes: every existing and new token holds Read shelves (`read`), so Overlook and scripts keep working with the tokens they have. A request with an unrecognized token now gets `error="invalid_token"` in its 401 challenge, a token lacking a route's scope gets 403 with `error="insufficient_scope"`, and the reading-shelf endpoint answers `HEAD` as well as `GET`. Creating or replacing a reading token now asks for your current password. As before, changing or resetting a password, including with `tidings set-password`, or suspending an account revokes that member's token.
 
 Web addresses are now checked by the same rules in every Comfyware app. Tidings now also refuses addresses on the reserved .test, .example, .invalid and .onion names and numeric host forms that some resolvers read as IP addresses, and a source that redirects into a private network is no longer followed there. A source or link on an internationalized domain name is stored in its punycode form. A source already at one of the refused addresses shows a fetch error after the upgrade; remove it or move it to a public address.
 
@@ -262,7 +262,7 @@ migration for encrypted authenticator secrets and sign-in challenges.
   group shelves without being marked read or saved. Undo it under **Skipped
   stories**, below the shelves. Saving a skipped story brings it back. The
   keyboard shortcut is `x`.
-- Topics are gone; tags are how you organise sources. Each source's topic is
+- Topics are gone; tags are how you organize sources. Each source's topic is
   now its first tag, and the first tag shows on each story. Tags keep the order
   you type. Old links to a Topic filter open the matching Tag filter.
 - Search and the Tag and Source filters sit behind **Filter**, which opens by
@@ -273,8 +273,8 @@ migration for encrypted authenticator secrets and sign-in challenges.
   for later** and **Skip**.
 - **Your account** holds only your own settings. Invitations, members and the
   other owner tools are under **Admin**.
-- Pick System, Light or Dark and a colour palette from the Account menu.
-  Owners choose the site palette under **Admin → Site colours**; Sage is the
+- Pick System, Light or Dark and a color palette from the Account menu.
+  Owners choose the site palette under **Admin → Site colors**; Sage is the
   default.
 - Tidings no longer records who signs in or which stories anyone opens.
   Instance metrics show site health instead: requests, errors and response
@@ -299,7 +299,7 @@ Operators:
 - Upgrading deletes the per-account sign-in and story-open records kept by
   0.7.0 and 0.8.0, including in restored backups.
 - Requires Comfylib 0.7.1, which provides site-health metrics, the shared
-  colour tokens, palettes and theme picker, error pages, and the password rule
+  color tokens, palettes and theme picker, error pages, and the password rule
   (12 or more characters, at most 72 bytes).
 - Saved theme choices carry over. The owner's palette is stored in a new
   `site_palette` table.

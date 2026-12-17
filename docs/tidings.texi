@@ -116,7 +116,7 @@ Enter your current password to create a read-only token, and share it with your 
 The token is shown once. Use the same page to replace or revoke it.
 Changing or resetting your password, or suspending your account, revokes it.
 The page lists what the token can do: Read shelves (scope @code{read}), the only scope, held by every reading token including older ones.
-A missing or unrecognised token gets 401, and a token without the scope a route needs gets 403 with @code{error="insufficient_scope"}.
+A missing or unrecognized token gets 401, and a token without the scope a route needs gets 403 with @code{error="insufficient_scope"}.
 
 For scripts, keep the Authorization header in a private file where your user can read it.
 

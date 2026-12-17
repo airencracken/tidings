@@ -119,7 +119,7 @@ func (s *Store) saveEditionSettings(ctx context.Context, u User, set editionSett
 // editionStart is when the edition current at now began: the latest
 // start-minute local time in loc at or before now. Across a daylight saving
 // change a start time that does not exist that day moves forward with the
-// clocks, as time.Date normalises it.
+// clocks, as time.Date normalizes it.
 func editionStart(now time.Time, loc *time.Location, minute int) time.Time {
 	local := now.In(loc)
 	y, m, d := local.Date()

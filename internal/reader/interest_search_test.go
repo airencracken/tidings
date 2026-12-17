@@ -195,7 +195,7 @@ func TestInterestDiscoveryFlow(t *testing.T) {
 	again := h.request(2, "POST", interestTestSearch, url.Values{"interest": {query}})
 	if again.Code != http.StatusOK || strings.Contains(again.Body.String(), "Follow selected feeds") ||
 		strings.Count(again.Body.String(), "Following <span") != 2 {
-		t.Fatal("the search did not recognise feeds already followed", again.Code)
+		t.Fatal("the search did not recognize feeds already followed", again.Code)
 	}
 }
 

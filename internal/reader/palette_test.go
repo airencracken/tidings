@@ -69,7 +69,7 @@ func TestSharedPageHelpersAreUsed(t *testing.T) {
 	if !strings.Contains(sources, "OPML file, up to "+ui.Size(MaxOPMLBytes)) {
 		t.Fatal("OPML limit copy")
 	}
-	// Limits are binary and labelled in IEC units; the copy follows the limit.
+	// Limits are binary and labeled in IEC units; the copy follows the limit.
 	for limit, want := range map[int64]string{MaxOPMLBytes: "1 MiB", MaxRestoreBytes: "16 MiB", MaxFeedBytes: "4 MiB", imageDownloadLimit: "5 MiB"} {
 		if got := ui.Size(limit); got != want {
 			t.Errorf("limit %d shows as %q, want %q", limit, got, want)

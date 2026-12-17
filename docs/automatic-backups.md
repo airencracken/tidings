@@ -50,7 +50,7 @@ With the supplied systemd unit, also update `WorkingDirectory` and
 ## Keep them safe
 
 Backups contain passwords, sessions and every member's reading data. Keep them
-private, copy them to another machine, and practise restoring. A member's JSON
+private, copy them to another machine, and practice restoring. A member's JSON
 export is not a backup of the instance.
 
 Do not copy the live database file on its own while the server runs. A copy of

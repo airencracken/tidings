@@ -283,7 +283,7 @@ func TestReadingBarsJoinRankings(t *testing.T) {
 	}
 }
 
-// Both arms of every bar meet at the centre line and stay within their half.
+// Both arms of every bar meet at the center line and stay within their half.
 func TestReadingBarsProperty(t *testing.T) {
 	t.Parallel()
 	check := func(seed uint64, n uint8) bool {

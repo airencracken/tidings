@@ -284,8 +284,8 @@ func TestReadingShelfRefusalsKeepTidingsWording(t *testing.T) {
 	}{
 		{"no token", "", `Bearer realm="Tidings reading shelf"`, "A reading token is required.\n"},
 		{"other scheme", "Basic dXNlcjpwYXNz", `Bearer realm="Tidings reading shelf"`, "A reading token is required.\n"},
-		{"unknown token", "Bearer " + unknown, `Bearer realm="Tidings reading shelf", error="invalid_token"`, "That reading token was not recognised. It may have been replaced or revoked.\n"},
-		{"wrong shape", "Bearer tds_" + strings.Repeat("0", 63), `Bearer realm="Tidings reading shelf", error="invalid_token"`, "That reading token was not recognised. It may have been replaced or revoked.\n"},
+		{"unknown token", "Bearer " + unknown, `Bearer realm="Tidings reading shelf", error="invalid_token"`, "That reading token was not recognized. It may have been replaced or revoked.\n"},
+		{"wrong shape", "Bearer tds_" + strings.Repeat("0", 63), `Bearer realm="Tidings reading shelf", error="invalid_token"`, "That reading token was not recognized. It may have been replaced or revoked.\n"},
 	} {
 		r := httptest.NewRequest(http.MethodGet, "https://read.example"+shelfAPI+"?shelf=unread", nil)
 		if fixture.authorization != "" {

@@ -15,7 +15,7 @@ import (
 
 // The Your reading charts are drawn on the server as SVG with percentage
 // geometry, so they need no script and no inline styles; a small script
-// only adds tooltips. Colours come from the stylesheet: read is blue,
+// only adds tooltips. Colors come from the stylesheet: read is blue,
 // skipped orange and saved aqua on every chart.
 
 // readingDay is one day of a member's reading, in their time zone.
@@ -166,7 +166,7 @@ func readingMix(c readingCounts) []mixSegment {
 }
 
 // readingBar is one row of a ranking's two-sided chart: skipped stories
-// to the left of the centre line, read stories to the right.
+// to the left of the center line, read stories to the right.
 type readingBar struct {
 	readingRow
 	SkipX, SkipWidth, ReadEnd, ReadWidth string

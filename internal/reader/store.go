@@ -108,7 +108,7 @@ var readingTokenColumns = []addedColumn{
 
 // feedFetchColumns are the feeds columns schema 23 adds for polite
 // fetching. retry_after is a publisher's Retry-After, which every refresh
-// honours; gone marks a feed that answered 410 Gone; moved_to and
+// honors; gone marks a feed that answered 410 Gone; moved_to and
 // moved_count track a permanent redirect until it has held for several
 // fetches in a row.
 var feedFetchColumns = []addedColumn{
@@ -554,7 +554,7 @@ func feedList(ctx context.Context, db queryer, uid int64, group bool) ([]Feed, e
 			return nil, err
 		}
 		// Exports name the first tag as the category, so earlier versions
-		// that still use topics import the same organisation.
+		// that still use topics import the same organization.
 		if len(f.Tags) > 0 {
 			f.Category = f.Tags[0]
 		}

@@ -8,13 +8,13 @@ import (
 	"strings"
 )
 
-// Topics were a second, single-valued way to organise a source. Since schema
-// 7 a source's tags are its only organisation: a topic, whether stored by an
+// Topics were a second, single-valued way to organize a source. Since schema
+// 7 a source's tags are its only organization: a topic, whether stored by an
 // earlier version or supplied by an old export or an OPML folder, becomes the
 // source's first tag. The category columns remain only so older databases and
 // backups open; nothing reads them.
 
-// topicTag normalises a legacy topic the way ParseTags normalises one tag.
+// topicTag normalizes a legacy topic the way ParseTags normalizes one tag.
 // Commas would split the tag when edited, so they become spaces.
 func topicTag(topic string) (string, error) {
 	tag := strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(topic, ",", " ")), " "))

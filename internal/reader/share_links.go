@@ -103,7 +103,7 @@ func scanShareLink(row rowScanner) (sharelink.Link, error) {
 }
 
 // Create counts the story's and the member's working links and inserts the
-// new one in one transaction. The single database connection serialises
+// new one in one transaction. The single database connection serializes
 // transactions, so concurrent creates cannot pass a limit together. The
 // member must be active and the owner's switch on at the moment of insert.
 func (s shareLinkStore) Create(ctx context.Context, link sharelink.Link, limits sharelink.Limits) (sharelink.Link, error) {

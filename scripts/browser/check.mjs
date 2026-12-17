@@ -665,7 +665,7 @@ db.commit()
   await act(page.getByLabel('Search suggested sources',{exact:true}), 'fill', 'zzzzabsent');
   await act(page.getByRole('button',{name:'Find sources',exact:true}), 'click');
   assert.equal(await page.locator('.catalog-card').count(),0);
-  // Tags are a source's only organisation; the first one leads.
+  // Tags are a source's only organization; the first one leads.
   assert.equal(await page.getByLabel('Topic',{exact:true}).count(),0);
   await act(page.locator('summary').filter({hasText:'Edit tags'}).first(), 'click');
   await act(page.locator('.source-row').first().getByLabel('Tags, separated by commas',{exact:false}), 'fill', 'Research, weekend');

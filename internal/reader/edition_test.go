@@ -127,7 +127,7 @@ func TestRankEditionUsesOwnSignalsAndSpreadsSources(t *testing.T) {
 	for _, p := range picked {
 		ids = append(ids, p.ID)
 	}
-	// The favourite source leads, but one story each before any second.
+	// The favorite source leads, but one story each before any second.
 	if !slices.Equal(ids, []int64{3, 4, 1}) || more != 2 {
 		t.Fatalf("picked %v more %d", ids, more)
 	}
@@ -275,7 +275,7 @@ func TestMorningEditionThroughRouter(t *testing.T) {
 	}
 	// Alice saves from the garden source, so its stories lead Home, newest
 	// first; the quiet source still gets a turn, and bob's many saves from it
-	// do not lift it above alice's own favourite.
+	// do not lift it above alice's own favorite.
 	home := page[strings.Index(page, ">Home</h2>"):strings.Index(page, ">Town</h2>")]
 	if strings.Count(home, "<li") != editionPerGroup {
 		t.Fatal("Home has the wrong number of stories")

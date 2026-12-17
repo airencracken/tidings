@@ -134,7 +134,7 @@ Under **Interest matches**, add a **Muted topic** such as “sports” to hide
 matching stories and their known versions from your reading shelves. Mutes
 check words or phrases in publisher topics, headlines and the section names in
 a story's link, so muting “sports” also hides a story filed under
-`/sport/cricket/` or labelled “Sport” whose headline never says so. Words
+`/sport/cricket/` or labeled “Sport” whose headline never says so. Words
 match in singular or plural. If a publisher gives neither a topic nor a
 section and the headline uses different wording, you can mute a more specific
 phrase. Search, Saved, and direct story links remain available. Mutes are
@@ -194,7 +194,7 @@ A reading token holds permissions, called scopes, and the connection page
 lists them. Today there is one, **Read shelves** (`read`), and every reading
 token holds it, including tokens created before scopes existed. Without a
 token the endpoint answers 401 with `WWW-Authenticate: Bearer realm="Tidings
-reading shelf"`; a token Tidings does not recognise adds
+reading shelf"`; a token Tidings does not recognize adds
 `error="invalid_token"`, and a token lacking a route's scope gets 403 with
 `error="insufficient_scope"` and the scope it needs.
 
@@ -215,7 +215,7 @@ it, `/` searches and `?` shows the guide. Leave them off if a
 browser extension already uses these keys.
 
 Choose your timezone under **Your account → Times and dates**. UTC is the
-default. The Account menu sets System, Light or Dark and a colour palette for
+default. The Account menu sets System, Light or Dark and a color palette for
 this browser.
 
 Open **Layout** on the reading table to choose Standard, Wide or Full width.
@@ -254,7 +254,7 @@ such as `automatic transmission` or `dual clutch`, one per line. Tidings
 matches the headline and feed excerpt for that source. Search and Saved
 still let you find matching stories.
 
-Tags are how you organise sources. Each source can have up to 13 tags; they are
+Tags are how you organize sources. Each source can have up to 13 tags; they are
 case-insensitive, may contain spaces, and are at most 40 characters. Edit them
 under **Sources → Edit tags**. The first tag shows on each story and names the
 source's folder in OPML exports.
@@ -265,7 +265,7 @@ source's folder in OPML exports.
 - **Tag-based:** every source with a given tag joins, and leaves when you remove
   the tag.
 
-Groups only organise. They never share a source or its stories with anyone.
+Groups only organize. They never share a source or its stories with anyone.
 
 ## Followed stories
 
@@ -319,7 +319,7 @@ and skip, by publisher topic, source and your own tags, over the last 7, 30 or
 90 days or between dates you choose in your display time zone. A bar splits
 what you read, saved and skipped, and a calendar shades each day by how much
 you read. Each topic, source and tag gets a two-sided bar, skipped to the left
-of the centre line and read to the right, so the ones you skip stand out.
+of the center line and read to the right, so the ones you skip stand out.
 Point at or tab to any mark for its numbers, and open **Show as a table** under
 any chart for the same figures as a table. From a topic you can save it as an interest or mute
 it; from a source, open its settings; from a tag, open its shelf. Only you can
@@ -528,7 +528,7 @@ Owners have an **Admin** link in the main navigation:
 - **Feed fetching:** **Fetch all feeds now** checks every source in the
   household immediately, including ones not yet due, failing ones, and ones
   the publisher called gone. It still waits for a publisher's `Retry-After`.
-- **Site colours:** the palette everyone sees unless they pick their own.
+- **Site colors:** the palette everyone sees unless they pick their own.
 - **Sharing by link:** on by default. Turn it off to stop members making links
   and to stop every existing link working until you turn it back on; links
   still expire on their own dates meanwhile. The section lists every member's

@@ -129,7 +129,7 @@ func init() {
 // topicMuted reports whether a muted topic names the story. It looks in the
 // publisher's topics, the headline and the sections of the story's link, so
 // muting "sports" hides a story filed under bbc.co.uk/sport/cricket or
-// labelled "Sport" even when the headline never says so. Words match by
+// labeled "Sport" even when the headline never says so. Words match by
 // stem, so "sports" also matches "sport".
 func topicMuted(title string, topics []string, link string, mutes []string) bool {
 	fields := make([]string, 0, len(topics)+2)

@@ -341,11 +341,11 @@ func TestMutedTopicsUseLinkSectionsAndSingularLabels(t *testing.T) {
 	now := time.Now().Unix()
 	section := repeatStory("section", "Shock exit but the favourite survives", now)
 	section.URL = "https://www.example.co.uk/sport/darts/articles/cw23jdx5r7npo"
-	labelled := repeatStory("labelled", "Young bowler lands lucrative deal", now-10)
-	labelled.Topics = []string{"Cricket", "Sport"}
+	labeled := repeatStory("labeled", "Young bowler lands lucrative deal", now-10)
+	labeled.Topics = []string{"Cricket", "Sport"}
 	ordinary := repeatStory("ordinary", "Council approves library remodel", now-20)
 	ordinary.URL = "https://www.example.co.uk/news/uk/articles/c1"
-	applyRepeatStories(t, s, feed, section, labelled, ordinary)
+	applyRepeatStories(t, s, feed, section, labeled, ordinary)
 	if err := s.muteTopic(t.Context(), 2, "sports", "sports"); err != nil {
 		t.Fatal(err)
 	}

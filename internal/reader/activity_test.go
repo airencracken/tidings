@@ -48,7 +48,7 @@ func TestSiteHealthIsCountedPerRouteWithoutNamingAnyone(t *testing.T) {
 	if n := routeHits(t, h.store, "GET /{$}"); n != 2 {
 		t.Fatalf("home route counted %d times", n)
 	}
-	// Routes are labelled by pattern: no story ID or query string is stored.
+	// Routes are labeled by pattern: no story ID or query string is stored.
 	rows, err := h.store.DB.Query("SELECT route FROM comfy_analytics_routes")
 	if err != nil {
 		t.Fatal(err)

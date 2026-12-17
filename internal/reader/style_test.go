@@ -181,7 +181,7 @@ func TestStylesheetKeepsTextAtLeastTwelvePixels(t *testing.T) {
 	}
 }
 
-func TestTidingsMapsItsColoursToTheSharedTokens(t *testing.T) {
+func TestTidingsMapsItsColorsToTheSharedTokens(t *testing.T) {
 	t.Parallel()
 	source := appStylesheet(t)
 	for _, want := range []string{

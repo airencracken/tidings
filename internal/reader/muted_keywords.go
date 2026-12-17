@@ -124,7 +124,7 @@ func keywordsMute(title, body, rules string) bool {
 	return false
 }
 
-// keywordMatcher matches normalised words as a whole-word phrase, or
+// keywordMatcher matches normalized words as a whole-word phrase, or
 // anywhere for scripts written without spaces.
 func keywordMatcher(words string) readingInterest {
 	unspaced := !strings.ContainsFunc(words, func(r rune) bool {
@@ -150,7 +150,7 @@ var (
 )
 
 // cleanMutedKeyword checks a phrase and returns it trimmed with its
-// normalised words.
+// normalized words.
 func cleanMutedKeyword(raw string) (string, string, error) {
 	phrase := strings.Join(strings.Fields(raw), " ")
 	if !utf8.ValidString(phrase) || phrase == "" || utf8.RuneCountInString(phrase) > maxMutedKeywordLen || strings.ContainsFunc(phrase, unicode.IsControl) {
