@@ -4,6 +4,15 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## Unreleased
+
+Story grouping reads amounts the way publishers write them: "$2B",
+"$2bn", "$2 billion" and even "$2 bilion" are one amount, so coverage of
+the same fine or deal is stacked together. Before, a headline giving
+"$2B" and one giving "$2 billion" were kept apart because their numbers
+seemed to differ. Recent stories already on your shelves are regrouped the
+next time their sources are fetched.
+
 ## 0.26.1
 
 Fixes two of 0.26.0's new tests, which occasionally failed on random

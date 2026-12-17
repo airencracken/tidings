@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -104,6 +105,107 @@ func TestHeadlineStemsProperty(t *testing.T) {
 	}
 }
 
+func TestHeadlineStemsReadAmounts(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		headline string
+		amount   string
+	}{
+		{"TikTok fined $2B by EU", "2b"},
+		{"TikTok fined $2bn", "2b"},
+		{"TikTok fined $2 billion", "2b"},
+		{"TikTok fined $2 bilion", "2b"},
+		{"TikTok fined $2 billon", "2b"},
+		{"TikTok fined $2 billions", "2b"},
+		{"TikTok fined $2 bjllion", "2b"},
+		{"Startup raises £300M", "300m"},
+		{"Startup raises £300 mn", ""},
+		{"Startup raises 300 million euros", "300m"},
+		{"Deficit reaches $1 trillion", "1t"},
+		{"Ticket sales pass 40 thousand", "40k"},
+		{"New 4K screens arrive", "4k"},
+		{"Ferry runs 2 miles", ""},
+		{"Ferry approved for 12th year", ""},
+		{"Ferry approved for 2027", ""},
+		{"Rollout of 5G masts", ""},
+		{"Ferry runs 2 milliseconds late", ""},
+	} {
+		stems := headlineStems(tc.headline)
+		var amounts []string
+		for stem := range stems {
+			if _, used := readAmount([]string{stem}); used > 0 && stem != "" {
+				amounts = append(amounts, stem)
+			}
+		}
+		if tc.amount == "" && len(amounts) > 0 || tc.amount != "" && !stems[tc.amount] {
+			t.Errorf("%q has amounts %q, want %q", tc.headline, amounts, tc.amount)
+		}
+		if tc.amount != "" && (stems["billion"] || stems["bilion"] || stems["million"]) {
+			t.Errorf("%q kept its scale as a separate word: %v", tc.headline, stems)
+		}
+	}
+}
+
+// oneEditApart agrees with a full edit distance of exactly one.
+func TestOneEditApartProperty(t *testing.T) {
+	t.Parallel()
+	distance := func(a, b string) int {
+		row := make([]int, len(b)+1)
+		for j := range row {
+			row[j] = j
+		}
+		for i := 1; i <= len(a); i++ {
+			prev := row[0]
+			row[0] = i
+			for j := 1; j <= len(b); j++ {
+				cost := 1
+				if a[i-1] == b[j-1] {
+					cost = 0
+				}
+				prev, row[j] = row[j], min(row[j]+1, row[j-1]+1, prev+cost)
+			}
+		}
+		return row[len(b)]
+	}
+	letters := "bilon"
+	check := func(seed uint64, la, lb uint8) bool {
+		r := rand.New(rand.NewPCG(seed, 3))
+		word := func(n uint8) string {
+			out := make([]byte, n%9)
+			for i := range out {
+				out[i] = letters[r.IntN(len(letters))]
+			}
+			return string(out)
+		}
+		a, b := word(la), word(lb)
+		if r.IntN(2) == 0 && len(a) > 0 {
+			// Near misses are rare by chance, so make some on purpose.
+			b = a[:len(a)-1]
+		}
+		return oneEditApart(a, b) == (distance(a, b) == 1) && oneEditApart(a, b) == oneEditApart(b, a)
+	}
+	if err := quick.Check(check, &quick.Config{MaxCount: 2000}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHeadlineStemsAdversarialAmounts(t *testing.T) {
+	t.Parallel()
+	for _, headline := range []string{
+		"$" + strings.Repeat("9", 5000) + "B", strings.Repeat("2 billion ", 2000), "2", "billion", "b", "$ B", "２b", "2\u0301b",
+		"\u202e2b", "2 " + strings.Repeat("b", 4000), "0b", "00000m",
+	} {
+		_ = headlineStems(headline)
+		_, q := storyTerms(headline)
+		for word := range q {
+			_ = baseNumber(word)
+		}
+	}
+	if !headlineStems("Fine of 0b")["0b"] {
+		t.Error("a zero amount is still an amount")
+	}
+}
+
 func TestCompatibleQualifiers(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -113,6 +215,12 @@ func TestCompatibleQualifiers(t *testing.T) {
 		{"Ferry approved", "Ferry approved", true, false},
 		{"Ferry approved for 2027", "Ferry approved for 2027 season", true, false},
 		{"$200M in chips recovered", "Over $200m worth of chips found", true, false},
+		{"TikTok fined $2 bilion in Europe", "TikTok fined $2B by EU", true, false},
+		{"Fine of $2bn upheld", "Fine of $2 billion upheld", true, false},
+		{"Fine of £300m upheld", "Fine of £300M upheld", true, false},
+		{"TikTok fined $2B", "TikTok fined $3B", false, false},
+		{"Chip deal worth $200M", "Chip deal worth $2B", false, false},
+		{"Ferry approved for 12th year", "Ferry approved for 12 years", false, false},
 		{"Ferry approved for 2027", "Ferry approved for 2028", false, false},
 		{"Ferry approved for 2027", "Ferry approved", true, true},
 		{"Ferry approved", "Ferry not approved", false, false},
@@ -287,6 +395,19 @@ func TestStoryGroupingMatchesDifferentlyWordedCoverage(t *testing.T) {
 	}
 }
 
+// Publishers write amounts differently: "$2 billion" in one headline is
+// "$2B" in another, even with a typo in the first. Reported 2026-12-17.
+func TestStoryGroupingMatchesAmountsWrittenDifferently(t *testing.T) {
+	t.Parallel()
+	s, ids := groupingFixture(t,
+		groupingStory{"bleeping", "a", "TikTok fined $2 bilion in Europe over addictive design", "The European Commission has fined TikTok a record €1.91 billion (approximately $2 billion) for breaching the EU's Digital Services Act (DSA) by", 2 * time.Hour},
+		groupingStory{"techcrunch", "b", "TikTok fined $2B by EU over harmful impact of its ‘addictive design’", "Regulators are demanding changes to features such as infinite scrolling and autoplay, which lead to \"excessive and compulsive use of its service,\" the", time.Hour},
+	)
+	if storyGroupOf(t, s, ids["b"]) != storyGroupOf(t, s, ids["a"]) {
+		t.Fatal("coverage of one fine, given as $2 bilion and $2B, was not grouped")
+	}
+}
+
 // Headlines that share only inflected forms of their words still meet:
 // candidates are found by stem, not only by exact word.
 func TestStoryGroupingMatchesInflectedHeadlines(t *testing.T) {
@@ -324,6 +445,9 @@ func TestStoryGroupingKeepsRelatedButDifferentStoriesApart(t *testing.T) {
 		{"negation",
 			groupingStory{"wire", "a", "Harbor commission approves electric ferry service after consultation", "The harbor commission approved the electric ferry service across the bay after a public consultation on Tuesday night.", 2 * time.Hour},
 			groupingStory{"daily", "b", "Harbor commission does not approve electric ferry service after consultation", "The harbor commission approved the electric ferry service across the bay after a public consultation on Tuesday night.", time.Hour}},
+		{"same company, fines of different sizes",
+			groupingStory{"wire", "a", "TikTok fined $2B in Europe over addictive design", "The European Commission fined TikTok a record sum for breaching the Digital Services Act with its addictive design.", 2 * time.Hour},
+			groupingStory{"daily", "b", "TikTok fined $500M in Europe over addictive design", "The European Commission fined TikTok a record sum for breaching the Digital Services Act with its addictive design.", time.Hour}},
 		{"outside the repeat window",
 			groupingStory{"wire", "a", "Border agent charged with murder in killing of Dana Velasquez", velasquezA, 4 * 24 * time.Hour},
 			groupingStory{"daily", "b", "Federal immigration officer faces murder charge over Velasquez shooting", velasquezB, time.Hour}},

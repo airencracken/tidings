@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -215,15 +216,28 @@ func ordered(match func(a, b repeatCandidate, rarity storyRarity) bool, x, y rep
 	return match(x, y, rarity)
 }
 
+// baseNumber is a headline number without its scale suffix, when the rest
+// is all digits: "2b" and "2bn" are 2, but "12th" and "2027" stay as they
+// are. Headlines also spell the scale out ("$2 billion") or misspell it, so
+// numbers are compared without it.
+func baseNumber(word string) string {
+	digits := strings.TrimRightFunc(word, unicode.IsLetter)
+	if suffix := word[len(digits):]; digits != "" && len(suffix) <= 2 && amountScales[suffix] != "" && strings.Trim(digits, "0123456789") == "" {
+		return digits
+	}
+	return word
+}
+
 // compatibleQualifiers lets reports differ in numbers they mention, as long
-// as they share one when both mention any ("$200M" and "$200m worth"), but
-// a headline that denies something never matches one that does not.
-// oneSided reports a number in only one headline, which needs more evidence.
+// as they share one when both mention any ("$200M" and "$200m worth", "$2B"
+// and "$2 billion"), but a headline that denies something never matches one
+// that does not. oneSided reports a number in only one headline, which
+// needs more evidence.
 func compatibleQualifiers(a, b map[string]bool) (compatible, oneSided bool) {
 	numbers := func(set map[string]bool) (out []string) {
 		for word := range set {
 			if strings.IndexFunc(word, unicode.IsNumber) >= 0 {
-				out = append(out, word)
+				out = append(out, baseNumber(word))
 			}
 		}
 		return out
@@ -238,7 +252,7 @@ func compatibleQualifiers(a, b map[string]bool) (compatible, oneSided bool) {
 		return true, len(left) != len(right)
 	}
 	for _, number := range left {
-		if b[number] {
+		if slices.Contains(right, number) {
 			return true, false
 		}
 	}

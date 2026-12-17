@@ -35,15 +35,83 @@ func headlineStems(title string) map[string]bool {
 	title = strings.ToLower(title)
 	title = contractions.Replace(title)
 	stems := map[string]bool{}
-	for _, word := range strings.FieldsFunc(title, func(r rune) bool {
+	words := strings.FieldsFunc(title, func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r)
-	}) {
+	})
+	for i := 0; i < len(words); i++ {
+		word := words[i]
+		if amount, used := readAmount(words[i:]); amount != "" {
+			stems[amount] = true
+			i += used - 1
+			continue
+		}
 		if len(word) < 2 || headlineFillers[word] {
 			continue
 		}
 		stems[wordStem(word)] = true
 	}
 	return stems
+}
+
+// amountScales maps how publishers write an amount's scale to one letter,
+// so "$2B", "$2bn" and "$2 billion" are all the word "2b": a shared amount
+// is strong evidence of one story, however each headline spells it.
+var amountScales = map[string]string{"k": "k", "thousand": "k", "m": "m", "mn": "m", "million": "m",
+	"b": "b", "bn": "b", "billion": "b", "t": "t", "tn": "t", "trillion": "t"}
+
+// readAmount reads an amount at the start of words, and says how many words
+// it took: "2b" or "2", "billion". Spelled-out scales may have one letter
+// wrong ("bilion"), as headlines written in a hurry do.
+func readAmount(words []string) (amount string, used int) {
+	digits := strings.TrimRightFunc(words[0], unicode.IsLetter)
+	if digits == "" || strings.Trim(digits, "0123456789") != "" {
+		return "", 0
+	}
+	if suffix := words[0][len(digits):]; suffix != "" {
+		if scale := amountScales[suffix]; scale != "" && len(suffix) <= 2 {
+			return digits + scale, 1
+		}
+		return "", 0
+	}
+	if len(words) > 1 {
+		if scale := spelledScale(words[1]); scale != "" {
+			return digits + scale, 2
+		}
+	}
+	return "", 0
+}
+
+// spelledScale is the scale a whole word names, allowing one wrong, missing
+// or extra letter in the long words.
+func spelledScale(word string) string {
+	if scale, ok := amountScales[word]; ok && len(word) > 2 {
+		return scale
+	}
+	for _, full := range []string{"thousand", "million", "billion", "trillion"} {
+		if oneEditApart(word, full) {
+			return amountScales[full]
+		}
+	}
+	return ""
+}
+
+// oneEditApart reports whether a and b differ by exactly one letter changed,
+// added or removed.
+func oneEditApart(a, b string) bool {
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+	if len(b)-len(a) > 1 || a == b {
+		return false
+	}
+	i := 0
+	for i < len(a) && a[i] == b[i] {
+		i++
+	}
+	if len(a) == len(b) {
+		return a[i+1:] == b[i+1:]
+	}
+	return a[i:] == b[i+1:]
 }
 
 // wordStem trims common English endings. It is deliberately rough: both

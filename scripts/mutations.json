@@ -3750,5 +3750,61 @@
     "after": "{{if .User.ID}}<script src=\"/static/reading-charts.js\" defer></script>{{end}}",
     "package": "./internal/reader",
     "run": "^TestReadingChartsRender$"
+  },
+  {
+    "name": "amounts written $2B and $2 billion count as one word",
+    "file": "internal/reader/story_similarity.go",
+    "before": "\t\tif amount, used := readAmount(words[i:]); amount != \"\" {",
+    "after": "\t\tif amount, used := readAmount(words[i:]); amount == \"-\" {",
+    "package": "./internal/reader",
+    "run": "^TestStoryGroupingMatchesAmountsWrittenDifferently$"
+  },
+  {
+    "name": "a scale suffix such as bn reads as one letter",
+    "file": "internal/reader/story_similarity.go",
+    "before": "\t\t\treturn digits + scale, 1",
+    "after": "\t\t\treturn words[0], 1",
+    "package": "./internal/reader",
+    "run": "^TestHeadlineStemsReadAmounts$"
+  },
+  {
+    "name": "a spelled-out scale may have one letter wrong",
+    "file": "internal/reader/story_similarity.go",
+    "before": "\t\tif oneEditApart(word, full) {",
+    "after": "\t\tif word == full {",
+    "package": "./internal/reader",
+    "run": "^TestHeadlineStemsReadAmounts$"
+  },
+  {
+    "name": "a spelled-out scale is a whole word, not a bare letter",
+    "file": "internal/reader/story_similarity.go",
+    "before": "\tif scale, ok := amountScales[word]; ok && len(word) > 2 {",
+    "after": "\tif scale, ok := amountScales[word]; ok {",
+    "package": "./internal/reader",
+    "run": "^TestHeadlineStemsReadAmounts$"
+  },
+  {
+    "name": "one edit apart means the rest of the words agree",
+    "file": "internal/reader/story_similarity.go",
+    "before": "\t\treturn a[i+1:] == b[i+1:]",
+    "after": "\t\treturn true",
+    "package": "./internal/reader",
+    "run": "^TestOneEditApartProperty$"
+  },
+  {
+    "name": "headline numbers compare without their scale",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\treturn digits\n\t}\n\treturn word",
+    "after": "\t\treturn word\n\t}\n\treturn word",
+    "package": "./internal/reader",
+    "run": "^TestCompatibleQualifiers$"
+  },
+  {
+    "name": "headline numbers compare by their base number on both sides",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\tif slices.Contains(right, number) {",
+    "after": "\t\tif slices.Contains(right, number) && b[number] {",
+    "package": "./internal/reader",
+    "run": "^TestCompatibleQualifiers$"
   }
 ]
