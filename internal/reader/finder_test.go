@@ -177,7 +177,7 @@ func TestFinderFilterProperties(t *testing.T) {
 	}
 	topics := readingInterests([]string{"radio"})
 	view := finderView{Query: "radio"}
-	all := rankDirectory(catalog, map[string]bool{"Music": true, "News": true}, nil, view, topics)
+	all := rankDirectory(catalog, map[string]bool{"Music": true, "News": true}, nil, view, topics, directoryRanking{})
 	if len(all) != len(catalog) {
 		t.Fatal("incomplete baseline")
 	}
@@ -197,7 +197,7 @@ func TestFinderFilterProperties(t *testing.T) {
 					}
 				}
 				var got []string
-				for _, m := range rankDirectory(catalog, enabled, followed, view, topics) {
+				for _, m := range rankDirectory(catalog, enabled, followed, view, topics, directoryRanking{}) {
 					got = append(got, m.URL)
 				}
 				if !slices.Equal(want, got) {

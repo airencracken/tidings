@@ -2,9 +2,9 @@ PORT ?= 8085
 MUTATION_TABLES := scripts/mutations.json scripts/audit-mutations.json
 .DEFAULT_GOAL := help
 
-.PHONY: help demo build run test check check-base test-mutation-anchors test-mutations test-mutation-shard test-browser fuzz-smoke scale
+.PHONY: help demo build run test check check-base test-mutation-anchors test-mutations test-mutation-shard test-browser fuzz-smoke scale catalog-profiles
 help:
-	@printf 'Tidings\n\n  make demo [PORT=9000]  Disposable demo with sample stories and logins\n  make build             Build the standalone server\n  make run               Run your instance using TIDINGS_* settings\n  make check             Formatting, vet, race tests, and mutations\n  make test-browser      Browser checks\n  make fuzz-smoke        Feed and OPML parser fuzzing\n  make scale             Time reading pages on a 200,000-story household\n'
+	@printf 'Tidings\n\n  make demo [PORT=9000]  Disposable demo with sample stories and logins\n  make build             Build the standalone server\n  make run               Run your instance using TIDINGS_* settings\n  make check             Formatting, vet, race tests, and mutations\n  make test-browser      Browser checks\n  make fuzz-smoke        Feed and OPML parser fuzzing\n  make scale             Time reading pages on a 200,000-story household\n  make catalog-profiles  Refresh the directory'"'"'s story profiles (fetches every catalog feed)\n'
 demo:
 	go run -buildvcs=false ./scripts/demo -port "$(PORT)"
 build:
@@ -45,6 +45,8 @@ test-mutation-shard:
 		exit "$$status"
 test-browser: build
 	node scripts/browser/check.mjs
+catalog-profiles:
+	go run -buildvcs=false ./scripts/catalogprofile
 scale:
 	TIDINGS_SCALE=1 go test ./internal/reader -run '^TestScale' -count=1 -v -timeout 30m
 fuzz-smoke:

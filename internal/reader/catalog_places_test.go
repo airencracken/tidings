@@ -114,11 +114,15 @@ func TestLocalNewsStaysOutOfGeneralRecommendations(t *testing.T) {
 		{Title: "Toronto feed", URL: "https://example.org/toronto", Language: "English", Category: localNewsCategory, Country: "Canada"},
 		{Title: "Home lab notes", URL: "https://example.org/home-lab", Language: "English", Category: "Making"},
 	}
-	follows := []Feed{{URL: feeds[0].URL}, {Tags: []string{"Making"}}}
+	followed := map[string]bool{feeds[0].URL: true}
 	enabled := map[string]bool{localNewsCategory: true, "Making": true}
-	picks := recommendCatalog(feeds, enabled, follows)
+	picks := rankDirectory(feeds, enabled, followed, finderView{}, readingInterests([]string{"feed", "home lab"}), directoryRanking{})
 	if len(picks) != 1 || picks[0].URL != feeds[3].URL {
 		t.Fatalf("recommendations included news from an unchosen place: %+v", picks)
+	}
+	// A search for a place still finds its local news.
+	if found := rankDirectory(feeds, enabled, followed, finderView{Query: "chicago"}, readingInterests([]string{"chicago"}), directoryRanking{}); len(found) != 1 || found[0].URL != feeds[1].URL {
+		t.Fatalf("a place search missed its local news: %+v", found)
 	}
 }
 

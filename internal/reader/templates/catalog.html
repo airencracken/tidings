@@ -70,14 +70,7 @@
   </section>
   {{else}}<p>No suggested sources match your filters.</p>{{end}}
   {{else}}
-  {{if .CatalogRecommendations}}
-  <section class="catalog-category catalog-recommendations" aria-labelledby="catalog-recommendations">
-    <div class="catalog-heading"><h3 id="catalog-recommendations">{{if .SavedInterests}}Sources matching your interests{{else}}Sources you might like{{end}}</h3></div>
-    <div class="catalog-grid">
-      {{range .CatalogRecommendations}}{{template "source-card" (catalogCard $ .)}}{{end}}
-    </div>
-  </section>
-  {{end}}
+  {{if not .GroupScope}}<p class="catalog-discover">Sources picked from your own reading, and sites your sources cite, are on <a href="/discover">Discover</a>.</p>{{end}}
   {{if .Starters}}
   <section class="starter-shelf" aria-labelledby="starter-title">
     <h3 id="starter-title">Start with a collection</h3>

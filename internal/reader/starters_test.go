@@ -102,13 +102,13 @@ func TestCatalogLanguageAndVariety(t *testing.T) {
 	}
 	enabled := map[string]bool{"Tech": true, "Music": true}
 	topics := readingInterests([]string{"radio", "music"})
-	picks := matchingSources(items, enabled, nil, topics)
+	// The landing page shows different subjects before second choices.
+	picks := rankDirectory(items, enabled, nil, finderView{Language: "English"}, topics, directoryRanking{})
 	if len(picks) != 3 || picks[0].Title != "Radio one" || picks[1].Title != "Music" {
 		t.Fatal(picks)
 	}
-	picks = matchingSources(items, enabled, []Feed{{URL: items[4].URL}}, topics)
-	if len(picks) != 4 || picks[0].Language != "Spanish" {
-		t.Fatal(picks)
+	if spanish := rankDirectory(items, enabled, nil, finderView{Language: "Spanish"}, topics, directoryRanking{}); len(spanish) != 1 || spanish[0].Title != "Radio mañana" {
+		t.Fatal(spanish)
 	}
 	found := browseCatalog(items, enabled, nil, catalogFilter{Query: "manana", Language: "Spanish"})
 	if len(found) != 1 || found[0].Count != 1 || found[0].Sources[0].Title != "Radio mañana" {

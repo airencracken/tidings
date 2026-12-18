@@ -329,9 +329,9 @@
   },
   {
     "name": "general recommendations exclude unchosen local coverage",
-    "file": "internal/reader/catalog_recommendations.go",
-    "before": "|| !languages[item.Language] || item.Category == localNewsCategory {",
-    "after": "|| !languages[item.Language] {",
+    "file": "internal/reader/finder.go",
+    "before": "if item.Category == localNewsCategory && query == \"\" {",
+    "after": "if false && item.Category == localNewsCategory && query == \"\" {",
     "package": "./internal/reader",
     "run": "^TestLocalNewsStaysOutOfGeneralRecommendations$"
   },
@@ -4086,5 +4086,181 @@
     "after": "\t\tif false && skip {\n\t\t\thttp.Redirect(w, r, location, http.StatusSeeOther)",
     "package": "./internal/reader",
     "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
+  },
+  {
+    "name": "profiles ignore words from a single story of many",
+    "file": "internal/reader/topic_profiles.go",
+    "before": "least = 2",
+    "after": "least = 1",
+    "package": "./internal/reader",
+    "run": "^TestProfileStories$"
+  },
+  {
+    "name": "profile headlines are the newest stories",
+    "file": "internal/reader/topic_profiles.go",
+    "before": "cmp.Compare(b.Published, a.Published)",
+    "after": "cmp.Compare(a.Published, b.Published)",
+    "package": "./internal/reader",
+    "run": "^TestProfileStories$"
+  },
+  {
+    "name": "posting rate counts the last four weeks of a long feed",
+    "file": "internal/reader/topic_profiles.go",
+    "before": "case oldest <= cutoff:",
+    "after": "case false:",
+    "package": "./internal/reader",
+    "run": "^TestPostingRate$"
+  },
+  {
+    "name": "words no catalog source uses weigh as the rarest",
+    "file": "internal/reader/topic_profiles.go",
+    "before": "r = top",
+    "after": "r = 0 * top",
+    "package": "./internal/reader",
+    "run": "^TestSharedWordsAndListWords$"
+  },
+  {
+    "name": "source similarity is normalized",
+    "file": "internal/reader/topic_profiles.go",
+    "before": "return dot / math.Sqrt(na*nb)",
+    "after": "return dot",
+    "package": "./internal/reader",
+    "run": "^TestCosineProperties$"
+  },
+  {
+    "name": "embedded profiles derive stems from words",
+    "file": "internal/reader/topic_profiles.go",
+    "before": "p.Terms[i].Stem = wordStem(p.Terms[i].Word)",
+    "after": "p.Terms[i].Stem = \"\"",
+    "package": "./internal/reader",
+    "run": "^TestCatalogProfilesMatchTheCatalog$"
+  },
+  {
+    "name": "skipped interests count against a source",
+    "file": "internal/reader/finder.go",
+    "before": "return max(1, score-penalty), matched",
+    "after": "return score, matched",
+    "package": "./internal/reader",
+    "run": "^TestInterestsScore$"
+  },
+  {
+    "name": "only the three strongest interests count",
+    "file": "internal/reader/finder.go",
+    "before": "good[:min(3, len(good))]",
+    "after": "good",
+    "package": "./internal/reader",
+    "run": "^TestInterestsScore$"
+  },
+  {
+    "name": "thin source histories do not compare vocabularies",
+    "file": "internal/reader/finder.go",
+    "before": "if len(texts) < likeLeast {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestFinderSimilarSourceScope$"
+  },
+  {
+    "name": "more like a source ranks by shared vocabulary",
+    "file": "internal/reader/finder.go",
+    "before": "score += int(math.Round(similarity * 60))",
+    "after": "score += 0",
+    "package": "./internal/reader",
+    "run": "^TestDiscoveryRanksRealCatalogByContent$"
+  },
+  {
+    "name": "search finds sources by their story words",
+    "file": "internal/reader/finder.go",
+    "before": "fields = append(fields, topicField{name: \"recent stories\"",
+    "after": "_ = append(fields, topicField{name: \"recent stories\"",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverSearchMatchesStoryWords$"
+  },
+  {
+    "name": "landing reasons say the taste came from reading",
+    "file": "internal/reader/finder.go",
+    "before": "if ranking.taste.fromReading {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverLandingPageLearnsFromReading$"
+  },
+  {
+    "name": "landing page shows different subjects first",
+    "file": "internal/reader/finder.go",
+    "before": "if seen[m.subject] {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestCatalogLanguageAndVariety$"
+  },
+  {
+    "name": "cited sites and collections stay on the first landing page",
+    "file": "internal/reader/finder.go",
+    "before": "v.Landing = v.Query == \"\" && v.Like == 0 && number == 1",
+    "after": "v.Landing = v.Query == \"\" && v.Like == 0",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverLandingGathersEveryWayToFind$"
+  },
+  {
+    "name": "skipped stories shape what a reader avoids",
+    "file": "internal/reader/reading_profile.go",
+    "before": "case skip == 1:",
+    "after": "case false:",
+    "package": "./internal/reader",
+    "run": "^TestReadingTasteFromHistory$"
+  },
+  {
+    "name": "a short history falls back to followed sources",
+    "file": "internal/reader/reading_profile.go",
+    "before": "if len(liked) >= readingLeast {",
+    "after": "if len(liked) >= 0 {",
+    "package": "./internal/reader",
+    "run": "^TestReadingTasteFromHistory$"
+  },
+  {
+    "name": "reading taste ignores other members' imports",
+    "file": "internal/reader/reading_profile.go",
+    "before": "AND (e.import_owner IS NULL OR e.import_owner=?)",
+    "after": "AND (1 OR e.import_owner=?)",
+    "package": "./internal/reader",
+    "run": "^TestReadingTasteIgnoresOtherMembersImports$"
+  },
+  {
+    "name": "skips count half against a source",
+    "file": "internal/reader/reading_profile.go",
+    "before": "cosine(avoid, source)/2",
+    "after": "0*cosine(avoid, source)",
+    "package": "./internal/reader",
+    "run": "^TestReadingTasteSavedCountsMore$"
+  },
+  {
+    "name": "saved stories weigh more in a reading taste",
+    "file": "internal/reader/reading_profile.go",
+    "before": "v[stem] += weights[i]",
+    "after": "v[stem]++",
+    "package": "./internal/reader",
+    "run": "^TestReadingTasteSavedCountsMore$"
+  },
+  {
+    "name": "an empty feed keeps its previous profile",
+    "file": "scripts/catalogprofile/main.go",
+    "before": "if err != nil || len(result.Feed.Entries) == 0 {",
+    "after": "if err != nil {",
+    "package": "./scripts/catalogprofile",
+    "run": "^TestRunProfilesCatalog$"
+  },
+  {
+    "name": "sources dropped from the catalog lose their profiles",
+    "file": "scripts/catalogprofile/main.go",
+    "before": "delete(profiles, url)",
+    "after": "_ = url",
+    "package": "./scripts/catalogprofile",
+    "run": "^TestRunProfilesCatalog$"
+  },
+  {
+    "name": "profiles are written in address order",
+    "file": "scripts/catalogprofile/main.go",
+    "before": "slices.Sort(urls)\n\tvar b bytes.Buffer",
+    "after": "var b bytes.Buffer",
+    "package": "./scripts/catalogprofile",
+    "run": "^TestEncodeProfilesSorted$"
   }
 ]

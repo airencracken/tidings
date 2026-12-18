@@ -5,6 +5,7 @@ package reader
 import (
 	"cmp"
 	"context"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -23,13 +24,39 @@ type finderView struct {
 	Suggestions                    []finding
 	Topics                         []string
 	Comparing, Websites, CanFollow bool
+	// Landing is the first page with no search: it also shows the sites
+	// the reader's sources cite and the collections.
+	Landing     bool
+	Cited       []*citation
+	Collections []string
 }
+
+// citedOnLanding is how many cited sites the landing page shows; the Link
+// radar lists the rest.
+const citedOnLanding = 4
+
 type finding struct {
 	Suggestion
 	Reason, Host      string
 	Headlines         []Entry
 	Failed, Following bool
-	score             int
+	// Profile is what the source's recent stories were about when the
+	// catalog was last profiled; empty when it has not been.
+	Profile TopicProfile
+	score   int
+	// subject is the main thing the source matched, so the landing page
+	// can show different subjects before second choices.
+	subject string
+}
+
+// directoryRanking is what ranks the directory for one request: the
+// catalog's story profiles and, for "more like this", the source's own
+// recent stories as subject words.
+type directoryRanking struct {
+	profiles map[string]TopicProfile
+	space    profileSpace
+	like     termVector
+	taste    readingTaste
 }
 
 // Search the built-in directory without sending the reader's words or
@@ -123,7 +150,31 @@ func (a *App) findSources(w http.ResponseWriter, r *http.Request) {
 			topics = readingInterests(tags[:min(24, len(tags))])
 		}
 	}
-	results := rankDirectory(a.Catalog, enabled, followed, v, topics)
+	ranking := directoryRanking{profiles: catalogProfiles(), space: catalogSpace()}
+	switch {
+	case v.Like != 0:
+		if ranking.like, err = a.Store.sourceVector(ctx, uid, v.Like); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	case v.Query == "":
+		if ranking.taste, err = a.Store.readingTaste(ctx, uid, time.Now()); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
+	results := rankDirectory(a.Catalog, enabled, followed, v, topics, ranking)
+	if v.Landing = v.Query == "" && v.Like == 0 && number == 1; v.Landing {
+		cited := radarView{Sites: true}
+		if err := a.Store.linkRadar(ctx, uid, time.Now(), 30, &cited); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		v.Cited = cited.Results[:min(citedOnLanding, len(cited.Results))]
+		for _, set := range starters {
+			v.Collections = append(v.Collections, set.Tag)
+		}
+	}
 	const pageSize = 12
 	v.Total = len(results)
 	start := min((number-1)*pageSize, len(results))
@@ -206,7 +257,104 @@ func (a *App) similarTopics(ctx context.Context, uid int64, source Feed) ([]stri
 	return terms, rows.Err()
 }
 
-func rankDirectory(catalog []Suggestion, enabled, followed map[string]bool, v finderView, topics []readingInterest) []finding {
+// likeStories is how many of a source's newest stories describe it for
+// "more like this"; with fewer than likeLeast, its vocabulary is too thin
+// to compare and its labels and tags decide alone.
+const (
+	likeStories = 60
+	likeLeast   = 5
+)
+
+// sourceVector describes one of the reader's own subscriptions by the
+// subject words of its newest stories.
+func (s *Store) sourceVector(ctx context.Context, uid, feedID int64) (termVector, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT e.title,substr(e.body,1,?) FROM entries e
+ JOIN subscriptions s ON s.feed_id=e.feed_id AND s.user_id=?
+ WHERE e.feed_id=? AND e.import_owner IS NULL ORDER BY e.published DESC,e.id DESC LIMIT ?`, profileText*4, uid, feedID, likeStories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var texts []string
+	for rows.Next() {
+		var title, body string
+		if err := rows.Scan(&title, &body); err != nil {
+			return nil, err
+		}
+		texts = append(texts, storyTopicText(title, body))
+	}
+	if len(texts) < likeLeast {
+		return nil, rows.Err()
+	}
+	return storiesVector(texts), rows.Err()
+}
+
+// directoryFields is everything a catalog source can be matched on: its
+// name and blurb, and the words and headlines of its recent stories.
+func directoryFields(item Suggestion, p TopicProfile) []topicField {
+	fields := storyFields(item.Title, nil, item.Description+" "+item.Area+" "+item.Country, item.Category)
+	if words := p.words(); words != "" {
+		fields = append(fields, topicField{name: "recent stories", text: " " + interestWords(words) + " ", weight: 3})
+	}
+	if len(p.Headlines) > 0 {
+		fields = append(fields, topicField{name: "recent headlines", text: " " + interestWords(strings.Join(p.Headlines, " ")) + " ", weight: 2})
+	}
+	return fields
+}
+
+// interestsScore adds up how well a source fits each of the reader's
+// interests, so one matching many of them outranks one matching a single
+// interest well. The three strongest count; an interest the reader keeps
+// skipping counts against. It returns the interests that matched, best
+// first, for the card's reason.
+func interestsScore(topics []readingInterest, fields []topicField) (int, []readingInterest) {
+	type graded struct {
+		grade    int
+		interest readingInterest
+	}
+	var good []graded
+	penalty := 0
+	for _, topic := range topics {
+		m := bestTopicMatch([]readingInterest{topic}, fields)
+		if m.Score == 0 {
+			continue
+		}
+		if topic.Penalty > 0 {
+			penalty += topic.Penalty
+			continue
+		}
+		good = append(good, graded{m.Score, topic})
+	}
+	slices.SortStableFunc(good, func(a, b graded) int { return cmp.Compare(b.grade, a.grade) })
+	score := 0
+	var matched []readingInterest
+	for _, g := range good[:min(3, len(good))] {
+		score += g.grade
+		matched = append(matched, g.interest)
+	}
+	if score == 0 {
+		return 0, nil
+	}
+	return max(1, score-penalty), matched
+}
+
+// interestsReason names up to three matched interests.
+func interestsReason(matched []readingInterest) string {
+	var phrases []string
+	learned := false
+	for _, m := range matched {
+		phrases = append(phrases, "“"+m.Phrase+"”")
+		learned = learned || m.Learned
+	}
+	if learned {
+		return "From your reading about " + listWords(phrases)
+	}
+	return "Matches " + listWords(phrases)
+}
+
+func rankDirectory(catalog []Suggestion, enabled, followed map[string]bool, v finderView, topics []readingInterest, ranking directoryRanking) []finding {
+	like := ranking.space.weigh(ranking.like)
+	taste, avoid := ranking.space.weigh(ranking.taste.like), ranking.space.weigh(ranking.taste.avoid)
 	var matches []finding
 	query := catalogSearchText(v.Query)
 	words := strings.Fields(query)
@@ -226,14 +374,37 @@ func rankDirectory(catalog []Suggestion, enabled, followed map[string]bool, v fi
 			continue
 		}
 		set := collections[item.Title]
-		why, score := "", 0
+		profile := ranking.profiles[item.URL]
+		fields := directoryFields(item, profile)
+		why, score, subject := "", 0, ""
 		if len(topics) > 0 {
-			match := bestTopicMatch(topics, storyFields(item.Title, nil, item.Description+" "+item.Area+" "+item.Country, item.Category))
-			if match.Score > 0 {
-				score = match.Score
-				why = "Matches “" + match.Interest.Phrase + "”"
-				if match.Interest.Learned {
-					why = "From your reading about “" + match.Interest.Phrase + "”"
+			if total, matched := interestsScore(topics, fields); total > 0 {
+				score, why, subject = total, interestsReason(matched), matched[0].Phrase
+			}
+		}
+		// On the landing page, how close the source's recent stories are to
+		// what the reader reads, out of 60. When it says more than the
+		// matched interests do, it gives the reason.
+		if len(taste) > 0 && len(profile.Terms) > 0 && v.Query == "" && v.Like == 0 {
+			theirs := ranking.space.weigh(profile.vector())
+			if fit := int(math.Round(tasteScore(taste, avoid, theirs))); fit >= 3 {
+				if shared := ranking.space.sharedWords(taste, theirs, 3); fit > score && len(shared) > 0 {
+					why, subject = "Close to what you follow: "+listWords(shared), shared[0]
+					if ranking.taste.fromReading {
+						why = "Close to your reading: " + listWords(shared)
+					}
+				}
+				score += fit
+			}
+		}
+		// More like a source: how much of its vocabulary the two share
+		// counts most, as a whole number out of 60.
+		if len(like) > 0 && len(profile.Terms) > 0 {
+			theirs := ranking.space.weigh(profile.vector())
+			if similarity := cosine(like, theirs); similarity >= 0.05 {
+				score += int(math.Round(similarity * 60))
+				if shared := ranking.space.sharedWords(like, theirs, 3); len(shared) > 0 {
+					why, subject = "Also writes about "+listWords(shared), shared[0]
 				}
 			}
 		}
@@ -252,13 +423,13 @@ func rankDirectory(catalog []Suggestion, enabled, followed map[string]bool, v fi
 				score, why = 1, "All search terms"
 			}
 		} else if set != "" && v.Like == 0 && score == 0 {
-			score, why = 1, set+" collection"
+			score, why, subject = 1, set+" collection", set
 		}
 		if score == 0 {
 			continue
 		}
 		u, _ := url.Parse(item.URL)
-		matches = append(matches, finding{Suggestion: item, Host: u.Hostname(), Reason: why, score: score})
+		matches = append(matches, finding{Suggestion: item, Host: u.Hostname(), Reason: why, Profile: profile, score: score, subject: subject})
 	}
 	slices.SortStableFunc(matches, func(a, b finding) int { return cmp.Compare(b.score, a.score) })
 	// On the landing page show different subjects before second choices.
@@ -266,11 +437,11 @@ func rankDirectory(catalog []Suggestion, enabled, followed map[string]bool, v fi
 		first, rest := []finding{}, []finding{}
 		seen := map[string]bool{}
 		for _, m := range matches {
-			if seen[m.Reason] {
+			if seen[m.subject] {
 				rest = append(rest, m)
 			} else {
 				first = append(first, m)
-				seen[m.Reason] = true
+				seen[m.subject] = true
 			}
 		}
 		matches = append(first, rest...)

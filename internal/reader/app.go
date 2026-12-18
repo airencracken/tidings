@@ -39,7 +39,7 @@ import (
 	"github.com/airencracken/comfylib/ui"
 )
 
-//go:embed templates/*.html static/* catalog.json
+//go:embed templates/*.html static/* catalog.json catalog_profiles.json
 var assets embed.FS
 
 type Config struct {
@@ -177,7 +177,6 @@ type page struct {
 	Previous, Next                                     string
 	Tags                                               []string
 	CatalogSections                                    []catalogSection
-	CatalogRecommendations                             []catalogSource
 	Starters                                           []starterView
 	CatalogLanguages                                   []string
 	CatalogCountries                                   []string
@@ -250,6 +249,13 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		"byteSize":  func(n int) string { return ui.Size(int64(n)) },
 		"roughWait": roughDuration,
 		"plural":    plural,
+		"profileDate": func(day string) string {
+			t, err := time.Parse("2006-01-02", day)
+			if err != nil {
+				return day
+			}
+			return t.Format("January 2006")
+		},
 		"checked": func(n int64) string {
 			if n == 0 {
 				return "Not fetched yet"
@@ -1206,19 +1212,6 @@ func (a *App) sources(w http.ResponseWriter, r *http.Request) {
 		}
 		if !p.CatalogFilter.Active() {
 			p.Starters = starterViews(a.Catalog, enabled, p.Feeds)
-		}
-		if !p.GroupScope && !p.CatalogFilter.Active() {
-			interests, err := a.Store.interestProfile(r.Context(), u.ID, time.Now(), p.SavedInterests)
-			if err != nil {
-				a.fail(w, r, err)
-				return
-			}
-			if len(interests) > 0 {
-				p.CatalogRecommendations = matchingSources(a.Catalog, enabled, p.Feeds, interests)
-			}
-			if len(p.CatalogRecommendations) == 0 && len(p.SavedInterests) == 0 && len(p.Feeds) > 0 {
-				p.CatalogRecommendations = recommendCatalog(a.Catalog, enabled, p.Feeds)
-			}
 		}
 	}
 	a.render(w, r, p, 200)
