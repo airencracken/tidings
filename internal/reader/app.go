@@ -85,6 +85,7 @@ type App struct {
 	refreshCurrentAll   bool
 	refreshCurrentForce bool
 	refreshNextCheck    time.Time
+	profileCache        profileCache
 	ctx                 context.Context
 	wg                  sync.WaitGroup
 	Catalog             []Suggestion
@@ -97,6 +98,7 @@ type contextKey struct{}
 type page struct {
 	Reading          *readingDashboard
 	ReadingHistory   bool
+	ProfileStatus    profileStatus
 	Finder           finderView
 	Radar            radarView
 	FollowingNew     int64
@@ -254,7 +256,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 			if err != nil {
 				return day
 			}
-			return t.Format("January 2006")
+			return t.Format("January 2, 2006")
 		},
 		"checked": func(n int64) string {
 			if n == 0 {
@@ -501,6 +503,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /shared/links/revoke-all", a.revokeAllShareLinks)
 	a.mux.HandleFunc("POST /admin/share-links", a.saveOutsideSharing)
 	a.mux.HandleFunc("POST /admin/reading", a.saveReadingDashboard)
+	a.mux.HandleFunc("POST /admin/discovery", a.saveCatalogRefresh)
 	a.mux.HandleFunc("GET /reading", a.readingPage)
 	a.mux.HandleFunc("POST /reading/clear", a.clearReading)
 	// The public route; ServeHTTP sends /share/ here without a session.
@@ -735,7 +738,7 @@ func back(r *http.Request) string {
 	return u.RequestURI()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -1410,6 +1413,10 @@ func (a *App) accountPageStatus(w http.ResponseWriter, r *http.Request, kind, ti
 				a.fail(w, r, err)
 				return
 			}
+			if p.ProfileStatus, err = a.profileStatus(r.Context()); err != nil {
+				a.fail(w, r, err)
+				return
+			}
 		}
 	}
 	a.render(w, r, p, status)
@@ -1700,6 +1707,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 			a.refreshNextCheck = now.Add(interval)
 			a.refreshMu.Unlock()
 			a.StartRefresh(0, true)
+			a.StartProfileRefresh(now)
 			a.expireJoinRequests(ctx)
 		}
 	}

@@ -545,7 +545,7 @@ func TestSourcePageRecentChecks(t *testing.T) {
 func TestFeedChecksMigration(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
-	if _, err := s.DB.Exec("DROP TABLE feed_checks; PRAGMA user_version=27"); err != nil {
+	if _, err := s.DB.Exec("DROP TABLE catalog_profile_stories; DROP TABLE catalog_profiles; ALTER TABLE instance_options DROP COLUMN catalog_refresh; DROP TABLE feed_checks; PRAGMA user_version=27"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {

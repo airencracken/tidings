@@ -3531,7 +3531,7 @@
     "name": "the upgrade regroup runs once",
     "file": "internal/reader/store.go",
     "before": "if err == nil && version < 27 && !fresh {",
-    "after": "if err == nil && version <= 28 && !fresh {",
+    "after": "if err == nil && version <= currentSchema && !fresh {",
     "package": "./internal/reader",
     "run": "^TestStoryGroupsRegroupOnceOnUpgrade$"
   },
@@ -4262,5 +4262,109 @@
     "after": "var b bytes.Buffer",
     "package": "./scripts/catalogprofile",
     "run": "^TestEncodeProfilesSorted$"
+  },
+  {
+    "name": "directory checks stop when the owner turns them off",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "if err != nil || !on {",
+    "after": "if err != nil || !on && false {",
+    "package": "./internal/reader",
+    "run": "^TestProfileRefreshHonorsOwnerAndCategories$"
+  },
+  {
+    "name": "directory checks skip categories members cannot see",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "if !enabled[item.Category] || slices.Contains(listed, item.URL) {",
+    "after": "if !enabled[item.Category] && false || slices.Contains(listed, item.URL) {",
+    "package": "./internal/reader",
+    "run": "^TestProfileRefreshHonorsOwnerAndCategories$"
+  },
+  {
+    "name": "only the owner turns directory checks off",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "owner=1 AND suspended=0 AND join_nonce IS NULL)`, enabled, actor)",
+    "after": "1=1 AND suspended=0 AND join_nonce IS NULL)`, enabled, actor)",
+    "package": "./internal/reader",
+    "run": "^TestProfileRefreshHonorsOwnerAndCategories$"
+  },
+  {
+    "name": "followed directory sources are not fetched again",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "if len(followed) > 0 {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestProfileRefreshUsesFollowedStoriesWithoutFetching$"
+  },
+  {
+    "name": "directory profiles leave out private imports",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "WHERE f.url=? AND e.import_owner IS NULL AND",
+    "after": "WHERE f.url=? AND",
+    "package": "./internal/reader",
+    "run": "^TestProfileRefreshUsesFollowedStoriesWithoutFetching$"
+  },
+  {
+    "name": "refused directory checks are counted",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "failures=failures+1",
+    "after": "failures=failures",
+    "package": "./internal/reader",
+    "run": "^TestProfileRefreshUnchangedAndFailedChecks$"
+  },
+  {
+    "name": "unchanged directory feeds keep their profile",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "case result.Unchanged || result.Status == http.StatusNotModified:",
+    "after": "case false:",
+    "package": "./internal/reader",
+    "run": "^TestProfileRefreshUnchangedAndFailedChecks$"
+  },
+  {
+    "name": "directory profiles keep only the newest stories",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "url, now.Add(-profileKeptFor).Unix(), url, profileKept); err != nil {",
+    "after": "url, now.Add(-profileKeptFor).Unix(), url, profileKept*2); err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestProfileRefreshKeepsTheNewestStories$"
+  },
+  {
+    "name": "an emptied directory source keeps its last profile",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "profile=CASE WHEN ?='' THEN profile ELSE ? END",
+    "after": "profile=CASE WHEN ?='' THEN '' ELSE ? END",
+    "package": "./internal/reader",
+    "run": "^TestProfileRefreshKeepsTheNewestStories$"
+  },
+  {
+    "name": "directory profiles skip stories dated days ahead",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "e.Published > now.Add(24*time.Hour).Unix()",
+    "after": "e.Published > now.Add(240*time.Hour).Unix()",
+    "package": "./internal/reader",
+    "run": "^TestSaveProfileStoriesAdversarialEntries$"
+  },
+  {
+    "name": "a refresh reaches Discover without a restart",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "if done > 0 {\n\t\ta.forgetProfiles()",
+    "after": "if done < 0 {\n\t\ta.forgetProfiles()",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverUsesServerProfiles$"
+  },
+  {
+    "name": "server profiles add to the shipped snapshot",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "maps.Copy(merged, stored)",
+    "after": "merged = stored",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverUsesServerProfiles$"
+  },
+  {
+    "name": "weekly directory checks are spread over a day",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "profileEvery-12*time.Hour+spread",
+    "after": "profileEvery-12*time.Hour+0*spread",
+    "package": "./internal/reader",
+    "run": "^TestProfileDueSpreadsChecksOverTheWeek$"
   }
 ]

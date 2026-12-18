@@ -250,3 +250,12 @@ func TestSampleRefreshIsIdempotent(t *testing.T) {
 		t.Fatal(fmt.Sprintf("sample refresh lost saved state: %+v %v", stories, err))
 	}
 }
+
+// The offline demo cannot reach directory feeds, so it does not try.
+func TestDemoLeavesDirectoryChecksOff(t *testing.T) {
+	s := seededStore(t)
+	on, err := s.CatalogRefreshEnabled(context.Background())
+	if err != nil || on {
+		t.Fatalf("the offline demo checks directory feeds: %v %v", on, err)
+	}
+}

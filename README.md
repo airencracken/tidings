@@ -79,10 +79,19 @@ subjects it shares with your reading, how often it posts, and a few recent
 headlines. Collections and local news are at the bottom.
 
 Your reading is matched on your server for each visit. It is never stored
-for discovery or sent anywhere, and other members never see it. The
-directory's description of each source, the words its stories use most, how
-often it posts and a few headlines, ships with Tidings, so showing it
-contacts no publisher.
+for discovery or sent anywhere, and other members never see it.
+
+Each directory source has a profile: the words its stories use most, how
+often it posts and a few headlines. Your server keeps these up to date
+itself. It checks one directory feed about once a minute, so each source is
+checked about once a week, only in the categories the owner shows members,
+and keeps each source's newest 60 stories across checks so a feed that lists
+only ten items still builds a full profile. A source someone on the server
+follows uses the stories Tidings already has, with no extra request. Cards
+show the date of each profile. Showing Discover itself contacts no
+publisher. The owner can turn the checks off under **Admin**, **Directory
+profiles**; Discover then uses the profiles that came with the release and
+any the server made before.
 
 Search the directory by topic or publisher; a topic also matches the words a
 source's stories use, not only its description. Results start in English
@@ -655,9 +664,11 @@ TIDINGS_LIVE_FEEDS=1 go test ./internal/reader -run '^TestLiveCatalog$' -v -coun
 TIDINGS_LIVE_FETCH_TEST=1 go test ./internal/reader -run TestLiveCatalogFetch -v -parallel 4
 ```
 
-After changing `internal/reader/catalog.json`, and before a release, refresh
-the directory's story profiles. This fetches every catalog feed once through
-Tidings' public-only fetcher; a source that fails keeps its previous profile:
+Each release ships a starting set of directory profiles, which servers use
+until their own checks catch up. After changing `internal/reader/catalog.json`,
+refresh it so new sources start with a profile. This fetches every catalog
+feed once through Tidings' public-only fetcher; a source that fails keeps its
+previous profile:
 
 ```sh
 make catalog-profiles

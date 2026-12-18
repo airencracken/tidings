@@ -114,6 +114,15 @@ func seed(ctx context.Context, s *reader.Store) error {
 	if err := seedFetchHistory(ctx, s, ids, time.Now()); err != nil {
 		return err
 	}
+	// The demo is offline and cannot check directory feeds, so Discover uses
+	// the profiles that ship with Tidings.
+	var owner int64
+	if err := s.DB.QueryRowContext(ctx, "SELECT id FROM users WHERE owner=1").Scan(&owner); err != nil {
+		return err
+	}
+	if err := s.SetCatalogRefresh(ctx, owner, false); err != nil {
+		return err
+	}
 	for _, name := range []string{"demo", "freya", "jules"} {
 		u := users[name]
 		tag := "research"

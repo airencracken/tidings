@@ -414,7 +414,7 @@ func TestReadingHistoryMigrationFromSchema25(t *testing.T) {
 	if err := s.SetState(t.Context(), 2, story, "read", true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.Exec("DROP TABLE reading_events; ALTER TABLE instance_options DROP COLUMN reading_dashboard; PRAGMA user_version=25"); err != nil {
+	if _, err := s.DB.Exec("DROP TABLE catalog_profile_stories; DROP TABLE catalog_profiles; ALTER TABLE instance_options DROP COLUMN catalog_refresh; DROP TABLE reading_events; ALTER TABLE instance_options DROP COLUMN reading_dashboard; PRAGMA user_version=25"); err != nil {
 		t.Fatal(err)
 	}
 	dir := s.Directory

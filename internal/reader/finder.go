@@ -150,7 +150,12 @@ func (a *App) findSources(w http.ResponseWriter, r *http.Request) {
 			topics = readingInterests(tags[:min(24, len(tags))])
 		}
 	}
-	ranking := directoryRanking{profiles: catalogProfiles(), space: catalogSpace()}
+	set, err := a.profiles(ctx)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	ranking := directoryRanking{profiles: set.profiles, space: set.space}
 	switch {
 	case v.Like != 0:
 		if ranking.like, err = a.Store.sourceVector(ctx, uid, v.Like); err != nil {
