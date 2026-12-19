@@ -56,6 +56,8 @@ db.execute("UPDATE entries SET body_html=? WHERE id=11", ('<p><a href="https://a
 db.execute("PRAGMA user_version=9")
 db.execute("UPDATE entries SET body_html=? WHERE id=1",('<h2>Useful details</h2><p>An article with a <a href="https://example.org/reference?utm_source=feed&amp;id=4">reference</a>.</p><ul><li>A list item</li></ul><blockquote>A useful quotation.</blockquote><pre><code>  indented code</code></pre><img src="https://example.org/preview.png" alt="A cached illustration"><script>throw new Error("Publisher script ran")</script>',))
 db.execute("UPDATE entries SET image_url='https://example.org/preview.png' WHERE id=1")
+# A feed summary ends by pointing to the rest of the story.
+db.execute("UPDATE entries SET body=body||' Continue reading' WHERE id=1")
 db.commit()
 `, path.join(env.TIDINGS_DATA_DIR,'reader.db')], { encoding:'utf8' });
   assert.equal(seeded.status, 0, seeded.stderr);
