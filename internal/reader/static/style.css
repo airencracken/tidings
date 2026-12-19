@@ -312,10 +312,19 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
 .reader-body code { font: .85em/1.6 ui-monospace, monospace; }
 .reader-body pre code { font: inherit; }
 .reader-body img { display: block; max-width: 100%; height: auto; margin: 1.2em auto; border-radius: 6px; }
+.reader-body img.emoji { display: inline; width: auto; height: 1.1em; margin: 0 .05em; vertical-align: -.15em; border-radius: 0; }
 .reader-body figure { margin: 1.3em 0; }
-.reader-body figcaption { font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); }
+.reader-body figcaption, .reader-body .image-caption, .reader-body .attribution { display: block; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); }
+.reader-body .image-caption { margin: -.6em 0 1.2em; }
+.reader-body .attribution { margin-block-start: .4em; font-style: normal; }
+.reader-body a.media-link { display: block; inline-size: fit-content; max-inline-size: 100%; margin: .8em 0; padding: .35em .7em; border: 1px dashed var(--line); border-radius: 6px; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-decoration: underline; overflow-wrap: anywhere; }
+.reader-body mark { background: color-mix(in srgb, #f2d15c 30%, transparent); color: inherit; text-decoration: underline dotted; text-underline-offset: .2em; }
+.reader-body abbr[title] { text-decoration: underline dotted; cursor: help; }
+.reader-body details { margin: 0 0 1.1em; }
+.reader-body summary { cursor: pointer; font-weight: 600; }
+.reader-body .story-notice { padding: .7em 1em; border: 1px solid var(--line); border-inline-start-width: 4px; border-radius: 6px; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 .reader-body table { display: block; overflow-x: auto; max-width: 100%; border-collapse: collapse; font-size: .85em; }
-.reader-body th, .reader-body td { padding: 8px; border: 1px solid var(--line); }
+.reader-body th, .reader-body td { padding: 8px; border: 1px solid var(--line); overflow-wrap: normal; word-break: normal; min-inline-size: 4ch; }
 
 /* Welcome and sign-in */
 .welcome-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 90px; max-width: 1000px; margin: 35px auto 30px; align-items: center; }
@@ -436,7 +445,7 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
 .share-story .checkbox input { inline-size: auto; }
 textarea { display: block; inline-size: 100%; min-inline-size: 0; box-sizing: border-box; border: 1px solid var(--comfy-control-border); border-radius: 6px; padding: 10px 12px; color: var(--ink); background: var(--paper); font: inherit; resize: vertical; }
 
-mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color: inherit; border-radius: 2px; padding: 0 .05em; }
+mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color: inherit; border-radius: 2px; padding: 0 .05em; text-decoration: none; border-block-end: 2px solid currentColor; }
 .highlight-anchor { scroll-margin-block-start: 6rem; }
 .story-highlights { margin-block-start: 2rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--line); }
 .story-highlights h2 { font-size: 1.15rem; }

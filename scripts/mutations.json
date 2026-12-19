@@ -770,8 +770,8 @@
   {
     "name": "article links reject scripts",
     "file": "internal/reader/article_html.go",
-    "before": "articleLink(attrs[\"href\"], base)",
-    "after": "attrs[\"href\"]",
+    "before": "link := articleLink(raw, s.base)",
+    "after": "link := raw",
     "package": "./internal/reader",
     "run": "^TestArticleMarkup$"
   },
@@ -2514,15 +2514,15 @@
   {
     "name": "visitors see the full story only from a cached copy",
     "file": "internal/reader/share_links_web.go",
-    "before": "\tcase e.FullStory:\n\t\tcard.Body = renderArticle(e, false)",
-    "after": "\tcase !e.FullStory:\n\t\tcard.Body = renderArticle(e, false)",
+    "before": "\tcase e.FullStory:\n\t\tcard.Body = renderSharedArticle(e)",
+    "after": "\tcase !e.FullStory:\n\t\tcard.Body = renderSharedArticle(e)",
     "package": "./internal/reader",
     "run": "^TestShareLinkVisitorSeesFullStoryWhenCached$"
   },
   {
     "name": "public share pages never show article images",
     "file": "internal/reader/share_links_web.go",
-    "before": "card.Body = renderArticle(e, false)",
+    "before": "card.Body = renderSharedArticle(e)",
     "after": "card.Body = renderArticle(e, true)",
     "package": "./internal/reader",
     "run": "^TestShareLinkVisitorSeesFullStoryWhenCached$"
@@ -4846,5 +4846,285 @@
     "after": "parseFeed(body, out.Address, time.Now().UTC(), feedHints{})",
     "package": "./internal/reader",
     "run": "^TestFeedFixesReachReaders$"
+  },
+  {
+    "name": "embedded YouTube players link to the watch page",
+    "file": "internal/reader/article_html.go",
+    "before": "return \"https://www.youtube.com/watch?v=\" + parts[1], \"Video\"",
+    "after": "return address, \"Video\"",
+    "package": "./internal/reader",
+    "run": "^TestEmbeddedMediaBecomeLinks$"
+  },
+  {
+    "name": "video and audio fallback text is replaced by a link",
+    "file": "internal/reader/article_html.go",
+    "before": "s.media(n, tag, attrs, parent)",
+    "after": "s.children(n, parent, depth)",
+    "package": "./internal/reader",
+    "run": "^TestEmbeddedMediaBecomeLinks$"
+  },
+  {
+    "name": "images off leave a link to the image",
+    "file": "internal/reader/article_html.go",
+    "before": "s.mediaLink(parent, address, withTitle(\"Image\", alt))",
+    "after": "_ = alt",
+    "package": "./internal/reader",
+    "run": "^TestImagesOffLeaveALinkAndTitlesBecomeCaptions$"
+  },
+  {
+    "name": "decorative images leave no link",
+    "file": "internal/reader/article_html.go",
+    "before": "if hasAlt && alt == \"\" && decorative {",
+    "after": "if false && hasAlt && alt == \"\" && decorative {",
+    "package": "./internal/reader",
+    "run": "^TestImagesOffLeaveALinkAndTitlesBecomeCaptions$"
+  },
+  {
+    "name": "image titles become captions",
+    "file": "internal/reader/article_html.go",
+    "before": "if title := attrText(attrs[\"title\"], 600); title != \"\" && !strings.EqualFold(title, alt) {",
+    "after": "if title := attrText(attrs[\"title\"], 600); false && title != \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestImagesOffLeaveALinkAndTitlesBecomeCaptions$"
+  },
+  {
+    "name": "public share pages never name publisher images",
+    "file": "internal/reader/article_html.go",
+    "before": "if s.linkImages {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkVisitorSeesFullStoryWhenCached$"
+  },
+  {
+    "name": "lazy images use their real address",
+    "file": "internal/reader/article_html.go",
+    "before": "for _, raw := range []string{src, attrs[\"data-src\"], attrs[\"data-lazy-src\"], attrs[\"data-original\"], largestSource(attrs[\"srcset\"]), largestSource(attrs[\"data-srcset\"])} {",
+    "after": "for _, raw := range []string{src} {",
+    "package": "./internal/reader",
+    "run": "^TestLazyImagesFindTheirRealAddress$"
+  },
+  {
+    "name": "srcset picks the largest candidate",
+    "file": "internal/reader/article_html.go",
+    "before": "if address != \"\" && score > bestScore {",
+    "after": "if address != \"\" && bestScore < 0 {",
+    "package": "./internal/reader",
+    "run": "^TestLazyImagesFindTheirRealAddress$"
+  },
+  {
+    "name": "noscript images are not duplicated",
+    "file": "internal/reader/article_html.go",
+    "before": "if prev != nil && prev.Type == html.ElementNode && s.usableImage(prev) {",
+    "after": "if false && prev != nil && prev.Type == html.ElementNode && s.usableImage(prev) {",
+    "package": "./internal/reader",
+    "run": "^TestLazyImagesFindTheirRealAddress$"
+  },
+  {
+    "name": "emoji images stay inline",
+    "file": "internal/reader/article_html.go",
+    "before": "if class == \"emoji\" || class == \"wp-smiley\" {",
+    "after": "if class == \"never-an-emoji\" {",
+    "package": "./internal/reader",
+    "run": "^TestEmojiImagesStayInlineText$"
+  },
+  {
+    "name": "list start is bounded",
+    "file": "internal/reader/article_html.go",
+    "before": "boundedInt(attrs[\"start\"], 0, maxListStart)",
+    "after": "boundedInt(attrs[\"start\"], -1<<62, 1<<62)",
+    "package": "./internal/reader",
+    "run": "^TestSanitizerAttributesAdversarial$"
+  },
+  {
+    "name": "cell spans are bounded",
+    "file": "internal/reader/article_html.go",
+    "before": "boundedInt(attrs[key], 2, maxCellSpan)",
+    "after": "boundedInt(attrs[key], 0, 1<<30)",
+    "package": "./internal/reader",
+    "run": "^TestSanitizerAttributesAdversarial$"
+  },
+  {
+    "name": "story ids are namespaced",
+    "file": "internal/reader/article_html.go",
+    "before": "id = \"fn-\" + id",
+    "after": "id = \"\" + id",
+    "package": "./internal/reader",
+    "run": "^TestStructureSurvivesSanitizing$"
+  },
+  {
+    "name": "footnote links stay on the page",
+    "file": "internal/reader/article_html.go",
+    "before": "out.Attr = []html.Attribute{{Key: \"href\", Val: \"#\" + id}}",
+    "after": "out.Attr = []html.Attribute{{Key: \"href\", Val: articleLink(raw, s.base)}}",
+    "package": "./internal/reader",
+    "run": "^TestStructureSurvivesSanitizing$"
+  },
+  {
+    "name": "ids no link points at are dropped",
+    "file": "internal/reader/article_html.go",
+    "before": "if a.Key != \"id\" || refs[a.Val] {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestStructureSurvivesSanitizing$"
+  },
+  {
+    "name": "mailto links hold one valid address",
+    "file": "internal/reader/article_html.go",
+    "before": "if err != nil || !validEmail(address) {",
+    "after": "if err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestSanitizerAttributesAdversarial$"
+  },
+  {
+    "name": "only quotation footers become attributions",
+    "file": "internal/reader/article_html.go",
+    "before": "if !hasAncestor(parent, \"blockquote\", \"figure\") {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestStructureSurvivesSanitizing$"
+  },
+  {
+    "name": "formulas prefer their TeX annotation",
+    "file": "internal/reader/article_html.go",
+    "before": "if tex == \"\" && strings.Contains(strings.ToLower(attrMap(n)[\"encoding\"]), \"tex\") {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestStructureSurvivesSanitizing$"
+  },
+  {
+    "name": "empty wrappers are pruned",
+    "file": "internal/reader/article_html.go",
+    "before": "if hasTag(prunable, n.Data) && text == \"\" && !image {",
+    "after": "if false && hasTag(prunable, n.Data) && text == \"\" && !image {",
+    "package": "./internal/reader",
+    "run": "^TestJunkIsPrunedFromStories$"
+  },
+  {
+    "name": "date-only list items are pruned",
+    "file": "internal/reader/article_html.go",
+    "before": "if n.Data == \"li\" && !image && dateOnly.MatchString(",
+    "after": "if false && n.Data == \"li\" && !image && dateOnly.MatchString(",
+    "package": "./internal/reader",
+    "run": "^TestJunkIsPrunedFromStories$"
+  },
+  {
+    "name": "paid sponsored blocks are pruned",
+    "file": "internal/reader/article_html.go",
+    "before": "if links > 0 && paid == links &&",
+    "after": "if links > 0 && paid < 0 &&",
+    "package": "./internal/reader",
+    "run": "^TestJunkIsPrunedFromStories$"
+  },
+  {
+    "name": "skip-to-content links are dropped",
+    "file": "internal/reader/article_html.go",
+    "before": "return skipContent.MatchString(strings.TrimSpace(nodeText(n)))",
+    "after": "return false && skipContent.MatchString(strings.TrimSpace(nodeText(n)))",
+    "package": "./internal/reader",
+    "run": "^TestJunkIsPrunedFromStories$"
+  },
+  {
+    "name": "Cloudflare email is XOR-decoded",
+    "file": "internal/reader/article_html.go",
+    "before": "out[i] = c ^ data[0]",
+    "after": "out[i] = c",
+    "package": "./internal/reader",
+    "run": "^TestCloudflareEmailDecoding$"
+  },
+  {
+    "name": "hero matches the same image in another size",
+    "file": "internal/reader/article_html.go",
+    "before": "return host + imageSizeSuffix.ReplaceAllString(u.EscapedPath(), \"$1\")",
+    "after": "return host + u.EscapedPath()",
+    "package": "./internal/reader",
+    "run": "^TestStoryHeroInBody$"
+  },
+  {
+    "name": "story page hides a hero the body repeats",
+    "file": "internal/reader/templates/pages.html",
+    "before": "(not (heroInBody .Story))",
+    "after": "(not false)",
+    "package": "./internal/reader",
+    "run": "^TestStoryPagePresentsRichStories$"
+  },
+  {
+    "name": "oversized stories say why they are plain",
+    "file": "internal/reader/article_html.go",
+    "before": "if utf8.RuneCountInString(e.Body) < tooLongNotice {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestStoryPageNoticesOversizedStories$"
+  },
+  {
+    "name": "table cells separate words",
+    "file": "internal/reader/text.go",
+    "before": "const textCells = \"|td|th|\"",
+    "after": "const textCells = \"|none|\"",
+    "package": "./internal/reader",
+    "run": "^TestTextSeparatesBlocksAndCells$"
+  },
+  {
+    "name": "more block tags separate words",
+    "file": "internal/reader/text.go",
+    "before": "const textBlocks = \"|p|div|section|article|blockquote|h1|h2|h3|h4|h5|h6|ul|ol|dl|dt|dd|pre|table|caption|tr|figure|figcaption|aside|header|footer|main|nav|hr|details|summary|address|\"",
+    "after": "const textBlocks = \"|p|div|section|article|blockquote|h1|h2|h3|h4|ul|ol|pre|table|tr|\"",
+    "package": "./internal/reader",
+    "run": "^TestTextNeverJoinsWordsAcrossBlocksProperty$"
+  },
+  {
+    "name": "plain text does not join paragraphs",
+    "file": "internal/reader/text.go",
+    "before": "b.WriteString(breaks)\n\t\t} else {\n\t\t\tspace()",
+    "after": "b.WriteString(breaks)\n\t\t} else {\n\t\t\t_ = 0",
+    "package": "./internal/reader",
+    "run": "^TestTextSeparatesBlocksAndCells$"
+  },
+  {
+    "name": "raw markup and players stay out of text",
+    "file": "internal/reader/text.go",
+    "before": "const textSuppressed = \"|script|style|iframe|noscript|title|textarea|svg|math|template|video|audio|\"",
+    "after": "const textSuppressed = \"|script|style|iframe|\"",
+    "package": "./internal/reader",
+    "run": "^TestTextSeparatesBlocksAndCells$"
+  },
+  {
+    "name": "card excerpts cut between words",
+    "file": "internal/reader/text.go",
+    "before": "if unicode.IsSpace(runes[i]) {",
+    "after": "if false && unicode.IsSpace(runes[i]) {",
+    "package": "./internal/reader",
+    "run": "^TestCardExcerpt$"
+  },
+  {
+    "name": "card excerpts skip a leading photo credit",
+    "file": "internal/reader/text.go",
+    "before": "if line == \"\" || creditLine.MatchString(line) {",
+    "after": "if line == \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestCardExcerpt$"
+  },
+  {
+    "name": "card excerpts drop list markers",
+    "file": "internal/reader/text.go",
+    "before": "line = strings.TrimSpace(listMarker.ReplaceAllString(line, \"\"))",
+    "after": "line = strings.TrimSpace(line)",
+    "package": "./internal/reader",
+    "run": "^TestCardExcerpt$"
+  },
+  {
+    "name": "highlights carry a cue besides color",
+    "file": "internal/reader/static/style.css",
+    "before": "text-decoration: none; border-block-end: 2px solid currentColor;",
+    "after": "text-decoration: none;",
+    "package": "./internal/reader",
+    "run": "^TestReaderStylesKeepStructureReadable$"
+  },
+  {
+    "name": "table cells do not break words",
+    "file": "internal/reader/static/style.css",
+    "before": "border: 1px solid var(--line); overflow-wrap: normal; word-break: normal;",
+    "after": "border: 1px solid var(--line); word-break: normal;",
+    "package": "./internal/reader",
+    "run": "^TestReaderStylesKeepStructureReadable$"
   }
 ]

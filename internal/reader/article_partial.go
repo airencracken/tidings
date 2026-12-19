@@ -616,7 +616,7 @@ func dropSubscriptionPitch(markup, address string) (string, bool) {
 			removed = true
 		}
 	}
-	blocks := textBlocks(root)
+	blocks := storyBlocks(root)
 	for i, block := range blocks {
 		if i < len(blocks)/2 || contains(block, first) || block.Parent == nil {
 			continue
@@ -714,9 +714,9 @@ var subscriptionOffer = regexp.MustCompile(`(?i)([$€£¥]\s?\d[\d.,]*\s?(/|per
 
 const maxOfferText = 60
 
-// textBlocks are the story's paragraphs and headings, and links standing
+// storyBlocks are the story's paragraphs and headings, and links standing
 // alone outside one, in page order.
-func textBlocks(root *html.Node) []*html.Node {
+func storyBlocks(root *html.Node) []*html.Node {
 	var out []*html.Node
 	walkNodes(root, func(n *html.Node) bool {
 		if n.Type != html.ElementNode {

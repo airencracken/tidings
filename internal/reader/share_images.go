@@ -63,7 +63,7 @@ func (s shareImages) lead(e Entry) sharelink.Image {
 // share link's image route; uncached images are left out.
 func (s shareImages) article(e Entry) template.HTML {
 	if e.BodyHTML == "" {
-		return renderArticle(e, false)
+		return renderSharedArticle(e)
 	}
 	allowed := inlineImages(e.BodyHTML, e.URL)
 	return template.HTML(articleHTML(e.BodyHTML, e.URL, func(address string) string {

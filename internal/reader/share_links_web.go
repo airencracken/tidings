@@ -146,7 +146,7 @@ func (a *App) shareCard(ctx context.Context, link sharelink.Link, token string, 
 	case e.FullStory && images != nil:
 		card.Body = images.article(e)
 	case e.FullStory:
-		card.Body = renderArticle(e, false)
+		card.Body = renderSharedArticle(e)
 	}
 	return card, nil
 }
