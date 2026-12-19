@@ -1580,8 +1580,14 @@ const tooManyAttempts = "Too many attempts. Wait 15 minutes, then try again."
 func (a *App) RefreshStatus(uid int64) RefreshStatus {
 	a.refreshMu.Lock()
 	defer a.refreshMu.Unlock()
-	own := uid > 0 && (a.refreshPending[uid] || (a.refreshRunning && a.refreshCurrent == uid && !a.refreshCurrentAll))
-	return RefreshStatus{Running: a.refreshRunning && (a.refreshCurrent == uid || a.refreshCurrentAll), Queued: a.refreshAll || a.refreshPending[uid], Requested: own, NextCheck: a.refreshNextCheck}
+	// A scheduled run checks only the sources that are due, whoever follows
+	// them, so it is not reported to readers as fetching their sources. A
+	// reader's own request and an owner's forced run, which checks every
+	// source, are.
+	mine := uid > 0 && a.refreshRunning && a.refreshCurrent == uid && !a.refreshCurrentAll
+	forced := uid > 0 && a.refreshRunning && a.refreshCurrentAll && a.refreshCurrentForce
+	own := uid > 0 && a.refreshPending[uid] || mine
+	return RefreshStatus{Running: mine || forced, Queued: uid > 0 && (a.refreshAll && a.refreshForce || a.refreshPending[uid]), Requested: own, NextCheck: a.refreshNextCheck}
 }
 
 // One worker drains a bounded set of account requests, coalescing duplicates.
@@ -1638,29 +1644,36 @@ func (a *App) queueRefresh(uid int64, all, force, recheck bool) bool {
 				a.refreshMu.Unlock()
 				return
 			}
-			all := a.refreshAll
-			force := a.refreshForce
+			// An owner's forced run checks every source, so it goes first and
+			// covers every waiting request. Otherwise readers' own requests,
+			// such as Refresh or a new source's first fetch, go before a
+			// scheduled run: the minute tick queues one while another runs,
+			// and readers would otherwise wait behind them back to back.
 			uid := int64(0)
-			if all {
+			for id := range a.refreshPending {
+				uid = id
+				break
+			}
+			all, force := false, false
+			switch {
+			case a.refreshAll && a.refreshForce:
+				all, force = true, true
+				uid = 0
 				a.refreshAll = false
 				a.refreshForce = false
-				if force {
-					a.refreshPending = map[int64]bool{}
-				}
-			} else {
-				for id := range a.refreshPending {
-					uid = id
-					break
-				}
-				if uid == 0 {
-					a.refreshRunning = false
-					a.refreshCurrent = 0
-					a.refreshCurrentAll = false
-					a.refreshCurrentForce = false
-					a.refreshMu.Unlock()
-					return
-				}
+				a.refreshPending = map[int64]bool{}
+			case uid != 0:
 				delete(a.refreshPending, uid)
+			case a.refreshAll:
+				all = true
+				a.refreshAll = false
+			default:
+				a.refreshRunning = false
+				a.refreshCurrent = 0
+				a.refreshCurrentAll = false
+				a.refreshCurrentForce = false
+				a.refreshMu.Unlock()
+				return
 			}
 			a.refreshCurrent = uid
 			a.refreshCurrentAll = all

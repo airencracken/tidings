@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -52,6 +53,95 @@ type dbExecer interface {
 // new, so more may have come and gone since the last check.
 func possibleGap(fetchedBefore bool, items, added int) bool {
 	return fetchedBefore && items >= gapItems && added == items
+}
+
+// storyAddress names a story by its cleaned link, so the same story under
+// a new feed key, a tracking parameter or the other scheme is recognized.
+// A story without a link has no address and is always its own story.
+func storyAddress(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	clean := CleanArticleURL(raw)
+	if scheme, rest, ok := strings.Cut(clean, "://"); ok && (strings.EqualFold(scheme, "http") || strings.EqualFold(scheme, "https")) {
+		return strings.ToLower(rest[:hostEnd(rest)]) + rest[hostEnd(rest):]
+	}
+	return clean
+}
+
+// hostEnd is where the host part of a scheme-less address ends.
+func hostEnd(rest string) int {
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+		return i
+	}
+	return len(rest)
+}
+
+// distinctLinks counts stories by address: links that clean to the same
+// address count once, and every story without a link counts by itself.
+func distinctLinks(urls []string) int {
+	seen := map[string]bool{}
+	count := 0
+	for _, u := range urls {
+		address := storyAddress(u)
+		if address == "" {
+			count++
+			continue
+		}
+		if !seen[address] {
+			seen[address] = true
+			count++
+		}
+	}
+	return count
+}
+
+// freshStories counts the stories a fetch added that are new to the source
+// for scheduling: a story already stored under the same address, or listed
+// twice in the fetch, is a feed changing its keys, not a new story. A feed
+// that changes every key on every fetch would otherwise look like a gap
+// each time and be checked at minPoll forever.
+func freshStories(ctx context.Context, db queryer, feedID int64, added []followCandidate) (int, error) {
+	if len(added) == 0 {
+		return 0, nil
+	}
+	ids := make(map[int64]bool, len(added))
+	for _, c := range added {
+		ids[c.id] = true
+	}
+	rows, err := db.QueryContext(ctx, `SELECT id,url FROM entries WHERE feed_id=? AND import_owner IS NULL AND url<>''`, feedID)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	known := map[string]bool{}
+	for rows.Next() {
+		var id int64
+		var link string
+		if err = rows.Scan(&id, &link); err != nil {
+			return 0, err
+		}
+		if address := storyAddress(link); address != "" && !ids[id] {
+			known[address] = true
+		}
+	}
+	if err = rows.Err(); err != nil {
+		return 0, err
+	}
+	fresh := 0
+	for _, c := range added {
+		address := storyAddress(c.url)
+		if address == "" {
+			fresh++
+			continue
+		}
+		if !known[address] {
+			known[address] = true
+			fresh++
+		}
+	}
+	return fresh, nil
 }
 
 // gapDelay is how soon to check a source again after a possible gap: well

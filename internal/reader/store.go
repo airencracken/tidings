@@ -232,9 +232,12 @@ type Feed struct {
 	Error     string `json:"error,omitempty"`
 	// MovedTo is a new address the publisher has moved the feed to
 	// permanently, waiting for a subscriber or owner to accept it.
-	MovedTo string   `json:"-"`
-	Group   bool     `json:"group"`
-	Tags    []string `json:"tags"`
+	MovedTo string `json:"-"`
+	// Gone marks a feed the publisher called gone: scheduled runs and
+	// readers' refreshes skip it until the owner refreshes all sources.
+	Gone  bool     `json:"-"`
+	Group bool     `json:"group"`
+	Tags  []string `json:"tags"`
 }
 type Filter struct {
 	View, Query, Tag          string
@@ -563,10 +566,10 @@ func (s *Store) Feeds(ctx context.Context, uid int64, group bool) ([]Feed, error
 }
 
 func feedList(ctx context.Context, db queryer, uid int64, group bool) ([]Feed, error) {
-	q := "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.error," + movedSuggestion + ",(SELECT json_group_array(tag) FROM (SELECT tag FROM subscription_tags t WHERE t.user_id=s.user_id AND t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN subscriptions s ON s.feed_id=f.id WHERE s.user_id=? ORDER BY f.title,f.id"
+	q := "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.gone,f.error," + movedSuggestion + ",(SELECT json_group_array(tag) FROM (SELECT tag FROM subscription_tags t WHERE t.user_id=s.user_id AND t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN subscriptions s ON s.feed_id=f.id WHERE s.user_id=? ORDER BY f.title,f.id"
 	args := []any{uid}
 	if group {
-		q = "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.error," + movedSuggestion + ",(SELECT json_group_array(tag) FROM (SELECT tag FROM household_tags t WHERE t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN group_feeds g ON g.feed_id=f.id ORDER BY f.title,f.id"
+		q = "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.gone,f.error," + movedSuggestion + ",(SELECT json_group_array(tag) FROM (SELECT tag FROM household_tags t WHERE t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN group_feeds g ON g.feed_id=f.id ORDER BY f.title,f.id"
 		args = nil
 	}
 	rows, err := db.QueryContext(ctx, q, args...)
@@ -579,7 +582,7 @@ func feedList(ctx context.Context, db queryer, uid int64, group bool) ([]Feed, e
 		var f Feed
 		f.Group = group
 		var tags string
-		if err = rows.Scan(&f.ID, &f.URL, &f.Title, &f.ETag, &f.Modified, &f.Checked, &f.NextCheck, &f.Error, &f.MovedTo, &tags); err != nil {
+		if err = rows.Scan(&f.ID, &f.URL, &f.Title, &f.ETag, &f.Modified, &f.Checked, &f.NextCheck, &f.Gone, &f.Error, &f.MovedTo, &tags); err != nil {
 			return nil, err
 		}
 		if err = json.Unmarshal([]byte(tags), &f.Tags); err != nil {
@@ -1219,11 +1222,16 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 	case len(newStories) > 0:
 		check.Outcome = checkNew
 	}
-	check.Gap = !r.Unchanged && possibleGap(fetchedBefore, check.Items, check.Added)
+	// Stories re-listed under new keys are not new for scheduling.
+	fresh, err := freshStories(ctx, tx, f.ID, newStories)
+	if err != nil {
+		return err
+	}
+	check.Gap = !r.Unchanged && possibleGap(fetchedBefore, check.Items, fresh)
 	if err = recordFeedCheck(ctx, tx, f.ID, check); err != nil {
 		return err
 	}
-	err = saveSchedule(ctx, tx, f.ID, len(newStories), r.NotBefore, check.Gap)
+	err = saveSchedule(ctx, tx, f.ID, fresh, r.NotBefore, check.Gap)
 	if err != nil {
 		return err
 	}
@@ -1249,8 +1257,11 @@ func refreshFeeds(ctx context.Context, db queryer, uid int64, all, forced bool, 
 		q = `SELECT f.id,f.url,f.title,f.etag,f.modified FROM feeds f WHERE (EXISTS(SELECT 1 FROM subscriptions s WHERE s.feed_id=f.id) OR EXISTS(SELECT 1 FROM group_feeds g WHERE g.feed_id=f.id))`
 		args = nil
 		if !forced {
-			q += ` AND f.next_check<=? AND f.retry_after<=? AND f.gone=0 ORDER BY f.next_check,f.id LIMIT ?`
-			args = []any{now.Unix(), now.Unix(), scheduledPerRun}
+			// A time more than maxPoll ahead was never set by a schedule,
+			// which stays within maxPoll; it was written while the clock ran
+			// ahead, so the source is due rather than stuck until then.
+			q += ` AND (f.next_check<=?1 OR f.next_check>?2) AND (f.retry_after<=?1 OR f.retry_after>?2) AND f.gone=0 ORDER BY CASE WHEN f.next_check>?2 THEN 0 ELSE f.next_check END,f.id LIMIT ?3`
+			args = []any{now.Unix(), now.Add(maxPoll).Unix(), scheduledPerRun}
 		}
 	}
 	rows, err := db.QueryContext(ctx, q, args...)

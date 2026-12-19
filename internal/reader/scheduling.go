@@ -228,6 +228,35 @@ func runPublisherQueues(ctx context.Context, feeds []Feed, fetch func(Feed)) {
 	}
 }
 
+// refreshCooldown is how soon after a check a reader's refresh may check a
+// source again.
+const refreshCooldown = 5 * time.Minute
+
+// refreshAllowed reports whether a refresh may check a source now. Stored
+// times more than maxPoll ahead were written while the clock ran ahead, as
+// no schedule, backoff or Retry-After reaches that far, so they hold nothing
+// back; a check stamped later than the cooldown ahead is treated the same,
+// since a check cannot happen in the future.
+func refreshAllowed(now time.Time, checked, next, retryAfter int64, failures int, gone, force bool) bool {
+	unix := now.Unix()
+	ahead := now.Add(maxPoll).Unix()
+	// A publisher's Retry-After holds even for an owner's forced refresh.
+	if retryAfter > unix && retryAfter <= ahead {
+		return false
+	}
+	if force {
+		return true
+	}
+	// Only an owner's forced refresh tries a feed the publisher called gone
+	// or bypasses a failing source's backoff.
+	if gone || failures > 0 && next > unix && next <= ahead {
+		return false
+	}
+	since := unix - checked
+	cooldown := int64(refreshCooldown / time.Second)
+	return since >= cooldown || since < -cooldown
+}
+
 func (a *App) refreshSource(f Feed, force bool) {
 	var checked, next, retryAfter int64
 	var failures int
@@ -235,17 +264,7 @@ func (a *App) refreshSource(f Feed, force bool) {
 	if err := a.Store.DB.QueryRowContext(a.ctx, "SELECT checked,next_check,retry_after,failures,gone FROM feeds WHERE id=?", f.ID).Scan(&checked, &next, &retryAfter, &failures, &gone); err != nil {
 		return
 	}
-	now := time.Now().Unix()
-	// A publisher's Retry-After holds even for an owner's forced refresh.
-	if retryAfter > now {
-		return
-	}
-	// Only an owner's forced refresh tries a feed the publisher called gone
-	// or bypasses a failing source's backoff.
-	if !force && (gone || failures > 0 && next > now) {
-		return
-	}
-	if !force && time.Since(time.Unix(checked, 0)) < 5*time.Minute {
+	if !refreshAllowed(time.Now(), checked, next, retryAfter, failures, gone, force) {
 		return
 	}
 	started := time.Now()
@@ -272,12 +291,29 @@ func saveSchedule(ctx context.Context, tx *sql.Tx, id int64, added int, notBefor
 		return err
 	}
 	now := time.Now()
-	var recent int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM entries WHERE feed_id=? AND import_owner IS NULL AND published>? AND published<=?`,
-		id, now.Add(-postingWindow).Unix(), now.Add(time.Hour).Unix()).Scan(&recent); err != nil {
+	// The posting rate counts stories, not feed keys: a feed that re-lists
+	// its stories under new keys has not posted them again.
+	rows, err := tx.QueryContext(ctx, `SELECT url FROM entries WHERE feed_id=? AND import_owner IS NULL AND published>? AND published<=?`,
+		id, now.Add(-postingWindow).Unix(), now.Add(time.Hour).Unix())
+	if err != nil {
 		return err
 	}
-	delay, active := postingDelay(recent)
+	var links []string
+	for rows.Next() {
+		var link string
+		if err = rows.Scan(&link); err != nil {
+			rows.Close()
+			return err
+		}
+		links = append(links, link)
+	}
+	if err = rows.Close(); err != nil {
+		return err
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	delay, active := postingDelay(distinctLinks(links))
 	if !active {
 		delay = pollDelay(time.Duration(interval)*time.Second, checked, now.Unix(), added)
 	}
@@ -294,6 +330,6 @@ func saveSchedule(ctx context.Context, tx *sql.Tx, id int64, added int, notBefor
 	if next.After(now.Add(maxPoll)) {
 		next = now.Add(maxPoll)
 	}
-	_, err := tx.ExecContext(ctx, "UPDATE feeds SET checked=?,error='',failures=0,poll_interval=?,next_check=?,retry_after=0,gone=0 WHERE id=?", now.Unix(), int64(delay/time.Second), next.Unix(), id)
+	_, err = tx.ExecContext(ctx, "UPDATE feeds SET checked=?,error='',failures=0,poll_interval=?,next_check=?,retry_after=0,gone=0 WHERE id=?", now.Unix(), int64(delay/time.Second), next.Unix(), id)
 	return err
 }

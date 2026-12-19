@@ -19,7 +19,7 @@
       <td class="fetch-spark-cell" data-label="Stories, last 14 days"><svg class="fetch-spark" width="112" height="24" viewBox="0 0 112 24" preserveAspectRatio="none" role="img" aria-label="{{.DayTotal}} stories in 14 days">{{range .Spark}}{{if .Count}}<rect class="chart-read" x="{{.X}}" y="{{.Y}}" width="5.5%" height="{{.Height}}" rx="1.5" tabindex="0" data-chart-label="{{$.Title}}" data-chart-tip="{{.Label}}"/>{{end}}{{end}}<line class="chart-axis" x1="0" x2="112" y1="23.5" y2="23.5"/></svg><span class="fetch-number">{{.DayTotal}}</span></td>
       <td data-label="Checks this week"><span class="fetch-number">{{.Checks}}</span>{{if .Failed}} <span class="fetch-failed">{{.Failed}} failed</span>{{end}}{{if .AverageMillis}}<span class="fetch-note">about {{.AverageMillis}} ms each</span>{{end}}</td>
       <td data-label="Checks every" class="fetch-nowrap">{{if .Interval}}{{roughWait .Interval}}{{else}}Not yet set{{end}}</td>
-      <td data-label="Last checked" class="fetch-nowrap">{{checked .Checked}}{{if .NextCheck}}<span class="fetch-note">Next {{checked .NextCheck}}</span>{{end}}</td>
+      <td data-label="Last checked" class="fetch-nowrap">{{checked .Checked}}{{if .Gone}}<span class="fetch-note">Not checked again until the host refreshes all sources</span>{{else if .NextCheck}}<span class="fetch-note">Next {{checked .NextCheck}}</span>{{end}}</td>
     </tr>{{end}}</tbody>
   </table></div>
   {{else if $d.Only}}<p>No source needs attention. Every followed source is being fetched as expected.</p>

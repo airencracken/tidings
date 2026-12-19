@@ -658,8 +658,8 @@
   {
     "name": "fetch status keeps private source scope",
     "file": "internal/reader/fetch_status.go",
-    "before": "s.user_id=?)",
-    "after": "s.user_id>=?)",
+    "before": "s.user_id=?2)",
+    "after": "s.user_id>=?2)",
     "package": "./internal/reader",
     "run": "^TestFetchStatusScopeAndHTTPContract$"
   },
@@ -818,8 +818,8 @@
   {
     "name": "adaptive polling respects due time",
     "file": "internal/reader/store.go",
-    "before": "q += ` AND f.next_check<=? AND f.retry_after<=?",
-    "after": "q += ` AND f.next_check<=?+1000000000 AND f.retry_after<=?",
+    "before": "AND (f.next_check<=?1 OR f.next_check>?2)",
+    "after": "AND (f.next_check<=?1+1000000000 OR f.next_check>?2)",
     "package": "./internal/reader",
     "run": "^TestScheduledRunsTakeTheMostOverdueFirstAndSpreadTheRest$"
   },
@@ -1634,24 +1634,24 @@
   {
     "name": "Retry-After holds even for forced refreshes",
     "file": "internal/reader/scheduling.go",
-    "before": "\tif retryAfter > now {",
-    "after": "\tif false && retryAfter > now {",
+    "before": "\tif retryAfter > unix && retryAfter <= ahead {",
+    "after": "\tif false && retryAfter > unix && retryAfter <= ahead {",
     "package": "./internal/reader",
     "run": "^TestRetryAfterHoldsForEveryRefresh$"
   },
   {
     "name": "gone feeds wait for an owner",
     "file": "internal/reader/scheduling.go",
-    "before": "if !force && (gone || failures > 0 && next > now) {",
-    "after": "if !force && (failures > 0 && next > now) {",
+    "before": "if gone || failures > 0 && next > unix && next <= ahead {",
+    "after": "if failures > 0 && next > unix && next <= ahead {",
     "package": "./internal/reader",
     "run": "^TestGoneFeedStopsBeingChecked$"
   },
   {
     "name": "member refreshes wait out a failing source's backoff",
     "file": "internal/reader/scheduling.go",
-    "before": "if !force && (gone || failures > 0 && next > now) {",
-    "after": "if !force && gone {",
+    "before": "if gone || failures > 0 && next > unix && next <= ahead {",
+    "after": "if gone {",
     "package": "./internal/reader",
     "run": "^TestFailingSourceBacksOffWithJitterAndExplainsIt$"
   },
@@ -1698,16 +1698,16 @@
   {
     "name": "scheduled runs take a bounded number of sources",
     "file": "internal/reader/store.go",
-    "before": "ORDER BY f.next_check,f.id LIMIT ?`",
-    "after": "ORDER BY f.next_check,f.id LIMIT ?+1000`",
+    "before": "LIMIT ?3`",
+    "after": "LIMIT ?3+1000`",
     "package": "./internal/reader",
     "run": "^TestScheduledRunsTakeTheMostOverdueFirstAndSpreadTheRest$"
   },
   {
     "name": "scheduled runs start with the most overdue",
     "file": "internal/reader/store.go",
-    "before": "ORDER BY f.next_check,f.id LIMIT ?`",
-    "after": "ORDER BY f.id DESC LIMIT ?`",
+    "before": "ORDER BY CASE WHEN f.next_check>?2 THEN 0 ELSE f.next_check END,f.id LIMIT ?3`",
+    "after": "ORDER BY f.id DESC LIMIT ?3`",
     "package": "./internal/reader",
     "run": "^TestScheduledRunsTakeTheMostOverdueFirstAndSpreadTheRest$"
   },
@@ -3949,7 +3949,7 @@
     "before": "\tif gap && checked > 0 {",
     "after": "\tif false && gap && checked > 0 {",
     "package": "./internal/reader",
-    "run": "^TestFeedChecksRecordEachRefresh$"
+    "run": "^TestGapShortensActiveSourceWait$"
   },
   {
     "name": "gap delay is a quarter of the time since the last check",
@@ -4122,8 +4122,8 @@
   {
     "name": "an active source keeps its posting-rate delay after empty checks",
     "file": "internal/reader/scheduling.go",
-    "before": "delay, active := postingDelay(recent)",
-    "after": "delay, active := postingDelay(0*recent)",
+    "before": "delay, active := postingDelay(distinctLinks(links))",
+    "after": "delay, active := postingDelay(0*distinctLinks(links))",
     "package": "./internal/reader",
     "run": "^TestActiveSourcesStayCheckedThroughQuietSpells$"
   },
@@ -4170,8 +4170,8 @@
   {
     "name": "starting a scheduled run keeps readers' waiting refreshes",
     "file": "internal/reader/app.go",
-    "before": "\t\t\t\ta.refreshForce = false\n\t\t\t\tif force {",
-    "after": "\t\t\t\ta.refreshForce = false\n\t\t\t\tif force || true {",
+    "before": "\t\tif force {\n\t\t\ta.refreshPending = map[int64]bool{}",
+    "after": "\t\tif force || true {\n\t\t\ta.refreshPending = map[int64]bool{}",
     "package": "./internal/reader",
     "run": "^TestScheduledRunKeepsWaitingRefresh$"
   },
@@ -4246,5 +4246,213 @@
     "after": "len(strings.Fields(head)) > 40",
     "package": "./internal/reader",
     "run": "^TestSeriesLabelComparesTheNews$"
+  },
+  {
+    "name": "reader requests go before a queued scheduled run",
+    "file": "internal/reader/app.go",
+    "before": "\t\t\tcase uid != 0:\n",
+    "after": "\t\t\tcase uid != 0 && !a.refreshAll:\n",
+    "package": "./internal/reader",
+    "run": "^TestReaderRefreshGoesBeforeQueuedScheduledRun$"
+  },
+  {
+    "name": "a forced run goes before waiting reader requests",
+    "file": "internal/reader/app.go",
+    "before": "\t\t\tcase a.refreshAll && a.refreshForce:\n",
+    "after": "\t\t\tcase a.refreshAll && a.refreshForce && len(a.refreshPending) == 0:\n",
+    "package": "./internal/reader",
+    "run": "^TestForcedRunGoesFirstAndCoversWaitingRequests$"
+  },
+  {
+    "name": "a scheduled run is not shown as a reader's fetch",
+    "file": "internal/reader/app.go",
+    "before": "forced := uid > 0 && a.refreshRunning && a.refreshCurrentAll && a.refreshCurrentForce",
+    "after": "forced := uid > 0 && a.refreshRunning && a.refreshCurrentAll",
+    "package": "./internal/reader",
+    "run": "^TestScheduledRunIsNotReportedAsReadersFetch$"
+  },
+  {
+    "name": "a queued scheduled run is not shown as queued for readers",
+    "file": "internal/reader/app.go",
+    "before": "Queued: uid > 0 && (a.refreshAll && a.refreshForce || a.refreshPending[uid])",
+    "after": "Queued: uid > 0 && (a.refreshAll || a.refreshPending[uid])",
+    "package": "./internal/reader",
+    "run": "^TestScheduledRunIsNotReportedAsReadersFetch$"
+  },
+  {
+    "name": "a forced run is shown as fetching every reader's sources",
+    "file": "internal/reader/app.go",
+    "before": "\treturn RefreshStatus{Running: mine || forced,",
+    "after": "\treturn RefreshStatus{Running: mine || forced && false,",
+    "package": "./internal/reader",
+    "run": "^TestReadersOwnRunAndForcedRunAreReported$"
+  },
+  {
+    "name": "the next automatic check skips gone feeds",
+    "file": "internal/reader/fetch_status.go",
+    "before": "CASE WHEN f.gone THEN NULL WHEN f.checked=0",
+    "after": "CASE WHEN f.checked=0",
+    "package": "./internal/reader",
+    "run": "^TestNextAutomaticCheckSkipsGoneFeeds$"
+  },
+  {
+    "name": "the next automatic check honors Retry-After",
+    "file": "internal/reader/fetch_status.go",
+    "before": "\t CASE WHEN f.retry_after>?1 THEN 0 ELSE f.retry_after END,",
+    "after": "\t 0,",
+    "package": "./internal/reader",
+    "run": "^TestNextAutomaticCheckSkipsGoneFeeds$"
+  },
+  {
+    "name": "the next automatic check treats a far-future time as due",
+    "file": "internal/reader/fetch_status.go",
+    "before": "CASE WHEN f.next_check>?1 THEN 0 ELSE f.next_check END",
+    "after": "f.next_check",
+    "package": "./internal/reader",
+    "run": "^TestNextAutomaticCheckSkipsGoneFeeds$"
+  },
+  {
+    "name": "the next automatic check is never in the past",
+    "file": "internal/reader/fetch_status.go",
+    "before": "if !status.NextCheck.IsZero() && status.NextCheck.After(next) {",
+    "after": "if !status.NextCheck.IsZero() && next.IsZero() {",
+    "package": "./internal/reader",
+    "run": "^TestNextAutomaticCheckSkipsGoneFeeds$"
+  },
+  {
+    "name": "no next automatic check once every source is gone",
+    "file": "internal/reader/fetch_status.go",
+    "before": "if !next.IsZero() && summary.Checkable > 0 {",
+    "after": "if !next.IsZero() {",
+    "package": "./internal/reader",
+    "run": "^TestNextAutomaticCheckSkipsGoneFeeds$"
+  },
+  {
+    "name": "gone feeds say they are not checked again on the source page",
+    "file": "internal/reader/templates/source-detail.html",
+    "before": "{{if $source.Gone}} · Not checked again until the host refreshes all sources{{else if $source.NextCheck}}",
+    "after": "{{if $source.NextCheck}}",
+    "package": "./internal/reader",
+    "run": "^TestGoneFeedPagesSayItIsNotCheckedAgain$"
+  },
+  {
+    "name": "gone feeds say they are not checked again on Sources",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{if .Gone}} · Not checked again until the host refreshes all sources{{else if .NextCheck}}",
+    "after": "{{if .NextCheck}}",
+    "package": "./internal/reader",
+    "run": "^TestGoneFeedPagesSayItIsNotCheckedAgain$"
+  },
+  {
+    "name": "gone feeds say they are not checked again on Fetching",
+    "file": "internal/reader/templates/fetching.html",
+    "before": "{{if .Gone}}<span class=\"fetch-note\">Not checked again until the host refreshes all sources</span>{{else if .NextCheck}}",
+    "after": "{{if .NextCheck}}",
+    "package": "./internal/reader",
+    "run": "^TestGoneFeedPagesSayItIsNotCheckedAgain$"
+  },
+  {
+    "name": "a scheduled run checks a source whose next check is far ahead",
+    "file": "internal/reader/store.go",
+    "before": "AND (f.next_check<=?1 OR f.next_check>?2)",
+    "after": "AND (f.next_check<=?1)",
+    "package": "./internal/reader",
+    "run": "^TestScheduledQueryTreatsFarFutureAsDue$"
+  },
+  {
+    "name": "a scheduled run ignores a Retry-After far ahead",
+    "file": "internal/reader/store.go",
+    "before": "AND (f.retry_after<=?1 OR f.retry_after>?2)",
+    "after": "AND (f.retry_after<=?1)",
+    "package": "./internal/reader",
+    "run": "^TestScheduledQueryTreatsFarFutureAsDue$"
+  },
+  {
+    "name": "stuck sources come first in a scheduled run",
+    "file": "internal/reader/store.go",
+    "before": "ORDER BY CASE WHEN f.next_check>?2 THEN 0 ELSE f.next_check END,f.id",
+    "after": "ORDER BY f.next_check,f.id",
+    "package": "./internal/reader",
+    "run": "^TestScheduledQueryTreatsFarFutureAsDue$"
+  },
+  {
+    "name": "a Retry-After far ahead does not block a refresh",
+    "file": "internal/reader/scheduling.go",
+    "before": "if retryAfter > unix && retryAfter <= ahead {",
+    "after": "if retryAfter > unix {",
+    "package": "./internal/reader",
+    "run": "^TestRefreshAllowed$"
+  },
+  {
+    "name": "a backoff far ahead does not block a refresh",
+    "file": "internal/reader/scheduling.go",
+    "before": "failures > 0 && next > unix && next <= ahead",
+    "after": "failures > 0 && next > unix",
+    "package": "./internal/reader",
+    "run": "^TestRefreshAllowed$"
+  },
+  {
+    "name": "a check stamped in the future does not hold the cooldown",
+    "file": "internal/reader/scheduling.go",
+    "before": "return since >= cooldown || since < -cooldown",
+    "after": "return since >= cooldown",
+    "package": "./internal/reader",
+    "run": "^TestFutureTimestampsDoNotStopChecks$"
+  },
+  {
+    "name": "re-keyed stories are not a gap",
+    "file": "internal/reader/store.go",
+    "before": "possibleGap(fetchedBefore, check.Items, fresh)",
+    "after": "possibleGap(fetchedBefore, check.Items, len(newStories))",
+    "package": "./internal/reader",
+    "run": "^TestRekeyedStoriesAreNotAGap$"
+  },
+  {
+    "name": "stored stories under a new key are not fresh",
+    "file": "internal/reader/feed_checks.go",
+    "before": "\t\tif !known[address] {\n",
+    "after": "\t\tif true {\n",
+    "package": "./internal/reader",
+    "run": "^TestFreshStoriesCountsDuplicatesInOneFetchOnce$"
+  },
+  {
+    "name": "fresh stories skip the fetch's own new entries when loading known ones",
+    "file": "internal/reader/feed_checks.go",
+    "before": "address != \"\" && !ids[id] {",
+    "after": "address != \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestRekeyedStoriesAreNotAGap$"
+  },
+  {
+    "name": "the posting rate counts distinct stories",
+    "file": "internal/reader/scheduling.go",
+    "before": "postingDelay(distinctLinks(links))",
+    "after": "postingDelay(len(links))",
+    "package": "./internal/reader",
+    "run": "^TestPostingRateCountsStoriesNotKeys$"
+  },
+  {
+    "name": "story addresses ignore the scheme",
+    "file": "internal/reader/feed_checks.go",
+    "before": "\t\treturn strings.ToLower(rest[:hostEnd(rest)]) + rest[hostEnd(rest):]\n",
+    "after": "\t\treturn clean + rest[:0]\n",
+    "package": "./internal/reader",
+    "run": "^TestStoryAddressAndDistinctStories$"
+  },
+  {
+    "name": "distinct stories count each address once",
+    "file": "internal/reader/feed_checks.go",
+    "before": "\t\tif !seen[address] {\n",
+    "after": "\t\tif true {\n",
+    "package": "./internal/reader",
+    "run": "^TestStoryAddressAndDistinctStories$"
+  },
+  {
+    "name": "stories without a link each count",
+    "file": "internal/reader/feed_checks.go",
+    "before": "\t\tif address == \"\" {\n\t\t\tcount++\n\t\t\tcontinue\n\t\t}\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestStoryAddressAndDistinctStories$"
   }
 ]

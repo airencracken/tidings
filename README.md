@@ -122,6 +122,8 @@ whether checks succeed, how often each is checked, a bar for each of the last
 or **Healthy**. A source *may miss stories* when a check finds every item in
 its feed new: more may have come and gone since the check before, so Tidings
 checks it again sooner, within a quarter of the time the feed took to fill.
+A story the feed lists again under a new identifier, at a link Tidings
+already has, is not new for this or for the posting rate.
 If that keeps happening the feed lists too few items, and the publisher may
 offer a fuller one. **Needs attention** narrows the list to the sources with
 a problem. A source's page lists its last 20 checks: when, what came back,
