@@ -108,7 +108,7 @@ func TestReadDeclaredLength(t *testing.T) {
 		{"other script type", []byte(`<script type="text/javascript">{"@type":"NewsArticle","wordCount":10}</script>`), 0, false},
 		{"type with spaces and case", []byte(`<script type=" Application/LD+JSON ">{"@type":"NewsArticle","wordCount":10}</script>`), 10, false},
 	} {
-		got := readDeclaredLength(tc.page)
+		got := readDeclaredLength(tc.page, "")
 		if got.Words != tc.words || got.Paywalled != tc.paywalled {
 			t.Errorf("%s: %d words, paywalled %t; want %d, %t", tc.name, got.Words, got.Paywalled, tc.words, tc.paywalled)
 		}
@@ -123,20 +123,20 @@ func TestReadDeclaredLengthBounds(t *testing.T) {
 		many.WriteString(`<script type="application/ld+json">{"@type":"WebPage"}</script>`)
 	}
 	many.WriteString(`<script type="application/ld+json">{"@type":"NewsArticle","wordCount":500}</script>`)
-	if got := readDeclaredLength([]byte(many.String())); got.Words != 0 {
+	if got := readDeclaredLength([]byte(many.String()), ""); got.Words != 0 {
 		t.Errorf("read past %d structured-data blocks: %+v", maxLengthScripts, got)
 	}
 	// A huge block is skipped, deep nesting is not followed, and nothing panics.
 	huge := `<script type="application/ld+json">{"@type":"NewsArticle","wordCount":500,"x":"` + strings.Repeat("a", maxLengthScriptBytes) + `"}</script>`
-	if got := readDeclaredLength([]byte(huge)); got.Words != 0 {
+	if got := readDeclaredLength([]byte(huge), ""); got.Words != 0 {
 		t.Errorf("read an oversized block: %+v", got)
 	}
 	deep := strings.Repeat(`{"@graph":[`, 50) + `{"@type":"NewsArticle","wordCount":500}` + strings.Repeat(`]}`, 50)
-	if got := readDeclaredLength([]byte(`<script type="application/ld+json">` + deep + `</script>`)); got.Words != 0 {
+	if got := readDeclaredLength([]byte(`<script type="application/ld+json">`+deep+`</script>`), ""); got.Words != 0 {
 		t.Errorf("followed nesting past depth %d: %+v", maxLengthDepth, got)
 	}
 	for _, junk := range []string{"", "<script", `<script type="application/ld+json">`, "\x00\xff<script type=application/ld+json>[[[[", strings.Repeat("<script type=application/ld+json>{}", 5000)} {
-		_ = readDeclaredLength([]byte(junk))
+		_ = readDeclaredLength([]byte(junk), "")
 	}
 }
 
@@ -189,7 +189,7 @@ func TestDropSubscriptionPitch(t *testing.T) {
 		{"ordinary links to other stories stay",
 			story + `<p><a href="https://example.org/related/story">Related: the fair last year</a></p></div>`, false, nil, []string{"Related: the fair"}},
 	} {
-		got, removed := dropSubscriptionPitch(tc.markup)
+		got, removed := dropSubscriptionPitch(tc.markup, "https://example.org/story")
 		if removed != tc.removed {
 			t.Errorf("%s: removed %t, want %t: %s", tc.name, removed, tc.removed, got)
 		}
@@ -217,7 +217,7 @@ func TestDropSubscriptionPitchProperty(t *testing.T) {
 			b.WriteString(pieces[int(p)%len(pieces)])
 		}
 		before := readerText(articleHTML(b.String(), "https://example.org/", nil), 64000)
-		got, _ := dropSubscriptionPitch(articleHTML(b.String(), "https://example.org/", nil))
+		got, _ := dropSubscriptionPitch(articleHTML(b.String(), "https://example.org/", nil), "https://example.org/")
 		after := readerText(got, 64000)
 		return len(after) <= len(before) && (strings.TrimSpace(before) == "" || strings.TrimSpace(after) != "")
 	}
@@ -453,9 +453,17 @@ func TestFeedSummaryNoticeOnlyForShortCopies(t *testing.T) {
 	feed := testSource(t, h.store, 2, "summary-source", false)
 	id := entryID(t, h.store, feed)
 	path := fmt.Sprintf("/story/%d", id)
+	// A short post that ends as a whole post is not called a summary.
+	if strings.Contains(h.request(2, "GET", path, nil).Body.String(), "story-partial") {
+		t.Fatal("a short complete post was marked as the feed's summary")
+	}
+	cut := "Officials met on Thursday to go over the figures again, and the people who live nearby… Continue reading"
+	if _, err := h.store.DB.Exec("UPDATE entries SET body=?,body_html=? WHERE id=?", cut, "<p>"+cut+"</p>", id); err != nil {
+		t.Fatal(err)
+	}
 	body := h.request(2, "GET", path, nil).Body.String()
 	if !strings.Contains(body, "This is the feed’s summary") || !strings.Contains(body, `<button class="button">Get full story</button>`) {
-		t.Fatal("a short feed copy is not marked as the feed's summary")
+		t.Fatal("a cut-off feed copy is not marked as the feed's summary")
 	}
 	long := "<p>" + strings.Repeat("Full text from a feed that sends whole stories. ", 40) + "</p>"
 	if _, err := h.store.DB.Exec("UPDATE entries SET body=?,body_html=? WHERE id=?", long, long, id); err != nil {

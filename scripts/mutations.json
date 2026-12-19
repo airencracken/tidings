@@ -3818,8 +3818,8 @@
   {
     "name": "without a word count, a story marked not free is partial",
     "file": "internal/reader/article_partial.go",
-    "before": "\treturn d.Paywalled\n}",
-    "after": "\treturn false\n}",
+    "before": "\tif !d.Paywalled {\n\t\treturn false\n\t}",
+    "after": "\tif true {\n\t\treturn false\n\t}",
     "package": "./internal/reader",
     "run": "^TestIsPartial$"
   },
@@ -3850,15 +3850,15 @@
   {
     "name": "a pitch block never reaches the story's first line",
     "file": "internal/reader/article_partial.go",
-    "before": "paragraphs(block.Parent) <= maxPitchParagraphs && !contains(block.Parent, first) {",
-    "after": "paragraphs(block.Parent) <= maxPitchParagraphs && (first != nil || first == nil) {",
+    "before": "if parent == nil || parent == root || contains(parent, first) {",
+    "after": "if parent == nil || parent == root {",
     "package": "./internal/reader",
     "run": "^TestDropSubscriptionPitch$"
   },
   {
     "name": "a pitch link must be the whole of its paragraph",
     "file": "internal/reader/article_partial.go",
-    "before": "\t\tif block == nil || block == root || strings.TrimSpace(nodeText(block)) != strings.TrimSpace(nodeText(link)) {",
+    "before": "\t\tif block == nil || block == root || squash(nodeText(block)) != squash(nodeText(link)) {",
     "after": "\t\tif block == nil || block == root {",
     "package": "./internal/reader",
     "run": "^TestDropSubscriptionPitch$"
@@ -3866,7 +3866,7 @@
   {
     "name": "the pitch is dropped from fetched stories",
     "file": "internal/reader/articles.go",
-    "before": "\tmarkup, _ = dropSubscriptionPitch(markup)\n",
+    "before": "\tmarkup, _ = dropSubscriptionPitch(markup, res.Request.URL.String())\n",
     "after": "",
     "package": "./internal/reader",
     "run": "^TestFetchArticleMarksOpeningsAndDropsPitch$"
@@ -3914,8 +3914,8 @@
   {
     "name": "only short feed copies are called summaries",
     "file": "internal/reader/article_partial.go",
-    "before": "len(strings.Fields(readerText(e.Body, 8000))) < excerptWords",
-    "after": "len(strings.Fields(readerText(e.Body, 8000))) >= 0",
+    "before": "if e.FullStory || storyWords(e.Body) >= excerptWords {",
+    "after": "if e.FullStory || storyWords(e.Body) >= 0 {",
     "package": "./internal/reader",
     "run": "^TestFeedSummaryNoticeOnlyForShortCopies$"
   },
@@ -4130,16 +4130,16 @@
   {
     "name": "earlier parts of a split story go in front",
     "file": "internal/reader/article_split.go",
-    "before": "block.InsertBefore(child, first)",
-    "after": "block.InsertBefore(child, nil); _ = first",
+    "before": "for c := part.FirstChild; c != nil; c = c.NextSibling {\n\t\t\tsequence = append(sequence, c)",
+    "after": "for c := part.FirstChild; c != nil && part != block; c = c.NextSibling {\n\t\t\tsequence = append(sequence, c)",
     "package": "./internal/reader",
     "run": "^TestJoinSplitBodyPutsEarlierPartsFirst$"
   },
   {
     "name": "only parts with paragraphs are joined",
     "file": "internal/reader/article_split.go",
-    "before": "\t\t\tif paragraphs(n) > 0 {",
-    "after": "\t\t\tif paragraphs(n) > 1000 {",
+    "before": "!contains(n, block) && paragraphs(n) > 0 {",
+    "after": "!contains(n, block) && paragraphs(n) > 1000 {",
     "package": "./internal/reader",
     "run": "^TestSplitStoryIsFetchedWhole$"
   },
@@ -4154,8 +4154,8 @@
   {
     "name": "the lead paragraph needs enough words to find again",
     "file": "internal/reader/article_split.go",
-    "before": "len(strings.Fields(text)) >= 8",
-    "after": "len(strings.Fields(text)) >= 800",
+    "before": "storyWords(text) >= 8",
+    "after": "storyWords(text) >= 800",
     "package": "./internal/reader",
     "run": "^TestSplitStoryIsFetchedWhole$"
   },
@@ -4454,5 +4454,141 @@
     "after": "",
     "package": "./internal/reader",
     "run": "^TestStoryAddressAndDistinctStories$"
+  },
+  {
+    "name": "a story's articleBody stands in for its word count",
+    "file": "internal/reader/article_partial.go",
+    "before": "if d.BodyWords > 0 && float64(words) < partialShare*float64(d.BodyWords) {",
+    "after": "if false && d.BodyWords > 0 && float64(words) < partialShare*float64(d.BodyWords) {",
+    "package": "./internal/reader",
+    "run": "^TestIsPartialNeedsEvidenceBeyondTheFreeFlag$"
+  },
+  {
+    "name": "a paid part missing from the page marks the story partial",
+    "file": "internal/reader/article_partial.go",
+    "before": "return d.PartWords < minPartWords",
+    "after": "return d.PartWords < 0",
+    "package": "./internal/reader",
+    "run": "^TestFetchArticleTrustsMeteredPagesThatSendTheWholeStory$"
+  },
+  {
+    "name": "the free flag alone marks only a short extraction partial",
+    "file": "internal/reader/article_partial.go",
+    "before": "return d.BodyWords == 0 && words < shortOpening",
+    "after": "return true",
+    "package": "./internal/reader",
+    "run": "^TestFetchArticleTrustsMeteredPagesThatSendTheWholeStory$"
+  },
+  {
+    "name": "declared length comes from the page's own article",
+    "file": "internal/reader/article_partial.go",
+    "before": "if addressKey(a) == page {",
+    "after": "if addressKey(a) != page {",
+    "package": "./internal/reader",
+    "run": "^TestReadDeclaredLengthUsesTheMainArticle$"
+  },
+  {
+    "name": "Chinese and Japanese words count per character",
+    "file": "internal/reader/article_partial.go",
+    "before": "case unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana):",
+    "after": "case false:",
+    "package": "./internal/reader",
+    "run": "^TestStoryWordsCountsChineseAndJapaneseByCharacter$"
+  },
+  {
+    "name": "Tidings' element limit is not a publisher failure",
+    "file": "internal/reader/articles.go",
+    "before": "return \"\", errArticleComplex",
+    "after": "return \"\", fmt.Errorf(\"%w: too many elements\", errArticleParse)",
+    "package": "./internal/reader",
+    "run": "^TestElementLimitIsTidingsOwn$"
+  },
+  {
+    "name": "a short complete post is not called the feed's summary",
+    "file": "internal/reader/article_partial.go",
+    "before": "return e.SourceFetch == sourceRefusesFetch || looksCutOff(e.Body)",
+    "after": "return true",
+    "package": "./internal/reader",
+    "run": "^TestExcerptOnlyNeedsASummarySignal$"
+  },
+  {
+    "name": "feed summary words count the plain body, not re-parsed markup",
+    "file": "internal/reader/article_partial.go",
+    "before": "if e.FullStory || storyWords(e.Body) >= excerptWords {",
+    "after": "if e.FullStory || storyWords(readerText(e.Body, 8000)) >= excerptWords {",
+    "package": "./internal/reader",
+    "run": "^TestExcerptOnlyNeedsASummarySignal$"
+  },
+  {
+    "name": "a WordPress footer is set aside before looking for a cut-off",
+    "file": "internal/reader/article_partial.go",
+    "before": "if i := strings.LastIndex(text, \"the post \"); i >= 0 &&",
+    "after": "if i := strings.LastIndex(text, \"the post \"); i < 0 &&",
+    "package": "./internal/reader",
+    "run": "^TestExcerptOnlyNeedsASummarySignal$"
+  },
+  {
+    "name": "partial note counts Japanese words per character",
+    "file": "internal/reader/article_partial.go",
+    "before": "words := storyWords(e.Body)",
+    "after": "words := len(strings.Fields(e.Body))",
+    "package": "./internal/reader",
+    "run": "^TestPartialNoteCountsJapaneseWords$"
+  },
+  {
+    "name": "pitch addresses count only on the publisher's own site",
+    "file": "internal/reader/article_partial.go",
+    "before": "if err != nil || !samePublisher(u, page) {",
+    "after": "if err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestDropSubscriptionPitchKeepsStoryLinks$"
+  },
+  {
+    "name": "a pitch never takes the rest of a quote",
+    "file": "internal/reader/article_partial.go",
+    "before": "atom.Tfoot, atom.Blockquote, atom.Figure, atom.Pre:",
+    "after": "atom.Tfoot, atom.Figure, atom.Pre:",
+    "package": "./internal/reader",
+    "run": "^TestDropSubscriptionPitchKeepsStoryLinks$"
+  },
+  {
+    "name": "pitch phrases count only in the second half of a story",
+    "file": "internal/reader/article_partial.go",
+    "before": "if i < len(blocks)/2 || contains(block, first) || block.Parent == nil {",
+    "after": "if i < 0 || contains(block, first) || block.Parent == nil {",
+    "package": "./internal/reader",
+    "run": "^TestDropSubscriptionPitchKeepsStoryLinks$"
+  },
+  {
+    "name": "an ad label never takes a story image",
+    "file": "internal/reader/article_partial.go",
+    "before": "isAdLabel(nodeText(n)) && !hasMedia(n)",
+    "after": "isAdLabel(nodeText(n))",
+    "package": "./internal/reader",
+    "run": "^TestDropSubscriptionPitchKeepsStoryLinks$"
+  },
+  {
+    "name": "pitch paragraphs do not count toward a block's story paragraphs",
+    "file": "internal/reader/article_partial.go",
+    "before": "if !isPitchParagraph(c, page) {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestDropSubscriptionPitchKeepsStoryLinks$"
+  },
+  {
+    "name": "images between split parts move with the story",
+    "file": "internal/reader/article_split.go",
+    "before": "sequence = append(sequence, between[part]...)",
+    "after": "_ = between[part]",
+    "package": "./internal/reader",
+    "run": "^TestSplitStoryKeepsImagesBetweenParts$"
+  },
+  {
+    "name": "images in ad or related blocks stay out of a joined story",
+    "file": "internal/reader/article_split.go",
+    "before": "a.DataAtom == atom.Header || isChromeBlock(a))",
+    "after": "a.DataAtom == atom.Header)",
+    "package": "./internal/reader",
+    "run": "^TestSplitStoryKeepsImagesBetweenParts$"
   }
 ]
