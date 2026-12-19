@@ -92,9 +92,11 @@ priority to English and the languages of sources you already follow.
 Choose a language explicitly to see only that language.
 
 New sources fetch right away. After that, Tidings checks each source on its own
-schedule, from every five minutes to once a day, depending on how often it
-publishes. **Refresh feeds** checks your sources now, skipping any checked in the
-last five minutes.
+schedule, set by how often it published over the last two weeks: about four
+times per average gap between its stories, from every 15 minutes to every two
+hours. A source that published nothing in two weeks is checked less often, up
+to once a day. **Refresh feeds** checks your sources now, skipping any checked
+in the last five minutes.
 
 Tidings fetches politely. It sends each source's `ETag` and `Last-Modified`
 back so unchanged feeds answer with a short `304`, checks at most one feed per
@@ -193,7 +195,8 @@ says the story is longer, or marks it for subscribers, the end of the text
 says **This is only the opening**, how much arrived, and links to the rest on
 the publisher's site. A short feed summary says **This is the feed's
 summary** at its end instead. A story with neither note is the whole story.
-Subscription pitches ("Subscribe now") are left out of fetched text. When a
+Subscription pitches ("Subscribe now") are left out of fetched text. A story
+the publisher splits into parts around ads is fetched as one story. When a
 source's recent full stories all arrived cut short or were refused, its
 stories carry an **Opening only** or **Summary only** label on the shelves and
 its source page explains why; one whole story clears the label. **Read here**

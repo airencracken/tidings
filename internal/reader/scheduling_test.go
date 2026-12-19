@@ -219,3 +219,62 @@ func FuzzAdaptiveScheduleBounds(f *testing.F) {
 		}
 	})
 }
+
+// A reader's Refresh that waits behind a busy worker survives the scheduled
+// run queued each minute, which fetches only due sources.
+func TestScheduledRunKeepsWaitingRefresh(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	due := testSource(t, h.store, 3, "due", false)
+	mine := testSource(t, h.store, 2, "not-due", false)
+	now := time.Now()
+	if _, err := h.store.DB.Exec("UPDATE feeds SET checked=?,next_check=CASE id WHEN ? THEN ? ELSE ? END", now.Add(-time.Hour).Unix(), due.ID, now.Add(-time.Minute).Unix(), now.Add(4*time.Hour).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	var once sync.Once
+	t.Cleanup(func() { once.Do(func() { close(release) }) })
+	started := make(chan struct{}, 4)
+	var mu sync.Mutex
+	fetched := map[string]int{}
+	h.app.Fetcher = &Fetcher{Client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		mu.Lock()
+		fetched[r.URL.String()]++
+		mu.Unlock()
+		started <- struct{}{}
+		<-release
+		return &http.Response{StatusCode: 304, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+	})}}
+	h.app.StartRefresh(0, true) // busy with the due source
+	<-started
+	h.app.StartRefresh(0, true)  // a scheduled run is already waiting
+	h.app.StartRefresh(2, false) // the reader clicks Refresh
+	h.app.StartRefresh(0, true)  // the next minute's scheduled run
+	if !h.app.RefreshStatus(2).Requested {
+		once.Do(func() { close(release) })
+		h.app.Wait()
+		t.Fatal("scheduled run dropped the reader's waiting refresh")
+	}
+	once.Do(func() { close(release) })
+	h.app.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if fetched[mine.URL] != 1 {
+		t.Fatalf("reader's source not fetched after a scheduled run: %v", fetched)
+	}
+
+	// An owner's forced run does fetch everything, so it replaces the wait.
+	h.app.refreshMu.Lock()
+	h.app.refreshPending = map[int64]bool{2: true}
+	h.app.refreshRunning = true
+	h.app.refreshMu.Unlock()
+	h.app.queueRefresh(0, true, true, false)
+	h.app.refreshMu.Lock()
+	pending := len(h.app.refreshPending)
+	h.app.refreshRunning = false
+	h.app.refreshAll, h.app.refreshForce = false, false
+	h.app.refreshMu.Unlock()
+	if pending != 0 {
+		t.Fatal("forced run kept a request it already covers")
+	}
+}

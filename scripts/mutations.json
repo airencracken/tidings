@@ -4086,5 +4086,101 @@
     "after": "\t\tif false && skip {\n\t\t\thttp.Redirect(w, r, location, http.StatusSeeOther)",
     "package": "./internal/reader",
     "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
+  },
+  {
+    "name": "a source with no recent stories is not on the posting-rate schedule",
+    "file": "internal/reader/scheduling.go",
+    "before": "\tif recent <= 0 {\n\t\treturn 0, false",
+    "after": "\tif recent < 0 {\n\t\treturn 0, false",
+    "package": "./internal/reader",
+    "run": "^TestPostingDelayFollowsPostingRate$"
+  },
+  {
+    "name": "an active source is checked at least every two hours",
+    "file": "internal/reader/scheduling.go",
+    "before": "min(activePoll, postingWindow",
+    "after": "min(activePoll*12, postingWindow",
+    "package": "./internal/reader",
+    "run": "^TestPostingDelayFollowsPostingRate$"
+  },
+  {
+    "name": "the posting rate counts only the last two weeks",
+    "file": "internal/reader/scheduling.go",
+    "before": "id, now.Add(-postingWindow).Unix()",
+    "after": "id, now.Add(-10*postingWindow).Unix()",
+    "package": "./internal/reader",
+    "run": "^TestActiveSourcesStayCheckedThroughQuietSpells$"
+  },
+  {
+    "name": "private imports do not count toward a source's posting rate",
+    "file": "internal/reader/scheduling.go",
+    "before": "WHERE feed_id=? AND import_owner IS NULL AND published>?",
+    "after": "WHERE feed_id=? AND published>?",
+    "package": "./internal/reader",
+    "run": "^TestActiveSourcesStayCheckedThroughQuietSpells$"
+  },
+  {
+    "name": "an active source keeps its posting-rate delay after empty checks",
+    "file": "internal/reader/scheduling.go",
+    "before": "delay, active := postingDelay(recent)",
+    "after": "delay, active := postingDelay(0*recent)",
+    "package": "./internal/reader",
+    "run": "^TestActiveSourcesStayCheckedThroughQuietSpells$"
+  },
+  {
+    "name": "earlier parts of a split story go in front",
+    "file": "internal/reader/article_split.go",
+    "before": "block.InsertBefore(child, first)",
+    "after": "block.InsertBefore(child, nil); _ = first",
+    "package": "./internal/reader",
+    "run": "^TestJoinSplitBodyPutsEarlierPartsFirst$"
+  },
+  {
+    "name": "only parts with paragraphs are joined",
+    "file": "internal/reader/article_split.go",
+    "before": "\t\t\tif paragraphs(n) > 0 {",
+    "after": "\t\t\tif paragraphs(n) > 1000 {",
+    "package": "./internal/reader",
+    "run": "^TestSplitStoryIsFetchedWhole$"
+  },
+  {
+    "name": "a joined split story replaces the first part",
+    "file": "internal/reader/articles.go",
+    "before": "\t\t\trich = whole",
+    "after": "\t\t\t_ = whole",
+    "package": "./internal/reader",
+    "run": "^TestSplitStoryIsFetchedWhole$"
+  },
+  {
+    "name": "the lead paragraph needs enough words to find again",
+    "file": "internal/reader/article_split.go",
+    "before": "len(strings.Fields(text)) >= 8",
+    "after": "len(strings.Fields(text)) >= 800",
+    "package": "./internal/reader",
+    "run": "^TestSplitStoryIsFetchedWhole$"
+  },
+  {
+    "name": "a scheduled run keeps readers' waiting refreshes",
+    "file": "internal/reader/app.go",
+    "before": "\t\t// the due ones, so readers' waiting requests stay queued.\n\t\tif force {",
+    "after": "\t\t// the due ones, so readers' waiting requests stay queued.\n\t\tif force || true {",
+    "package": "./internal/reader",
+    "run": "^TestScheduledRunKeepsWaitingRefresh$"
+  },
+  {
+    "name": "starting a scheduled run keeps readers' waiting refreshes",
+    "file": "internal/reader/app.go",
+    "before": "\t\t\t\ta.refreshForce = false\n\t\t\t\tif force {",
+    "after": "\t\t\t\ta.refreshForce = false\n\t\t\t\tif force || true {",
+    "package": "./internal/reader",
+    "run": "^TestScheduledRunKeepsWaitingRefresh$"
+  },
+  {
+    "name": "a refresh clicked while a scheduled run waits is queued",
+    "file": "internal/reader/app.go",
+    "before": "\t} else if !a.refreshAll || !a.refreshForce {",
+    "after": "\t} else if !a.refreshAll {",
+    "package": "./internal/reader",
+    "run": "^TestScheduledRunKeepsWaitingRefresh$"
   }
 ]

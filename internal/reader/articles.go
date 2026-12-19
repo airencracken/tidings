@@ -64,20 +64,25 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	if err != nil {
 		return fetchedArticle{}, err
 	}
-	parser := readability.NewParser()
-	parser.MaxElemsToParse = 12000
-	article, err := parser.Parse(reader, res.Request.URL)
+	page, err := io.ReadAll(reader)
 	if err != nil {
-		return fetchedArticle{}, fmt.Errorf("%w: %w", errArticleParse, err)
-	}
-	var rich bytes.Buffer
-	if err = article.RenderHTML(&rich); err != nil {
 		return fetchedArticle{}, err
 	}
-	if rich.Len() > maxArticleHTML {
+	rich, err := readArticle(page, res.Request.URL)
+	if err != nil {
+		return fetchedArticle{}, err
+	}
+	// A story split into blocks around ads comes back as its first block
+	// only; join the blocks and keep the longer reading.
+	if joined, ok := joinSplitBody(page, rich); ok {
+		if whole, err := readArticle(joined, res.Request.URL); err == nil && len(strings.Fields(readerText(whole, 64000))) > len(strings.Fields(readerText(rich, 64000))) {
+			rich = whole
+		}
+	}
+	if len(rich) > maxArticleHTML {
 		return fetchedArticle{}, errArticleTooLarge
 	}
-	markup := articleHTML(rich.String(), res.Request.URL.String(), func(address string) string { return address })
+	markup := articleHTML(rich, res.Request.URL.String(), func(address string) string { return address })
 	markup, _ = dropSubscriptionPitch(markup)
 	text := readerText(markup, 64000)
 	if strings.TrimSpace(text) == "" {
@@ -86,6 +91,21 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	declared := readDeclaredLength(data)
 	words := len(strings.Fields(text))
 	return fetchedArticle{Text: text, HTML: markup, Words: words, DeclaredWords: declared.Words, Partial: isPartial(words, declared)}, nil
+}
+
+// readArticle extracts the story from a decoded page as HTML.
+func readArticle(page []byte, base *url.URL) (string, error) {
+	parser := readability.NewParser()
+	parser.MaxElemsToParse = 12000
+	article, err := parser.Parse(bytes.NewReader(page), base)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", errArticleParse, err)
+	}
+	var rich bytes.Buffer
+	if err = article.RenderHTML(&rich); err != nil {
+		return "", err
+	}
+	return rich.String(), nil
 }
 
 func (s *Store) saveArticle(ctx context.Context, uid, id int64, body, rich string) error {

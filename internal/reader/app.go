@@ -1607,8 +1607,12 @@ func (a *App) queueRefresh(uid int64, all, force, recheck bool) bool {
 		}
 		a.refreshAll = true
 		a.refreshForce = a.refreshForce || force
-		a.refreshPending = map[int64]bool{}
-	} else if !a.refreshAll {
+		// Only a forced run fetches every source; a scheduled run fetches
+		// the due ones, so readers' waiting requests stay queued.
+		if force {
+			a.refreshPending = map[int64]bool{}
+		}
+	} else if !a.refreshAll || !a.refreshForce {
 		if a.refreshPending == nil {
 			a.refreshPending = map[int64]bool{}
 		}
@@ -1640,7 +1644,9 @@ func (a *App) queueRefresh(uid int64, all, force, recheck bool) bool {
 			if all {
 				a.refreshAll = false
 				a.refreshForce = false
-				a.refreshPending = map[int64]bool{}
+				if force {
+					a.refreshPending = map[int64]bool{}
+				}
 			} else {
 				for id := range a.refreshPending {
 					uid = id

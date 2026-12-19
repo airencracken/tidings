@@ -34,6 +34,26 @@ func pollDelay(previous time.Duration, checked, now int64, added int) time.Durat
 	return max(minPoll, min(maxPoll, interval))
 }
 
+// A source that posted in the last postingWindow is checked by how often it
+// posts: about four times per average gap between its stories, so a story
+// waits on average an eighth of that gap, and never less often than
+// activePoll. Quiet nights do not stretch the wait, since a check that finds
+// nothing costs the publisher a conditional request. Only a source silent
+// for the whole window backs off further, toward maxPoll.
+const postingWindow = 14 * 24 * time.Hour
+const activePoll = 2 * time.Hour
+const busyPoll = 15 * time.Minute
+
+// postingDelay is the wait between checks of a source that published the
+// given number of stories in the last postingWindow, and false when it
+// published none.
+func postingDelay(recent int) (time.Duration, bool) {
+	if recent <= 0 {
+		return 0, false
+	}
+	return max(busyPoll, min(activePoll, postingWindow/time.Duration(recent)/4)), true
+}
+
 func publisherDelay(header http.Header, now time.Time) time.Time {
 	var until time.Time
 	for _, part := range strings.Split(header.Get("Cache-Control"), ",") {
@@ -252,7 +272,15 @@ func saveSchedule(ctx context.Context, tx *sql.Tx, id int64, added int, notBefor
 		return err
 	}
 	now := time.Now()
-	delay := pollDelay(time.Duration(interval)*time.Second, checked, now.Unix(), added)
+	var recent int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM entries WHERE feed_id=? AND import_owner IS NULL AND published>? AND published<=?`,
+		id, now.Add(-postingWindow).Unix(), now.Add(time.Hour).Unix()).Scan(&recent); err != nil {
+		return err
+	}
+	delay, active := postingDelay(recent)
+	if !active {
+		delay = pollDelay(time.Duration(interval)*time.Second, checked, now.Unix(), added)
+	}
 	// Every item was new, so stories may have come and gone unseen: check
 	// again well within the time the feed took to fill.
 	if gap && checked > 0 {
