@@ -51,6 +51,7 @@ type fetchSource struct {
 	Notes      []string
 	Checked    int64
 	NextCheck  int64
+	Gone       bool
 	Interval   time.Duration
 	Failures   int
 	// Over the last seven days of checks.
@@ -128,6 +129,7 @@ FROM feeds f WHERE EXISTS(SELECT 1 FROM subscriptions s WHERE s.feed_id=f.id) OR
 			return d, err
 		}
 		f.Interval = time.Duration(interval) * time.Second
+		f.Gone = gone
 		f.FullStories = sourceFetchLabel(results)
 		f.Level, f.Notes = fetchHealth(f, gone, now)
 		if !visible {
