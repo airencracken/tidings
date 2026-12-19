@@ -15,6 +15,9 @@ var (
 	errArticleEmpty    = errors.New("no readable story found")
 	errArticleParse    = errors.New("article could not be extracted")
 	errArticleBlocked  = errors.New("publisher returned an access-denied page")
+	// errArticleComplex is Tidings' own element limit, not the publisher's
+	// doing, so it records no outcome for the source.
+	errArticleComplex = errors.New("article page has more elements than Tidings parses")
 )
 
 const articleBlockedNotice = "The publisher blocked full-story fetching. Read the feed excerpt below or open the original on the publisher’s site."
@@ -59,6 +62,8 @@ func articleFailure(err error) (message, reason string, status int) {
 		return "The publisher returned a file instead of an article page.", "content-type", 0
 	case errors.Is(err, errArticleTooLarge):
 		return "This article is too large to fetch here.", "size-limit", 0
+	case errors.Is(err, errArticleComplex):
+		return "This page is too complex for Tidings to find the story in. Open the original on the publisher’s site.", "element-limit", 0
 	case errors.Is(err, errArticleEmpty), errors.Is(err, errArticleParse):
 		return "Could not find the story text on this page.", "extraction", 0
 	default:

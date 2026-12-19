@@ -15,6 +15,7 @@ import (
 	"time"
 
 	readability "codeberg.org/readeck/go-readability/v2"
+	"golang.org/x/net/html"
 	"golang.org/x/net/html/charset"
 )
 
@@ -75,7 +76,7 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	// A story split into blocks around ads comes back as its first block
 	// only; join the blocks and keep the longer reading.
 	if joined, ok := joinSplitBody(page, rich); ok {
-		if whole, err := readArticle(joined, res.Request.URL); err == nil && len(strings.Fields(readerText(whole, 64000))) > len(strings.Fields(readerText(rich, 64000))) {
+		if whole, err := readArticle(joined, res.Request.URL); err == nil && storyWords(readerText(whole, maxArticleText)) > storyWords(readerText(rich, maxArticleText)) {
 			rich = whole
 		}
 	}
@@ -83,21 +84,42 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 		return fetchedArticle{}, errArticleTooLarge
 	}
 	markup := articleHTML(rich, res.Request.URL.String(), func(address string) string { return address })
-	markup, _ = dropSubscriptionPitch(markup)
-	text := readerText(markup, 64000)
+	markup, _ = dropSubscriptionPitch(markup, res.Request.URL.String())
+	text := readerText(markup, maxArticleText)
 	if strings.TrimSpace(text) == "" {
 		return fetchedArticle{}, errArticleEmpty
 	}
-	declared := readDeclaredLength(data)
-	words := len(strings.Fields(text))
-	return fetchedArticle{Text: text, HTML: markup, Words: words, DeclaredWords: declared.Words, Partial: isPartial(words, declared)}, nil
+	declared := readDeclaredLength(data, res.Request.URL.String())
+	declared.measureParts(page)
+	words := storyWords(text)
+	partial := isPartial(words, declared)
+	if declared.Words == 0 {
+		declared.Words = declared.BodyWords
+	}
+	return fetchedArticle{Text: text, HTML: markup, Words: words, DeclaredWords: declared.Words, Partial: partial}, nil
 }
+
+// maxArticleText is the most of a fetched story's text Tidings keeps, in
+// runes. Backups refuse longer story text on restore (see restore.go), so
+// raising it would make exports of long stories impossible to restore.
+const maxArticleText = 64000
+
+// maxArticleElements bounds the elements Tidings parses from one page. It
+// is Tidings' own limit, for memory, not something the publisher did, so a
+// page past it says nothing about the source.
+const maxArticleElements = 60000
 
 // readArticle extracts the story from a decoded page as HTML.
 func readArticle(page []byte, base *url.URL) (string, error) {
+	doc, err := html.Parse(bytes.NewReader(page))
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", errArticleParse, err)
+	}
+	if countElements(doc, maxArticleElements+1) > maxArticleElements {
+		return "", errArticleComplex
+	}
 	parser := readability.NewParser()
-	parser.MaxElemsToParse = 12000
-	article, err := parser.Parse(bytes.NewReader(page), base)
+	article, err := parser.ParseAndMutate(doc, base)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", errArticleParse, err)
 	}
@@ -106,6 +128,22 @@ func readArticle(page []byte, base *url.URL) (string, error) {
 		return "", err
 	}
 	return rich.String(), nil
+}
+
+// countElements counts the elements under n, stopping at limit.
+func countElements(n *html.Node, limit int) int {
+	count := 0
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		for c := n.FirstChild; c != nil && count < limit; c = c.NextSibling {
+			if c.Type == html.ElementNode {
+				count++
+			}
+			walk(c)
+		}
+	}
+	walk(n)
+	return count
 }
 
 func (s *Store) saveArticle(ctx context.Context, uid, id int64, body, rich string) error {

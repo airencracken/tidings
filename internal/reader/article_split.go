@@ -3,6 +3,7 @@ package reader
 import (
 	"bytes"
 	"strings"
+	"unicode"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -14,7 +15,9 @@ import (
 // after the first part and nothing says it is partial. joinSplitBody finds
 // the block holding the kept story's first paragraph, moves the children of
 // every other block with the same tag and class into it, in page order, and
-// returns the page with the blocks joined. It returns false when there is
+// returns the page with the blocks joined. Figures and pictures lying
+// between two parts move with them, in place, unless they sit in an ad,
+// navigation or related-stories block. It returns false when there is
 // nothing to join.
 func joinSplitBody(page []byte, kept string) ([]byte, bool) {
 	lead := leadParagraph(kept)
@@ -43,46 +46,45 @@ func joinSplitBody(page []byte, kept string) ([]byte, bool) {
 		return nil, false
 	}
 	tag, class := block.Data, classOf(block)
-	var before, after []*html.Node
-	seen := false
+	// Every part in page order, the kept block among them, and the images
+	// lying between one part and the next.
+	var parts []*html.Node
+	between := map[*html.Node][]*html.Node{}
 	walkNodes(doc, func(n *html.Node) bool {
-		if n == block {
-			seen = true
+		if n == block || n.Type == html.ElementNode && n.Data == tag && classOf(n) == class && !contains(n, block) && paragraphs(n) > 0 {
+			parts = append(parts, n)
 			return false
 		}
-		if n.Type == html.ElementNode && n.Data == tag && classOf(n) == class && !contains(n, block) {
-			if paragraphs(n) > 0 {
-				if seen {
-					after = append(after, n)
-				} else {
-					before = append(before, n)
-				}
-			}
+		if len(parts) > 0 && isStoryImage(n, parts[len(parts)-1]) {
+			last := parts[len(parts)-1]
+			between[last] = append(between[last], n)
 			return false
 		}
 		return true
 	})
-	if len(before)+len(after) == 0 {
+	if len(parts) < 2 {
 		return nil, false
 	}
-	// Earlier parts go in front of the kept block, later parts after it,
-	// so the story keeps its order whichever part scored best.
-	first := block.FirstChild
-	for _, part := range before {
-		for part.FirstChild != nil {
-			child := part.FirstChild
-			part.RemoveChild(child)
-			block.InsertBefore(child, first)
+	// Move everything into the kept block in page order, so the story keeps
+	// its order whichever part scored best. Images after the last part are
+	// not between parts and stay where they are.
+	var sequence []*html.Node
+	for i, part := range parts {
+		for c := part.FirstChild; c != nil; c = c.NextSibling {
+			sequence = append(sequence, c)
 		}
-		part.Parent.RemoveChild(part)
+		if i < len(parts)-1 {
+			sequence = append(sequence, between[part]...)
+		}
 	}
-	for _, part := range after {
-		for part.FirstChild != nil {
-			child := part.FirstChild
-			part.RemoveChild(child)
-			block.AppendChild(child)
+	for _, n := range sequence {
+		n.Parent.RemoveChild(n)
+		block.AppendChild(n)
+	}
+	for _, part := range parts {
+		if part != block && part.Parent != nil {
+			part.Parent.RemoveChild(part)
 		}
-		part.Parent.RemoveChild(part)
 	}
 	var out bytes.Buffer
 	if html.Render(&out, doc) != nil {
@@ -102,7 +104,7 @@ func leadParagraph(markup string) string {
 	for _, root := range nodes {
 		walkNodes(root, func(n *html.Node) bool {
 			if lead == "" && n.Type == html.ElementNode && n.DataAtom == atom.P {
-				if text := squash(nodeText(n)); len(strings.Fields(text)) >= 8 {
+				if text := squash(nodeText(n)); storyWords(text) >= 8 {
 					lead = text
 					if r := []rune(text); len(r) > 80 {
 						lead = string(r[:80])
@@ -139,3 +141,86 @@ func classOf(n *html.Node) string {
 }
 
 func squash(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// isStoryImage reports whether n is a figure, picture or image that
+// belongs to the story: not a tracking pixel, not a linked thumbnail, and
+// not inside an ad, navigation or related-stories block below the
+// container it shares with the part before it.
+func isStoryImage(n, part *html.Node) bool {
+	if n.Type != html.ElementNode || n.DataAtom != atom.Figure && n.DataAtom != atom.Picture && n.DataAtom != atom.Img {
+		return false
+	}
+	if n.DataAtom == atom.Img && (nodeAttr(n, "width") == "1" || nodeAttr(n, "height") == "1" || nodeAttr(n, "src") == "" && nodeAttr(n, "srcset") == "") {
+		return false
+	}
+	if n.DataAtom != atom.Img {
+		img := false
+		walkNodes(n, func(c *html.Node) bool {
+			img = img || c.Type == html.ElementNode && (c.DataAtom == atom.Img || c.DataAtom == atom.Source)
+			return !img
+		})
+		if !img {
+			return false
+		}
+	}
+	for a := n; a != nil && !contains(a, part); a = a.Parent {
+		if a.Type == html.ElementNode && (a.DataAtom == atom.A || a.DataAtom == atom.Nav || a.DataAtom == atom.Aside || a.DataAtom == atom.Footer || a.DataAtom == atom.Header || isChromeBlock(a)) {
+			return false
+		}
+	}
+	return true
+}
+
+// chromeWords name the blocks around a story that are not story: ads,
+// navigation, sharing and links to other stories.
+var chromeWords = map[string]bool{
+	"ad": true, "ads": true, "advert": true, "adverts": true, "advertisement": true, "advertising": true, "sponsor": true,
+	"sponsored": true, "promo": true, "promos": true, "promotion": true, "related": true, "nav": true, "navigation": true,
+	"menu": true, "links": true, "share": true, "sharing": true, "social": true, "newsletter": true, "recommended": true,
+	"recommendations": true, "onward": true, "outbrain": true, "taboola": true, "teaser": true, "most": true, "popular": true,
+	"trending": true, "banner": true, "sidebar": true, "comments": true, "subscribe": true, "paywall": true,
+}
+
+// isChromeBlock reports whether an element's class, id, role or data
+// attributes name it as an ad, navigation or related-links block. Names
+// are split at dashes, underscores and camel case: "PromoImageContainer"
+// and "onward-journeys" both count.
+func isChromeBlock(n *html.Node) bool {
+	for _, a := range n.Attr {
+		if a.Namespace != "" || a.Key != "class" && a.Key != "id" && a.Key != "role" && !strings.HasPrefix(a.Key, "data-") {
+			continue
+		}
+		for _, word := range nameWords(a.Val) {
+			if chromeWords[word] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// nameWords splits an attribute value into lowercase words.
+func nameWords(value string) []string {
+	var words []string
+	var word []rune
+	flush := func() {
+		if len(word) > 0 {
+			words = append(words, strings.ToLower(string(word)))
+			word = word[:0]
+		}
+	}
+	runes := []rune(value)
+	for i, r := range runes {
+		switch {
+		case !unicode.IsLetter(r) && !unicode.IsDigit(r):
+			flush()
+		case unicode.IsUpper(r) && i > 0 && (unicode.IsLower(runes[i-1]) || i+1 < len(runes) && unicode.IsLower(runes[i+1]) && unicode.IsUpper(runes[i-1])):
+			flush()
+			word = append(word, r)
+		default:
+			word = append(word, r)
+		}
+	}
+	flush()
+	return words
+}
