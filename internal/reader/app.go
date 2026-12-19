@@ -256,13 +256,8 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 			}
 			return displaytime.New("UTC").Stamp(n)
 		},
-		"excerpt": func(s string) string {
-			r := []rune(s)
-			if len(r) > 240 {
-				return string(r[:240]) + "…"
-			}
-			return s
-		},
+		"excerpt":    cardExcerpt,
+		"heroInBody": storyHeroInBody,
 		"host": func(s string) string {
 			u, _ := url.Parse(s)
 			if u == nil {

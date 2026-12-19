@@ -263,7 +263,7 @@ db.commit()
   await page.goto(origin+'/');
   await page.locator('[data-feed-image]').first().evaluate(image=>image.decode());
   assert.equal((await context.request.get(origin+'/story/1/image')).status(),200);
-  await page.goto(origin+'/story/1');assert.equal(await page.locator('.story-hero img').count(),1);
+  await page.goto(origin+'/story/1');assert.equal(await page.locator('.story-hero img').count(),0,'the lead image already opens the story body, so no hero repeats it');
   assert.equal(await page.locator('.reader-body h2').textContent(),'Useful details');
   assert.equal(await page.locator('.reader-body pre code').textContent(),'  indented code');
   assert.equal(await page.locator('.reader-body a').getAttribute('href'),'https://example.org/reference?id=4');

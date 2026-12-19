@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"golang.org/x/net/html"
 )
 
 func TestTrackingCleanup(t *testing.T) {
@@ -97,34 +95,14 @@ func FuzzArticleMarkup(f *testing.F) {
 			return
 		}
 		rich := articleHTML(raw, "https://example.org/a", nil)
-		doc, err := html.Parse(strings.NewReader(rich))
-		if err != nil {
-			t.Fatal(err)
+		// With images off nothing loads from elsewhere: no image at all.
+		if strings.Contains(rich, "<img") {
+			t.Fatal("image with images off", rich)
 		}
-		var check func(*html.Node)
-		check = func(n *html.Node) {
-			if n.Type == html.ElementNode {
-				switch n.Data {
-				case "script", "style", "iframe", "img", "svg", "math", "form", "input", "object", "embed":
-					t.Fatal("active element", n.Data)
-				}
-				for _, a := range n.Attr {
-					if a.Key != "href" && a.Key != "rel" && a.Key != "referrerpolicy" {
-						t.Fatal("unexpected attribute", a.Key)
-					}
-					if a.Key == "href" {
-						u, err := url.Parse(a.Val)
-						if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
-							t.Fatal("unsafe link", a.Val)
-						}
-					}
-				}
-			}
-			for child := n.FirstChild; child != nil; child = child.NextSibling {
-				check(child)
-			}
+		assertSafeMarkup(t, rich)
+		if again := articleHTML(rich, "https://example.org/a", nil); again != articleHTML(again, "https://example.org/a", nil) {
+			t.Fatal("sanitizing does not settle", rich)
 		}
-		check(doc)
 	})
 }
 
