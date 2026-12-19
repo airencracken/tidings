@@ -136,6 +136,18 @@ func TestSampleTransportContractAndAdversarialURLs(t *testing.T) {
 		if err != nil || res.StatusCode != 200 || len(parsed.Entries) != len(f.Titles) {
 			t.Fatalf("offline feed contract %+v %v", parsed, err)
 		}
+		cited := 0
+		for _, e := range parsed.Entries {
+			for _, c := range sampleCited {
+				if strings.Contains(e.BodyHTML, `href="`+c.URL+`"`) {
+					cited++
+				}
+			}
+		}
+		// Discover shows the sites sample stories cite.
+		if cited != len(sampleCited) {
+			t.Fatalf("%s cites %d sample sites, want %d", f.Slug, cited, len(sampleCited))
+		}
 		for _, e := range parsed.Entries {
 			if !strings.HasPrefix(e.Title, "Sample:") {
 				t.Fatal("sample could be mistaken for publisher reporting")
@@ -236,5 +248,14 @@ func TestSampleRefreshIsIdempotent(t *testing.T) {
 	stories, _, err := s.Entries(ctx, u.ID, reader.Filter{View: "saved"})
 	if err != nil || len(stories) != 1 || !stories[0].Read {
 		t.Fatal(fmt.Sprintf("sample refresh lost saved state: %+v %v", stories, err))
+	}
+}
+
+// The offline demo cannot reach directory feeds, so it does not try.
+func TestDemoLeavesDirectoryChecksOff(t *testing.T) {
+	s := seededStore(t)
+	on, err := s.CatalogRefreshEnabled(context.Background())
+	if err != nil || on {
+		t.Fatalf("the offline demo checks directory feeds: %v %v", on, err)
 	}
 }

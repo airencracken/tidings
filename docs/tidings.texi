@@ -20,6 +20,7 @@ Read feeds and manage your subscriptions from the web or SSH.
 * Reading packs::
 * Restore rehearsal::
 * Fetching::
+* Discover::
 * Reading shelf access::
 * SSH::
 @end menu
@@ -105,6 +106,13 @@ The owner can turn reading history off under Admin, which stops recording and de
 Open Fetching from Sources to see how your sources and the household's are being fetched, worst first: whether checks succeed, how often each source is checked, how many stories it brought in each of the last 14 days, and its health. A source may miss stories when a check finds every item in its feed new, since more may have come and gone since the check before; Tidings then checks it again sooner. Items without a link Tidings can open are counted, as are full stories that arrive cut short. Each source's page lists its last 20 checks with what came back, how many items the feed listed, its size and how long it took.
 
 Tidings keeps each source's last 50 checks and nothing about who asked for a check or who follows a source. The owner sees other members' private sources only as a count, never by name.
+
+@node Discover
+@chapter Discover
+
+Open Discover to find new sources. It starts with the sites your sources cite most in the last month of stories, each with a button to check it for a feed, then directory sources ranked by how close their recent stories are to what you read: stories you open, read and save count for a source, and stories you skip count against it. With little history, the stories of the sources you follow stand in. Each source says which subjects it shares with your reading, how often it posts and a few recent headlines. Searching a topic also matches the words a source's stories use, and Find similar sources compares a subscription's recent stories with each directory source's.
+
+Your reading is matched on your server for each visit and is never stored for discovery, sent anywhere or shown to other members. Each server keeps the directory's profiles up to date itself: it checks one directory feed about once a minute, so each source about once a week, only in the categories members can see, and keeps each source's newest 60 stories across checks. Sources someone follows use stories already fetched. Cards show each profile's date, and showing Discover contacts no publisher. The owner can turn the checks off under Admin, Directory profiles, leaving the profiles that came with the release.
 
 @chapter Restore rehearsal
 

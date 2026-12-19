@@ -107,7 +107,11 @@ db.commit()
   assert.equal(await page.locator('[data-finder-count]').innerText(),'5 of 6 selected');
   await page.setViewportSize({width:320,height:850});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await act(page.getByRole('link',{name:'Find sites your sources link to'}),'click');
+  await act(page.getByRole('link',{name:'Discover',exact:true}), 'click');
+  await page.getByRole('heading',{name:'Sites your sources cite',exact:true}).waitFor();
+  assert.ok(await page.getByRole('heading',{name:'More ways to find sources',exact:true}).isVisible());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await act(page.getByRole('link',{name:'See all cited sites'}),'click');
   await page.getByRole('heading',{name:'Link radar'}).waitFor();
   await page.getByLabel('Published in').selectOption('30');
   const radarPick=page.getByRole('checkbox',{name:'Select another-site.org'});
@@ -384,7 +388,7 @@ db.commit()
 
   // Browse a large default directory and choose which categories members see.
   await page.goto(origin+'/sources');
-  assert.ok(await page.getByRole('heading',{name:'Sources you might like',exact:true}).isVisible());
+  assert.ok(await page.locator('.catalog-discover').getByRole('link',{name:'Discover',exact:true}).isVisible());
   const subscriptionFilter = page.getByLabel('Filter subscriptions');
   await subscriptionFilter.fill('no-such-source-unique');
   assert.equal(await page.locator('#your-sources .source-row:visible').count(), 0);

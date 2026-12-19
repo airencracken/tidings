@@ -91,7 +91,10 @@ var migrationV26 string
 //go:embed migration_v28.sql
 var migrationV28 string
 
-const currentSchema = 28
+//go:embed migration_v29.sql
+var migrationV29 string
+
+const currentSchema = 29
 
 type addedColumn struct{ name, definition string }
 
@@ -155,6 +158,13 @@ var readingDashboardColumns = []addedColumn{
 
 // readingOptionColumns hold each reader's own choices (schema 27): marking
 // a story read once they reach its end is on unless they turn it off.
+// catalogRefreshColumns are the instance_options columns schema 29 adds:
+// the owner's switch for keeping directory profiles up to date, on unless
+// the owner turns it off.
+var catalogRefreshColumns = []addedColumn{
+	{"catalog_refresh", "INTEGER NOT NULL DEFAULT 1 CHECK(catalog_refresh IN(0,1))"},
+}
+
 var readingOptionColumns = []addedColumn{
 	{"auto_read", "INTEGER NOT NULL DEFAULT 1 CHECK(auto_read IN(0,1))"},
 }
@@ -445,6 +455,13 @@ END;`)
 	}
 	if err == nil && version < 28 && version >= 27 && !fresh {
 		err = regroupRecentStories(context.Background(), tx)
+	}
+	// Schema 29 keeps directory profiles on each server.
+	if err == nil && version < 29 {
+		err = addMissingColumns(tx, "instance_options", catalogRefreshColumns)
+	}
+	if err == nil && version < 29 {
+		_, err = tx.Exec(migrationV29)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

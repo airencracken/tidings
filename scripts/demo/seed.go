@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"strings"
@@ -29,10 +30,26 @@ var sampleFeeds = []sampleFeed{
 }
 
 func sampleURL(f sampleFeed) string { return "https://example.com/tidings/" + f.Slug + ".xml" }
+
+// sampleCited are reserved-domain sites the sample stories link to, so
+// Discover can show the sites your sources cite. Nothing is fetched from
+// them unless someone checks one for a feed, which the demo answers offline.
+var sampleCited = []struct{ URL, Label string }{
+	{"https://field-notes.example.net/small-models", "Field notes on small models"},
+	{"https://workshop.example.org/restore-drill", "A restore drill for the workshop"},
+}
+
+const sampleBody = "This is an illustrated example for the disposable Tidings demo, not a report from a real publisher. Read it here, mark it read, save it for later, or skip it. Your choices belong to this account alone.\n\nTry following the household table, adding tags, and placing the same source in more than one interest group. Everything in this demo is removed when it stops."
+
 func sampleEntries(f sampleFeed, now time.Time) []reader.Entry {
 	var out []reader.Entry
 	for i, title := range f.Titles {
-		out = append(out, reader.Entry{Key: f.Slug + "-" + fmt.Sprint(i), Title: title, URL: "https://example.com/tidings/" + f.Slug + "/" + fmt.Sprint(i), Body: "This is an illustrated example for the disposable Tidings demo, not a report from a real publisher. Read it here, mark it read, save it for later, or skip it. Your choices belong to this account alone.\n\nTry following the household table, adding tags, and placing the same source in more than one interest group. Everything in this demo is removed when it stops.", Published: now.Add(-time.Duration(i+1) * time.Hour).Unix()})
+		e := reader.Entry{Key: f.Slug + "-" + fmt.Sprint(i), Title: title, URL: "https://example.com/tidings/" + f.Slug + "/" + fmt.Sprint(i), Body: sampleBody, Published: now.Add(-time.Duration(i+1) * time.Hour).Unix()}
+		if i < len(sampleCited) {
+			c := sampleCited[i]
+			e.BodyHTML = "<p>" + html.EscapeString(sampleBody) + ` See <a href="` + c.URL + `">` + c.Label + `</a>.</p>`
+		}
+		out = append(out, e)
 	}
 	return out
 }
@@ -95,6 +112,15 @@ func seed(ctx context.Context, s *reader.Store) error {
 		}
 	}
 	if err := seedFetchHistory(ctx, s, ids, time.Now()); err != nil {
+		return err
+	}
+	// The demo is offline and cannot check directory feeds, so Discover uses
+	// the profiles that ship with Tidings.
+	var owner int64
+	if err := s.DB.QueryRowContext(ctx, "SELECT id FROM users WHERE owner=1").Scan(&owner); err != nil {
+		return err
+	}
+	if err := s.SetCatalogRefresh(ctx, owner, false); err != nil {
 		return err
 	}
 	for _, name := range []string{"demo", "freya", "jules"} {
@@ -165,7 +191,11 @@ func (sampleTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 			doc.Title = f.Title
 			for _, e := range sampleEntries(f, time.Now().UTC()) {
-				doc.Items = append(doc.Items, item{e.Title, e.URL, e.Key, e.Body, time.Unix(e.Published, 0).UTC().Format(time.RFC1123Z)})
+				description := e.Body
+				if e.BodyHTML != "" {
+					description = e.BodyHTML
+				}
+				doc.Items = append(doc.Items, item{e.Title, e.URL, e.Key, description, time.Unix(e.Published, 0).UTC().Format(time.RFC1123Z)})
 			}
 			b, err := xml.Marshal(doc)
 			if err != nil {

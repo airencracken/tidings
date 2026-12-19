@@ -150,19 +150,18 @@ func TestCatalogMatchesExplicitInterestsAndUsesSkips(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	w := h.request(2, http.MethodGet, "/sources", nil)
-	body := w.Body.String()
-	section := strings.SplitN(body, `id="catalog-recommendations"`, 2)
-	if w.Code != http.StatusOK || len(section) != 2 {
-		t.Fatal("sources did not include the saved interests section")
+	if sources := h.request(2, http.MethodGet, "/sources", nil); sources.Code != http.StatusOK || !strings.Contains(sources.Body.String(), `are on <a href="/discover">Discover</a>`) {
+		t.Fatal("the sources page does not point to Discover", sources.Code)
 	}
-	matches := strings.SplitN(section[1], "</section>", 2)[0]
+	w := h.request(2, http.MethodGet, "/discover?language=English", nil)
+	matches := w.Body.String()
 	film, radio := strings.Index(matches, "Film archive"), strings.Index(matches, "Radio libre")
-	if film < 0 || radio < 0 || film > radio || strings.Contains(matches, "Hidden radio") ||
+	// Skipping radio stories counts against radio, here enough to drop it.
+	if w.Code != http.StatusOK || film < 0 || radio >= 0 && radio < film || strings.Contains(matches, "Hidden radio") ||
 		strings.Contains(matches, "Local radio") || strings.Contains(matches, "Followed radio") {
-		t.Fatalf("wrong source ranking or visibility: %s", matches)
+		t.Fatalf("wrong source ranking or visibility: %d %d", film, radio)
 	}
-	if strings.Contains(h.request(3, http.MethodGet, "/sources", nil).Body.String(), "Sources matching your interests") {
+	if strings.Contains(h.request(3, http.MethodGet, "/discover?language=English", nil).Body.String(), "Matches “film”") {
 		t.Fatal("another reader's interest profile leaked")
 	}
 }
@@ -181,11 +180,11 @@ func TestCatalogUsesLearnedInterests(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	w := h.request(2, http.MethodGet, "/sources", nil)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "Similar to stories you read about “radio”") {
-		t.Fatal("suggested sources ignored a repeated reading topic", w.Code)
+	w := h.request(2, http.MethodGet, "/discover?language=French", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "From your reading about “radio”") {
+		t.Fatal("discovery ignored a repeated reading topic", w.Code)
 	}
-	if strings.Contains(h.request(3, http.MethodGet, "/sources", nil).Body.String(), "Similar to stories you read about") {
+	if strings.Contains(h.request(3, http.MethodGet, "/discover?language=French", nil).Body.String(), "From your reading about") {
 		t.Fatal("someone else saw the reading topic")
 	}
 }

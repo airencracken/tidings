@@ -434,6 +434,8 @@ func v24(t *testing.T, db *sql.DB) {
 		"ALTER TABLE instance_options DROP COLUMN join_hourly_limit",
 		// Schema 26's reading history came later still.
 		"DROP TABLE reading_events", "ALTER TABLE instance_options DROP COLUMN reading_dashboard",
+		// So did schema 29's directory profiles.
+		"DROP TABLE catalog_profile_stories", "DROP TABLE catalog_profiles", "ALTER TABLE instance_options DROP COLUMN catalog_refresh",
 		"PRAGMA user_version=24", "COMMIT", "PRAGMA foreign_keys=ON")
 	for _, statement := range statements {
 		if _, err := db.Exec(statement); err != nil {

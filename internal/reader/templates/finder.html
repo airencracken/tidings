@@ -43,7 +43,6 @@
     <button class="button secondary small">Search the web</button>
   </form>
   {{end}}
-  <p><a href="/radar?view=sites">Find sites your sources link to</a> · Ranked from recent stories in your feeds</p>
   <details class="finder-sites">
     <summary>Find feeds on websites you like</summary>
     <form method="post" action="/discover/compare">
@@ -59,10 +58,33 @@
 </section>
 {{end}}
 
+{{if and $v.Landing $v.Cited}}
+<section class="finder-cited" aria-labelledby="cited-title">
+  <div class="catalog-heading">
+    <h2 id="cited-title">Sites your sources cite</h2>
+    <a href="/radar?view=sites&amp;days=30">See all cited sites</a>
+  </div>
+  <p class="field-help">From links in the last month of stories in your feeds. Checking a site for a feed contacts it.</p>
+  <div class="finder-cited-grid">
+    {{range $v.Cited}}
+    <form class="paper finder-cited-site" method="post" action="/discover/compare">
+      {{template "interest-form-context" $}}
+      <input type="hidden" name="website" value="1">
+      <input type="hidden" name="sites" value="{{.URL}}">
+      <strong>{{.Domain}}</strong>
+      <small>Cited by {{plural .Publishers "source" "sources"}} in {{plural .Stories "story" "stories"}}{{if .Saves}}, {{.Saves}} saved{{end}}</small>
+      <span class="finder-cited-example">“{{.Title}}”{{with index .Sources 0}} via {{.Publisher}}{{end}}</span>
+      <button class="button secondary small">Check for a feed <span class="sr-only">on {{.Domain}}</span></button>
+    </form>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
 <section class="finder-results" aria-labelledby="find-title">
   <div class="catalog-heading">
     <h2 id="find-title">{{if $v.Comparing}}Recent headlines{{else if $v.Similar}}More like {{$v.Similar}}{{else if $v.Query}}Results for “{{$v.Query}}”{{else}}Ideas for your reading list{{end}}</h2>
-    {{if not $v.Comparing}}<a href="/sources?catalog=1{{if $v.Query}}&amp;catalog_q={{urlquery $v.Query}}{{end}}#suggested-sources">Browse all languages</a>{{end}}
+    {{if not $v.Comparing}}<a href="/sources?catalog=1{{if $v.Query}}&amp;catalog_q={{urlquery $v.Query}}{{end}}#suggested-sources">Browse the full directory</a>{{end}}
   </div>
   {{if $v.Suggestions}}
   {{if not $v.Comparing}}<p class="field-help">Showing sources you don’t follow. Pick up to six on this page to compare headlines or follow together.</p>{{end}}
@@ -76,6 +98,10 @@
         <h3>{{.Title}}</h3>
         {{if .Description}}<p>{{.Description}}</p>{{end}}
         {{if .Reason}}<small>{{.Reason}}</small>{{end}}
+        {{if and (not .Headlines) (not .Failed) .Profile.Stories}}<div class="finder-profile">
+          <small class="finder-rate">{{.Profile.PostingRate}}</small>
+          {{if .Profile.Headlines}}<details><summary>Recent headlines <span class="sr-only">from {{.Title}}</span></summary><ul>{{range .Profile.Headlines}}<li>{{.}}</li>{{end}}</ul><small>As of {{profileDate .Profile.Profiled}}. Compare headlines for today’s.</small></details>{{end}}
+        </div>{{end}}
         {{if .Failed}}<p class="feed-error">No recent stories found. Check the address or try again later.</p>
         {{else}}
           {{if .Headlines}}
@@ -112,4 +138,12 @@
   </nav>
   {{end}}
 </section>
+{{if $v.Landing}}
+<section class="finder-more" aria-labelledby="more-title">
+  <h2 id="more-title">More ways to find sources</h2>
+  <p>Start with a collection:</p>
+  <div class="finder-ideas">{{range $v.Collections}}<a href="/discover?q={{urlquery .}}&amp;language={{urlquery $v.Language}}">{{.}}</a>{{end}}</div>
+  <p><a href="/sources?catalog=1&amp;catalog_category={{urlquery "Local News"}}#suggested-sources">Local news by country or region</a> · <a href="/sources?catalog=1#suggested-sources">Browse the full directory</a> · <a href="/radar?view=sites&amp;days=30">Every site your sources cite</a></p>
+</section>
+{{end}}
 {{end}}

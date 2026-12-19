@@ -60,19 +60,45 @@ before following it. Save a search in your personal Sources view to run it
 again later. Saved searches are private and run when you choose them.
 Search the catalog by publisher, subject, or feed address, filter by language
 or hide sources you already follow. Preview a publisher's recent headlines
-from its feed before following. The personal Sources page uses your follows,
-tags, saves, and skips to suggest publishers you might like.
+from its feed before following. Sources picked from your own reading are on
+**Discover**.
 The **Newsletters** category collects public issues and link roundups you
 can follow in Tidings.
 In **Local News**, choose a country or territory, then search by city or
 region. The choice applies to the current catalog view and uses no device
 location. You can add a local outlet by its website or feed address.
 
-Open **Discover** to search the directory by topic or publisher. Results
-start in English and leave out your current subscriptions. Pick another
-language or **All languages** to broaden the search. From a personal
-subscription, choose **Find similar sources** to use its tags and recent
-stories as a starting point.
+Open **Discover** to find new sources in one place. With no search, it
+starts with **Sites your sources cite**: the sites most linked from the last
+month of stories in your feeds, each with **Check for a feed**. Below come
+directory sources ranked by how close their recent stories are to what you
+read. The stories you open, read and save in the last month count for a
+source, and the ones you skip count against it. With little reading history
+yet, the stories of the sources you follow stand in. Each source says which
+subjects it shares with your reading, how often it posts, and a few recent
+headlines. Collections and local news are at the bottom.
+
+Your reading is matched on your server for each visit. It is never stored
+for discovery or sent anywhere, and other members never see it.
+
+Each directory source has a profile: the words its stories use most, how
+often it posts and a few headlines. Your server keeps these up to date
+itself. It checks one directory feed about once a minute, so each source is
+checked about once a week, only in the categories the owner shows members,
+and keeps each source's newest 60 stories across checks so a feed that lists
+only ten items still builds a full profile. A source someone on the server
+follows uses the stories Tidings already has, with no extra request. Cards
+show the date of each profile. Showing Discover itself contacts no
+publisher. The owner can turn the checks off under **Admin**, **Directory
+profiles**; Discover then uses the profiles that came with the release and
+any the server made before.
+
+Search the directory by topic or publisher; a topic also matches the words a
+source's stories use, not only its description. Results start in English
+and leave out your current subscriptions. Pick another language or **All
+languages** to broaden the search. From a personal subscription, choose
+**Find similar sources** to find directory sources whose stories use the
+same words as its recent stories.
 
 Choose up to six results and **Compare headlines** before following.
 For sites outside the directory, expand **Find feeds on websites you like**
@@ -160,7 +186,7 @@ section and the headline uses different wording, you can mute a more specific
 phrase. Search, Saved, and direct story links remain available. Mutes are
 private to your account and leave your subscriptions and reading state intact.
 
-Your saved interests also match titles and descriptions in Suggested sources.
+Your saved interests also match the directory sources on **Discover**.
 If a search provider is configured, use Find feeds on an interest to look for
 more sources.
 Opening a story does not mark it read; choose **Mark read** or **Mark read and
@@ -649,6 +675,16 @@ Checks against real publishers are opt-in:
 ```sh
 TIDINGS_LIVE_FEEDS=1 go test ./internal/reader -run '^TestLiveCatalog$' -v -count=1 -timeout=300s
 TIDINGS_LIVE_FETCH_TEST=1 go test ./internal/reader -run TestLiveCatalogFetch -v -parallel 4
+```
+
+Each release ships a starting set of directory profiles, which servers use
+until their own checks catch up. After changing `internal/reader/catalog.json`,
+refresh it so new sources start with a profile. This fetches every catalog
+feed once through Tidings' public-only fetcher; a source that fails keeps its
+previous profile:
+
+```sh
+make catalog-profiles
 ```
 
 [Miniflux](https://miniflux.app/) inspired full-story extraction, link cleaning,
