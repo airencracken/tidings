@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"github.com/airencracken/comfylib/publicweb"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"time"
@@ -81,7 +82,7 @@ func (f *Fetcher) Fetch(ctx context.Context, raw, etag, modified string) (FetchR
 		return out, err
 	}
 	req.Header.Set("User-Agent", "Tidings/0.1 (+https://github.com/airencracken/tidings)")
-	req.Header.Set("Accept", "application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9")
+	req.Header.Set("Accept", "application/atom+xml, application/rss+xml, application/feed+json, application/xml, text/xml;q=0.9, application/json;q=0.8")
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
 	}
@@ -116,11 +117,29 @@ func (f *Fetcher) Fetch(ctx context.Context, raw, etag, modified string) (FetchR
 	if err != nil {
 		return out, err
 	}
-	out.Feed, err = ParseFeed(body, out.Address, time.Now().UTC())
+	out.Feed, err = parseFeed(body, out.Address, time.Now().UTC(), responseHints(res.Header))
 	if err != nil {
 		return out, err
 	}
 	out.ETag = res.Header.Get("ETag")
 	out.Modified = res.Header.Get("Last-Modified")
 	return out, nil
+}
+
+// responseHints reads what a feed response's headers say about the feed:
+// the charset its Content-Type names, which applies when the feed has no
+// encoding declaration, and its Last-Modified and Date times, against which
+// zone-less dates in the feed are compared.
+func responseHints(h http.Header) feedHints {
+	var hints feedHints
+	if _, params, err := mime.ParseMediaType(h.Get("Content-Type")); err == nil {
+		hints.Charset = params["charset"]
+	}
+	if t, err := http.ParseTime(h.Get("Last-Modified")); err == nil {
+		hints.Modified = t.UTC()
+	}
+	if t, err := http.ParseTime(h.Get("Date")); err == nil {
+		hints.Served = t.UTC()
+	}
+	return hints
 }

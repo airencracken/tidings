@@ -182,7 +182,7 @@ func TestParseSelectorAdversarial(t *testing.T) {
 
 type htmlNode = html.Node
 
-func mustParse(t *testing.T, markup string) *html.Node {
+func mustParseHTML(t *testing.T, markup string) *html.Node {
 	t.Helper()
 	doc, err := html.Parse(strings.NewReader(markup))
 	if err != nil {
@@ -263,10 +263,10 @@ func TestElementLimitIsTidingsOwn(t *testing.T) {
 	if got, err := pageFetcher(&page, nil).fetchArticle(t.Context(), "https://example.org/busy"); err != nil || !strings.Contains(got.Text, "Paragraph 6 of the busy story") {
 		t.Fatalf("a large but allowed page failed: %v", err)
 	}
-	if n := countElements(mustParse(t, "<p><b>x</b><i>y</i></p>"), 100); n != 6 {
+	if n := countElements(mustParseHTML(t, "<p><b>x</b><i>y</i></p>"), 100); n != 6 {
 		t.Errorf("countElements = %d, want html, head, body, p, b, i", n)
 	}
-	if n := countElements(mustParse(t, strings.Repeat("<i></i>", 50)), 10); n != 10 {
+	if n := countElements(mustParseHTML(t, strings.Repeat("<i></i>", 50)), 10); n != 10 {
 		t.Errorf("countElements past its limit = %d, want 10", n)
 	}
 }
@@ -506,7 +506,7 @@ func TestIsChromeBlockAndNameWords(t *testing.T) {
 		`<div role="navigation">`: true, `<div class="ssrcss-1uy5kw5-FullWidthWrapper" data-testid="image">`: false,
 		`<div class="headline-loader">`: false, `<div class="shadow">`: false,
 	} {
-		n := mustParse(t, markup+"</div>")
+		n := mustParseHTML(t, markup+"</div>")
 		var div *htmlNode
 		walkNodes(n, func(c *htmlNode) bool {
 			if div == nil && c.Data == "div" {

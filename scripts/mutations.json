@@ -1602,16 +1602,16 @@
   {
     "name": "guids marked as not permalinks are not addresses",
     "file": "internal/reader/feed.go",
-    "before": "if raw == \"\" && !strings.EqualFold(strings.TrimSpace(x.GUID.PermaLink), \"false\") {",
-    "after": "if raw == \"\" {",
+    "before": "if strings.EqualFold(strings.TrimSpace(x.GUID.PermaLink), \"false\") {",
+    "after": "if false {",
     "package": "./internal/reader",
     "run": "^TestRSSItemsWithOnlyAPermalinkGUIDAreKept$"
   },
   {
     "name": "permalink guids give items an address",
     "file": "internal/reader/feed.go",
-    "before": "\t\t\traw = guid\n",
-    "after": "\t\t\t_ = guid\n",
+    "before": "\t\treturn guid\n",
+    "after": "\t\treturn \"\"\n",
     "package": "./internal/reader",
     "run": "^TestRSSItemsWithOnlyAPermalinkGUIDAreKept$"
   },
@@ -4590,5 +4590,261 @@
     "after": "a.DataAtom == atom.Header)",
     "package": "./internal/reader",
     "run": "^TestSplitStoryKeepsImagesBetweenParts$"
+  },
+  {
+    "name": "feed vocabulary elements win over namespaced extensions",
+    "file": "internal/reader/feed.go",
+    "before": "case \"\", atomNS, rss10NS",
+    "after": "case atomNS, rss10NS",
+    "package": "./internal/reader",
+    "run": "^TestNamespacedElementsDoNotReplaceFeedElements$"
+  },
+  {
+    "name": "extension elements only fill in after the feed's own",
+    "file": "internal/reader/feed.go",
+    "before": "return append(core, extension...)",
+    "after": "return append(extension, core...)",
+    "package": "./internal/reader",
+    "run": "^TestNamespacedElementsDoNotReplaceFeedElements$"
+  },
+  {
+    "name": "a YouTube media:group description becomes the body",
+    "file": "internal/reader/feed.go",
+    "before": "range [][]xmlText{x.MediaGroup.Descriptions, x.Descriptions} {",
+    "after": "range [][]xmlText{x.Descriptions} {",
+    "package": "./internal/reader",
+    "run": "^TestMediaDescriptionIsTheLastBodyFallback$"
+  },
+  {
+    "name": "a whitespace guid is not a story key",
+    "file": "internal/reader/feed.go",
+    "before": "if guid := strings.TrimSpace(x.GUID.Text); guid != \"\" {",
+    "after": "if guid := x.GUID.Text; guid != \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestBlankGUIDsAreNotKeys$"
+  },
+  {
+    "name": "link keys ignore the scheme",
+    "file": "internal/reader/feed.go",
+    "before": "s := strings.TrimPrefix(cleanLink, \"https://\")",
+    "after": "s := cleanLink",
+    "package": "./internal/reader",
+    "run": "^TestLinkKeysIgnoreTrackingAndScheme$"
+  },
+  {
+    "name": "link keys use the address without tracking fields",
+    "file": "internal/reader/feed.go",
+    "before": "itemKeys(x, clean, legacyLink(x, base))",
+    "after": "itemKeys(x, link, legacyLink(x, base))",
+    "package": "./internal/reader",
+    "run": "^TestLinkKeysIgnoreTrackingAndScheme$"
+  },
+  {
+    "name": "a repeated key in one fetch is counted as skipped",
+    "file": "internal/reader/feed.go",
+    "before": "if seen[e.Key] {",
+    "after": "if false && seen[e.Key] {",
+    "package": "./internal/reader",
+    "run": "^TestRepeatedKeysAreCounted$"
+  },
+  {
+    "name": "plain titles are not read as HTML",
+    "file": "internal/reader/feed.go",
+    "before": "case titleMarkup.MatchString(t.Text):",
+    "after": "case t.Text != \"\":",
+    "package": "./internal/reader",
+    "run": "^TestTitlesKeepLiteralAngleBrackets$"
+  },
+  {
+    "name": "an unclosed script tag in a title does not swallow the rest",
+    "file": "internal/reader/feed.go",
+    "before": "if (t.Data == \"script\" && closedScript)",
+    "after": "if (t.Data == \"script\" && (closedScript || true))",
+    "package": "./internal/reader",
+    "run": "^TestTitlesKeepLiteralAngleBrackets$"
+  },
+  {
+    "name": "subscribing keeps angle brackets in a source title",
+    "file": "internal/reader/store.go",
+    "before": "feeds[i].Title = cleanTitle(feeds[i].Title, 200)",
+    "after": "feeds[i].Title = plainText(feeds[i].Title, 200)",
+    "package": "./internal/reader",
+    "run": "^TestSubscribeKeepsTitleText$"
+  },
+  {
+    "name": "zone-less times ahead of Last-Modified take the publisher offset",
+    "file": "internal/reader/feed.go",
+    "before": "if offset <= 14*time.Hour && offset-diff <= 20*time.Minute {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestZonelessDatesTakeThePublisherOffset$"
+  },
+  {
+    "name": "dates without a zone are marked zone-less",
+    "file": "internal/reader/feed.go",
+    "before": "return t, false, ok",
+    "after": "return t, ok, ok",
+    "package": "./internal/reader",
+    "run": "^TestZonelessDatesTakeThePublisherOffset$"
+  },
+  {
+    "name": "KST dates are nine hours ahead of UTC",
+    "file": "internal/reader/feed.go",
+    "before": "\"KST\": \"+0900\"",
+    "after": "\"KST\": \"+0000\"",
+    "package": "./internal/reader",
+    "run": "^TestFeedDatesReadMoreForms$"
+  },
+  {
+    "name": "RFC 822 dates may write the offset with a colon",
+    "file": "internal/reader/feed.go",
+    "before": "\"2 Jan 2006 15:04:05 -07:00\", \"2 Jan 2006 15:04 -07:00\",",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestFeedDatesReadMoreForms$"
+  },
+  {
+    "name": "a UTF-8 byte order mark is dropped",
+    "file": "internal/reader/feed.go",
+    "before": "return data[3:], nil",
+    "after": "return data, nil",
+    "package": "./internal/reader",
+    "run": "^TestFeedEncodings$"
+  },
+  {
+    "name": "the Content-Type charset decodes an undeclared feed",
+    "file": "internal/reader/feed.go",
+    "before": "if label != \"\" && label != \"utf-8\" && label != \"utf8\"",
+    "after": "if false && label != \"\" && label != \"utf-8\" && label != \"utf8\"",
+    "package": "./internal/reader",
+    "run": "^TestFeedEncodings$"
+  },
+  {
+    "name": "a JSON Feed is read as one",
+    "file": "internal/reader/feed.go",
+    "before": "len(trimmed) > 0 && trimmed[0] == '{' {",
+    "after": "len(trimmed) > 0 && trimmed[0] == '}' {",
+    "package": "./internal/reader",
+    "run": "^TestJSONFeed$"
+  },
+  {
+    "name": "feedburner:origLink is the story address",
+    "file": "internal/reader/feed.go",
+    "before": "for _, orig := range x.OrigLinks {",
+    "after": "for _, orig := range x.OrigLinks[:0] {",
+    "package": "./internal/reader",
+    "run": "^TestFeedLinks$"
+  },
+  {
+    "name": "rel=ALTERNATE is an alternate link",
+    "file": "internal/reader/feed.go",
+    "before": "if rel := strings.ToLower(strings.TrimSpace(l.Rel)); rel != \"alternate\"",
+    "after": "if rel := strings.TrimSpace(l.Rel); rel != \"alternate\"",
+    "package": "./internal/reader",
+    "run": "^TestFeedLinks$"
+  },
+  {
+    "name": "an entry's xml:base resolves its links",
+    "file": "internal/reader/feed.go",
+    "before": "entryBase := resolveBase(feedBase, x.Base)",
+    "after": "entryBase := feedBase",
+    "package": "./internal/reader",
+    "run": "^TestFeedLinks$"
+  },
+  {
+    "name": "untyped media:content with an image address is an image",
+    "file": "internal/reader/feed_images.go",
+    "before": "return err == nil && imageExtensions[strings.ToLower(path.Ext(u.Path))]",
+    "after": "return err == nil && imageExtensions[strings.ToLower(path.Ext(u.Path))+\"x\"]",
+    "package": "./internal/reader",
+    "run": "^TestStoryImages$"
+  },
+  {
+    "name": "an image in the description counts when content:encoded is the body",
+    "file": "internal/reader/feed_images.go",
+    "before": "candidates = append(candidates, bodyImages(description.Text)...)",
+    "after": "candidates = append(candidates, bodyImages(\"\")...)",
+    "package": "./internal/reader",
+    "run": "^TestStoryImages$"
+  },
+  {
+    "name": "item itunes:image is a story image",
+    "file": "internal/reader/feed_images.go",
+    "before": "if image.XMLName.Space == itunesNS {",
+    "after": "if image.XMLName.Space == \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestStoryImages$"
+  },
+  {
+    "name": "Blogger thumbnails are asked for at full size",
+    "file": "internal/reader/feed_images.go",
+    "before": "segments[i] = \"s1600\"",
+    "after": "segments[i] = segment",
+    "package": "./internal/reader",
+    "run": "^TestStoryImages$"
+  },
+  {
+    "name": "WordPress emoji images are not story images",
+    "file": "internal/reader/feed_images.go",
+    "before": "strings.Contains(src, \"s.w.org/images/core/emoji\")",
+    "after": "strings.Contains(src, \"never-matches\")",
+    "package": "./internal/reader",
+    "run": "^TestStoryImages$"
+  },
+  {
+    "name": "images declared smaller than 48 pixels are not story images",
+    "file": "internal/reader/feed_images.go",
+    "before": "n >= 0 && n < minStoryImage",
+    "after": "n >= 0 && n < 2",
+    "package": "./internal/reader",
+    "run": "^TestStoryImages$"
+  },
+  {
+    "name": "the post appeared first on line is stripped",
+    "file": "internal/reader/feed.go",
+    "before": "body = stripPostAppeared(body)",
+    "after": "body = strings.Clone(body)",
+    "package": "./internal/reader",
+    "run": "^TestFeedBoilerplateIsStripped$"
+  },
+  {
+    "name": "a trailing continue reading link is stripped",
+    "file": "internal/reader/feed.go",
+    "before": "body = stripMoreLink(body)",
+    "after": "body = strings.Clone(body)",
+    "package": "./internal/reader",
+    "run": "^TestFeedBoilerplateIsStripped$"
+  },
+  {
+    "name": "a story stored under a legacy key is adopted",
+    "file": "internal/reader/feed_keys.go",
+    "before": "WHERE feed_id=? AND key=? AND import_owner IS NULL`",
+    "after": "WHERE feed_id=? AND key=? AND 0`",
+    "package": "./internal/reader",
+    "run": "^TestKeyUpgradeKeepsStoredStories$"
+  },
+  {
+    "name": "address adoption skips rows another story in the fetch owns",
+    "file": "internal/reader/feed_keys.go",
+    "before": "if !incoming[key] {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestKeyUpgradeKeepsStoredStories$"
+  },
+  {
+    "name": "guid-less stories adopt a row at the same address",
+    "file": "internal/reader/feed_keys.go",
+    "before": "if !e.linkKeyed {",
+    "after": "if e.linkKeyed {",
+    "package": "./internal/reader",
+    "run": "^TestKeyUpgradeKeepsStoredStories$"
+  },
+  {
+    "name": "fetches pass the response headers to the parser",
+    "file": "internal/reader/fetch.go",
+    "before": "parseFeed(body, out.Address, time.Now().UTC(), responseHints(res.Header))",
+    "after": "parseFeed(body, out.Address, time.Now().UTC(), feedHints{})",
+    "package": "./internal/reader",
+    "run": "^TestFeedFixesReachReaders$"
   }
 ]

@@ -489,7 +489,8 @@ func (s *Store) Subscribe(ctx context.Context, uid int64, feeds []Feed, group bo
 		if err != nil {
 			return err
 		}
-		feeds[i].Title = plainText(feeds[i].Title, 200)
+		// A title is text; reading it as HTML would drop "<dialog>".
+		feeds[i].Title = cleanTitle(feeds[i].Title, 200)
 		if feeds[i].Title == "" {
 			u, _ := url.Parse(feeds[i].URL)
 			feeds[i].Title = u.Hostname()
@@ -1131,10 +1132,20 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM entries WHERE import_owner IS NOT NULL AND feed_id=?)`, f.ID).Scan(&restored); err != nil {
 			return err
 		}
+		incoming := incomingKeys(r.Feed.Entries)
 		for _, e := range r.Feed.Entries {
 			var exists int
 			if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM entries WHERE feed_id=? AND key=?", f.ID, e.Key).Scan(&exists); err != nil {
 				return err
+			}
+			if exists == 0 {
+				adopted, err := adoptLegacyEntry(ctx, tx, f.ID, e, incoming)
+				if err != nil {
+					return err
+				}
+				if adopted {
+					exists = 1
+				}
 			}
 			var id int64
 			err = tx.QueryRowContext(ctx, `INSERT INTO entries(feed_id,key,title,url,body,body_html,image_url,published,audio_url,audio_type,audio_duration) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(feed_id,key) DO UPDATE SET title=excluded.title,url=excluded.url,body=excluded.body,body_html=excluded.body_html,image_url=excluded.image_url,audio_url=excluded.audio_url,audio_type=excluded.audio_type,audio_duration=excluded.audio_duration WHERE entries.import_owner IS NULL RETURNING id`, f.ID, e.Key, e.Title, e.URL, e.Body, e.BodyHTML, e.ImageURL, e.Published, e.AudioURL, e.AudioType, e.AudioDuration).Scan(&id)
