@@ -525,7 +525,7 @@ func TestStoryAddressAndDistinctStories(t *testing.T) {
 		_ = storyAddress(u) // never panics
 	}
 	if n := distinctLinks(append(same, "", "", "https://example.org/s/2")); n != 4 {
-		t.Fatalf("distinctStories = %d, want 4 (one story, two without links, one more)", n)
+		t.Fatalf("distinctLinks = %d, want 4 (one story, two without links, one more)", n)
 	}
 	if distinctLinks(nil) != 0 {
 		t.Fatal("no stories counted")
