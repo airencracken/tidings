@@ -4,6 +4,81 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.28.0
+
+Discover is now one page for finding new sources, ranked by what you
+actually read. Tidings learns from the stories you open, read, save and
+skip over the last 30 days, and from what you already follow, and puts the
+directory sources closest to that first, each with the reason in plain
+words ("Close to your reading: ..."). Every directory card shows what the
+source writes about, how often it posts and a few recent headlines, so you
+can judge it before following. Discover also lists sites your sources
+cite that Tidings can check for a feed. These rankings use only your own
+reading and are never shown to anyone else.
+
+The source profiles behind Discover are kept current by your own server.
+In the background it checks about one directory feed a minute, so each
+source is looked at about once a week, keeps its recent stories and
+rebuilds its profile, so thin feeds fill out over a few weeks. Sources
+someone on the server already follows use the stories Tidings has already
+fetched. The owner can turn this off under **Admin**, **Directory
+profiles**; Discover then uses the profiles that shipped with the release.
+
+Feeds are checked more often. Tidings used to double a source's wait after
+every check that found nothing new, so quiet nights pushed even busy
+sources toward a day between checks. A source that published in the last
+two weeks is now checked by how often it posts, from every 15 minutes to
+every two hours. **Refresh feeds** is never dropped or held behind
+scheduled checks, "Next check" times are always real, a source the
+publisher called gone says it will not be checked again, and fetching
+status shows only when your own sources are waiting.
+
+Full stories arrive whole more often. A story the publisher splits into
+parts around ads, as Ars Technica does, used to stop after the first part
+with nothing to say so; it is now joined, with the pictures between its
+parts. Very long stories keep their ending. **This is only the opening**
+now needs evidence: metered sites such as The Verge that send the whole
+story no longer get the note, or an **Opening only** label after two
+fetches. A page too complex to read no longer marks its source as refusing
+fetches. **This is the feed's summary** appears only when the feed's copy
+ends like a summary. Sponsor boxes, newsletter and subscribe pitches in
+six languages, ad labels, author boxes and writers' plugs are left out,
+without taking real links with them.
+
+Stories show more of what the publisher sent. An embedded video, audio
+player or other embed becomes a link such as "Video on youtube.com". With
+feed images off, each picture leaves a link with its description instead
+of vanishing, and a comic's hover text appears as a caption. Lazy-loaded
+pictures now appear, the story picture no longer repeats the first picture
+in the story, and WordPress emoji stay text-sized. Numbered lists, table
+headers, quote attributions and footnotes come through, wide tables scroll
+on phones, and words no longer run together in summaries. Highlights are
+marked with an underline as well as their tint. Share pages link the
+pictures they do not show.
+
+Feeds are read more carefully. Podcast episodes keep their own titles
+instead of a shorter iTunes title, titles keep text in angle brackets
+such as "<dialog>", YouTube videos carry their descriptions, and stories
+from feeds without identifiers no longer come in twice when a tracking
+field in their link changes. Times given without a time zone are matched
+to the publisher's clock, more date formats are understood, feeds in
+older encodings or with a byte order mark open, and JSON Feed is
+supported. More pictures are found, including podcast episode art and
+full-size Blogger images, and "The post ... appeared first on" lines are
+gone.
+
+Story stacks keep lookalikes apart: "Fed won't cut rates" and "Fed will
+cut rates", daily puzzle answers for different days, "Arsenal beat
+Chelsea" and "Chelsea beat Arsenal", and one source's daily briefings.
+
+For the person who runs the server: this release upgrades the database to
+schema 29, which adds the directory profile tables and the owner's switch,
+and turns on background directory checks, about one request a minute to
+directory publishers. Back up the stopped data directory before
+upgrading; an older binary cannot open the upgraded database. Backups that
+hold a story longer than 64,000 characters can be restored only by this
+version or newer.
+
 ## 0.27.0
 
 Tidings now tells you when you have not got the whole story. Many
