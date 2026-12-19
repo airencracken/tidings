@@ -33,7 +33,7 @@ func (f *Fetcher) discoverPage(ctx context.Context, raw string) ([]DiscoveredFee
 		return nil, nil, err
 	}
 	req.Header.Set("User-Agent", "Tidings/0.1 (+https://github.com/airencracken/tidings)")
-	req.Header.Set("Accept", "text/html, application/rss+xml, application/atom+xml")
+	req.Header.Set("Accept", "text/html, application/rss+xml, application/atom+xml, application/feed+json")
 	res, err := f.Client.Do(req)
 	if err != nil {
 		return nil, nil, err
@@ -123,7 +123,7 @@ func discoverLinks(body string, base *url.URL) ([]DiscoveredFeed, error) {
 			}
 		}
 		mime := strings.ToLower(strings.TrimSpace(strings.Split(media, ";")[0]))
-		if !alternate || (mime != "application/rss+xml" && mime != "application/atom+xml") {
+		if !alternate || (mime != "application/rss+xml" && mime != "application/atom+xml" && mime != "application/feed+json") {
 			continue
 		}
 		u, err := url.Parse(href)

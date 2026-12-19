@@ -2,7 +2,7 @@
 
 <img src="docs/images/town-crier.png" alt="Tidings’ town crier with a bell and scroll" width="144" height="152" align="right">
 
-A quiet RSS and Atom reader for you and your people. Follow the writers and
+A quiet RSS, Atom and JSON Feed reader for you and your people. Follow the writers and
 sites you choose, read a finite page, save something for later, and put it down.
 
 Tidings is part of Comfyware. It is one Go program with a SQLite database. One
@@ -51,7 +51,7 @@ browser instead, see [setup](docs/setup.md).
 
 ## Reading
 
-Add sources under **Sources**: paste an RSS or Atom address, find a feed from a
+Add sources under **Sources**: paste an RSS, Atom or JSON Feed address, find a feed from a
 website address, browse suggested sources by category, or import an OPML file.
 When your host enables interest search, **Find feeds by interest** lets you
 enter any topic or start from one of your source tags. Include a place or
@@ -175,17 +175,23 @@ headline and the feed's own summary, giving most weight to words few recent
 stories use, such as names and places, so coverage worded differently by each
 publisher still groups. Members' fetched full articles are never used, so
 grouping is the same for everyone in the household. Headlines that name
-different numbers, or where one denies what the other reports, are kept
-apart. A grouped story appears once, as a stacked card that says how many
+different numbers, different days or months, or the same two parties in
+opposite roles ("Arsenal beat Chelsea" and "Chelsea beat Arsenal"), or where
+one denies what the other reports, are kept apart. Two headlines from one
+source that share a leading label, such as "Morning briefing:", are compared
+by what follows it. A grouped story appears once, as a stacked card that says how many
 sources covered it and lists the other headlines and publishers; past three,
 the rest fold under **more**. Marking a story read takes its
 group off Unread, and skipping it hides the group from the reading shelves.
 Search still includes skipped stories and Saved keeps each bookmarked edition.
 Upgrading rechecks the latest 4,000 stored entries for groups.
 
-Stories keep their headings, links, lists, quotations, tables and code. Tidings
-cleans the publisher's markup before showing it and removes known tracking
-fields such as `utm_source` from links. When a feed has only an excerpt, **Get
+Stories keep their headings, links, lists, quotations, tables, footnotes and
+code. Tidings cleans the publisher's markup before showing it and removes
+known tracking fields such as `utm_source` from links. An embedded video,
+audio player or other embed becomes a link to it, such as "Video on
+youtube.com". With feed images off, each picture leaves a link carrying its
+description instead. When a feed has only an excerpt, **Get
 full story** downloads the article and keeps a private copy for you.
 Under **Your account → Reading preferences**, you can also have **Read here**
 fetch a full story automatically. If the publisher cannot return a full story,
@@ -195,8 +201,9 @@ Tidings tells you when you have not got the whole story. Many publishers send
 readers who are not signed in only a story's opening; when the page itself
 says the story is longer, or marks it for subscribers, the end of the text
 says **This is only the opening**, how much arrived, and links to the rest on
-the publisher's site. A short feed summary says **This is the feed's
-summary** at its end instead. A story with neither note is the whole story.
+the publisher's site. A feed copy that ends like a summary, with an
+ellipsis or a "Continue reading" link, says **This is the feed's summary** at
+its end instead. A story with neither note is the whole story.
 Subscription pitches ("Subscribe now") are left out of fetched text. A story
 the publisher splits into parts around ads is fetched as one story. When a
 source's recent full stories all arrived cut short or were refused, its
@@ -557,7 +564,8 @@ Owners have an **Admin** link in the main navigation:
   categories** under **Admin**. Every subscription is a separate choice.
   The same feeds are available as full and category [OPML bundles](feeds/).
 - **Feed images:** off by default. When on, Tidings fetches and caches pictures
-  from feeds, so readers' browsers never contact publishers.
+  from feeds, so readers' browsers never contact publishers. When off, each
+  picture in a story leaves a link with its description.
 - **Interest search provider:** see the result of the most recent provider
   request and check connectivity with a fixed test search.
 - **Feed fetching:** **Fetch all feeds now** checks every source in the
@@ -607,7 +615,7 @@ sign-in are in [Comfyware connections](docs/suite.md).
 Configure one or more [interest search providers](docs/deployment.md#interest-search-providers)
 to add web-assisted feed discovery. Tidings searches only the provider selected
 by the reader, adds `RSS` to the query, and checks the returned sites for
-working RSS or Atom feeds.
+working RSS, Atom or JSON feeds.
 
 Things to know:
 

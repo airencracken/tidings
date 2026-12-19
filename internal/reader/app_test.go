@@ -200,7 +200,7 @@ func TestLoginSignupLogoutFlow(t *testing.T) {
 	t.Parallel()
 	h := webHarness(t)
 	w := h.request(0, "GET", "/login", nil)
-	if !strings.Contains(w.Body.String(), "Read your RSS and Atom feeds") {
+	if !strings.Contains(w.Body.String(), "Read your RSS, Atom and JSON feeds") {
 		t.Fatal("login not rendered")
 	}
 	w = h.request(0, "POST", "/login", url.Values{"username": {"alice"}, "password": {testPassword}})

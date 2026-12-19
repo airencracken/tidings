@@ -5126,5 +5126,13 @@
     "after": "border: 1px solid var(--line); word-break: normal;",
     "package": "./internal/reader",
     "run": "^TestReaderStylesKeepStructureReadable$"
+  },
+  {
+    "name": "site discovery finds JSON Feed links",
+    "file": "internal/reader/discovery.go",
+    "before": "&& mime != \"application/feed+json\") {",
+    "after": "&& mime != \"application/feed+json\" && false) {",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverJSONFeedLinks$"
   }
 ]

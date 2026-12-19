@@ -142,3 +142,17 @@ func TestDiscoveryUsesRealFeedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A site that offers only a JSON Feed is found by its alternate link, and
+// other JSON documents are not.
+func TestDiscoverJSONFeedLinks(t *testing.T) {
+	t.Parallel()
+	base, _ := url.Parse("https://example.org/blog/")
+	feeds, err := discoverLinks(`<link rel="alternate" type="application/feed+json" title="JSON Feed" href="feed.json"><link rel="alternate" type="application/json" href="/wp-json/wp/v2/posts"><link rel="alternate" type="Application/Feed+JSON; charset=utf-8" href="/other.json">`, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(feeds) != 2 || feeds[0].URL != "https://example.org/blog/feed.json" || feeds[0].Title != "JSON Feed" || feeds[1].URL != "https://example.org/other.json" {
+		t.Fatalf("JSON Feed links: %+v", feeds)
+	}
+}
