@@ -199,9 +199,9 @@ func writeReadingPack(dst io.Writer, entries []Entry, highlights map[int64][]hig
 		if title == "" {
 			title = "Untitled story"
 		}
-		body := packText(entry.Body, 64000)
+		body := packText(entry.Body, maxStoryText)
 		if body == "" {
-			body = packText(readerText(entry.BodyHTML, 64000), 64000)
+			body = packText(readerText(entry.BodyHTML, maxStoryText), maxStoryText)
 		}
 		paragraphs, notes := packHighlights(packParagraphs(body), highlights[entry.ID])
 		book.Chapters = append(book.Chapters, packChapter{

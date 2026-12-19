@@ -499,7 +499,9 @@ otherwise they see the feed's own summary. When the owner has turned on
 the article's pictures, but only those Tidings already cached when a member
 read the story. They come from Tidings at addresses under the link itself, so
 the page still loads nothing from other sites, and a visit never makes Tidings
-fetch a picture. Pictures not yet cached are left out. Nothing else about your household is shown: no other
+fetch a picture. A picture the page does not show, because feed images are
+off or it is not cached yet, is a link to it instead, which the page never
+loads. Nothing else about your household is shown: no other
 members, groups, tags, reading state or other stories. The page sends no
 referrer, asks search engines not to index it, and runs no script.
 

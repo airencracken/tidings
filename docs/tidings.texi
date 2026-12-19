@@ -87,7 +87,7 @@ end of each chapter.
 @chapter Share links
 
 Open a story and choose Share by link to make a link someone without an account can open until it expires: 1 day, 1 week (the default), 1 month, 3 months or 1 year.
-The visitor sees the story, your note, the highlights you chose and your username; the full text only if you fetched it, otherwise the feed summary. When the owner has turned on feed images, it also shows the pictures Tidings already cached when a member read the story; a visit never makes Tidings fetch one.
+The visitor sees the story, your note, the highlights you chose and your username; the full text only if you fetched it, otherwise the feed summary. When the owner has turned on feed images, it also shows the pictures Tidings already cached when a member read the story; a visit never makes Tidings fetch one. Any other picture is a link to it, which the page never loads.
 The link starts with tdl_ and is shown once. Your share links, linked from Stories you sent, lists and revokes them.
 The owner can revoke any link and turn sharing by link off under Admin, which stops every link until it is turned back on.
 Suspending a member, or resetting their password with tidings set-password, revokes their links; changing your own password keeps them. Revoke all my links stops all of yours together after you tick its confirmation box.

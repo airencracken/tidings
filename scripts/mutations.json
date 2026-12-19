@@ -2981,7 +2981,7 @@
     "before": "if allowed[key] == \"\" || !s.cache.has(allowed[key]) {",
     "after": "if allowed[key] == \"\" {",
     "package": "./internal/reader",
-    "run": "^TestShareLinkLeavesOutImagesNotYetCached$"
+    "run": "^TestShareLinkLinksImagesNotYetCached$"
   },
   {
     "name": "share page shows a lead image that is not cached",
@@ -2989,7 +2989,7 @@
     "before": "if e.ImageURL == \"\" || !s.cache.has(e.ImageURL) {",
     "after": "if e.ImageURL == \"\" {",
     "package": "./internal/reader",
-    "run": "^TestShareLinkLeavesOutImagesNotYetCached$"
+    "run": "^TestShareLinkLinksImagesNotYetCached$"
   },
   {
     "name": "share image visitors make Tidings fetch from publishers",
@@ -2997,7 +2997,7 @@
     "before": "data, err := a.images.cached(address)",
     "after": "data, err := a.images.get(ctx, address, a.Fetcher.Client)",
     "package": "./internal/reader",
-    "run": "^TestShareLinkLeavesOutImagesNotYetCached$"
+    "run": "^TestShareLinkLinksImagesNotYetCached$"
   },
   {
     "name": "share images ignore the owner's image setting",
@@ -4888,14 +4888,6 @@
     "run": "^TestImagesOffLeaveALinkAndTitlesBecomeCaptions$"
   },
   {
-    "name": "public share pages never name publisher images",
-    "file": "internal/reader/article_html.go",
-    "before": "if s.linkImages {",
-    "after": "if true {",
-    "package": "./internal/reader",
-    "run": "^TestShareLinkVisitorSeesFullStoryWhenCached$"
-  },
-  {
     "name": "lazy images use their real address",
     "file": "internal/reader/article_html.go",
     "before": "for _, raw := range []string{src, attrs[\"data-src\"], attrs[\"data-lazy-src\"], attrs[\"data-original\"], largestSource(attrs[\"srcset\"]), largestSource(attrs[\"data-srcset\"])} {",
@@ -5414,5 +5406,77 @@
     "after": "profileEvery-12*time.Hour+0*spread",
     "package": "./internal/reader",
     "run": "^TestProfileDueSpreadsChecksOverTheWeek$"
+  },
+  {
+    "name": "backups restore long stories",
+    "file": "internal/reader/restore.go",
+    "before": "utf8.RuneCountInString(e.Body) > maxStoryText",
+    "after": "utf8.RuneCountInString(e.Body) > 64000",
+    "package": "./internal/reader",
+    "run": "^TestLongStoriesSurviveExportAndRestore$"
+  },
+  {
+    "name": "feed copies keep a long story's end",
+    "file": "internal/reader/feed.go",
+    "before": "Body: readerText(body, maxStoryText),",
+    "after": "Body: readerText(body, 64000),",
+    "package": "./internal/reader",
+    "run": "^TestLongFetchedStoriesKeepTheirEnd$"
+  },
+  {
+    "name": "fetched stories keep a long story's end",
+    "file": "internal/reader/articles.go",
+    "before": "\ttext := readerText(markup, maxStoryText)",
+    "after": "\ttext := readerText(markup, 64000)",
+    "package": "./internal/reader",
+    "run": "^TestLongFetchedStoriesKeepTheirEnd$"
+  },
+  {
+    "name": "author boxes after a story are dropped",
+    "file": "internal/reader/article_partial.go",
+    "before": "\t\tif authorBoxLabels[strings.ToLower(",
+    "after": "\t\tif false && authorBoxLabels[strings.ToLower(",
+    "package": "./internal/reader",
+    "run": "^TestTrailingPromosAreDropped$"
+  },
+  {
+    "name": "only a short name line goes with an author label",
+    "file": "internal/reader/article_partial.go",
+    "before": "utf8.RuneCountInString(squash(nodeText(blocks[i+1]))) <= maxAuthorName {",
+    "after": "utf8.RuneCountInString(squash(nodeText(blocks[i+1]))) <= 100000 {",
+    "package": "./internal/reader",
+    "run": "^TestPromoPhrasesKeepStoryText$"
+  },
+  {
+    "name": "an author label never takes a picture with it",
+    "file": "internal/reader/article_partial.go",
+    "before": "blocks[i+1].Parent != nil && !hasMedia(blocks[i+1]) &&",
+    "after": "blocks[i+1].Parent != nil &&",
+    "package": "./internal/reader",
+    "run": "^TestPromoPhrasesKeepStoryText$"
+  },
+  {
+    "name": "Japanese subscription offers are pitches",
+    "file": "internal/reader/article_partial.go",
+    "before": "\"購読者なら\", ",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestTrailingPromosAreDropped$"
+  },
+  {
+    "name": "book plugs after a story are pitches",
+    "file": "internal/reader/article_partial.go",
+    "before": "\"if you liked the article\", ",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestTrailingPromosAreDropped$"
+  },
+  {
+    "name": "a picture the page will not show leaves a link",
+    "file": "internal/reader/article_html.go",
+    "before": "\t\ts.mediaLink(parent, address, withTitle(\"Image\", alt))\n\t} else {",
+    "after": "\t\t_ = alt\n\t} else {",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkLinksImagesNotYetCached$"
   }
 ]

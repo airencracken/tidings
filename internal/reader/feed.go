@@ -971,7 +971,7 @@ func normalizeItem(x xmlEntry, base, feedBase string) (parsedItem, bool) {
 	audio := entryEpisode(x, entryBase)
 	stamp, zoned, dated := itemDate(x)
 	e := Entry{AudioURL: audio.URL, AudioType: audio.Type, AudioDuration: audio.Duration, Key: key, Title: itemTitle(x), URL: clean,
-		BodyHTML: articleHTML(body, bodyBase, func(address string) string { return address }), Body: readerText(body, 64000),
+		BodyHTML: articleHTML(body, bodyBase, func(address string) string { return address }), Body: readerText(body, maxStoryText),
 		ImageURL: entryImage(x, body, entryBase), Topics: publisherTopics(x), legacyKeys: legacy, linkKeyed: linkKeyed}
 	return parsedItem{entry: e, stamp: stamp, dated: dated, zoneless: dated && !zoned}, true
 }

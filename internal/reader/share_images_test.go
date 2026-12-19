@@ -112,8 +112,8 @@ func TestShareLinkShowsImagesTidingsAlreadyCached(t *testing.T) {
 	if !strings.Contains(body, `class="comfy-share-image" src="`+lead+`"`) {
 		t.Error("lead image is not the card's picture")
 	}
-	if strings.Contains(body, "images.example.org") || strings.Contains(body, fmt.Sprintf("/story/%d/image", f.story)) {
-		t.Error("share page names the publisher's image or a signed-in route")
+	if strings.Contains(body, `src="https://images.example.org`) || strings.Contains(body, fmt.Sprintf("/story/%d/image", f.story)) {
+		t.Error("share page loads the publisher's image or uses a signed-in route")
 	}
 	if policy := w.Header().Get("Content-Security-Policy"); !strings.Contains(policy, "img-src 'self'") || strings.Contains(policy, "example.org") {
 		t.Errorf("policy %q", policy)
@@ -141,7 +141,7 @@ func TestShareLinkShowsImagesTidingsAlreadyCached(t *testing.T) {
 	}
 }
 
-func TestShareLinkLeavesOutImagesNotYetCached(t *testing.T) {
+func TestShareLinkLinksImagesNotYetCached(t *testing.T) {
 	t.Parallel()
 	f := newShareImageFixture(t)
 	f.cacheArticle(t)
@@ -149,6 +149,10 @@ func TestShareLinkLeavesOutImagesNotYetCached(t *testing.T) {
 	w := visit(f.h, http.MethodGet, tok)
 	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), "<img") || !strings.Contains(w.Body.String(), shareArticleTitle) {
 		t.Fatalf("uncached images shown: %d %s", w.Code, w.Body.String())
+	}
+	// An uncached picture is a link to it, which the page never loads.
+	if !strings.Contains(w.Body.String(), `href="`+shareInlineImage+`"`) {
+		t.Fatalf("uncached picture left no link: %s", w.Body.String())
 	}
 	for _, path := range []string{shareImagePath(tok, ""), shareImagePath(tok, imageKey(shareInlineImage))} {
 		if w := visitPath(f.h, http.MethodGet, path); w.Code != http.StatusNotFound {

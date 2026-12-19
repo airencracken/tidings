@@ -38,13 +38,6 @@ const blockTags = "|aside|header|main|center|"
 // Render only this allowlist, rebuilding every attribute. The same boundary is
 // used for publisher HTML, downloaded articles, and stored/restored content.
 func articleHTML(raw, base string, imageURL func(string) string) string {
-	return sanitizeArticle(raw, base, imageURL, true)
-}
-
-// sanitizeArticle is articleHTML; with linkImages false, an image that is not
-// shown leaves only its label, never the publisher's address (public share
-// pages must not name it).
-func sanitizeArticle(raw, base string, imageURL func(string) string, linkImages bool) string {
 	if len(raw) > maxArticleHTML {
 		return ""
 	}
@@ -53,7 +46,7 @@ func sanitizeArticle(raw, base string, imageURL func(string) string, linkImages 
 	if err != nil {
 		return ""
 	}
-	s := &sanitizer{base: base, imageURL: imageURL, linkImages: linkImages, paid: map[*html.Node]bool{}}
+	s := &sanitizer{base: base, imageURL: imageURL, paid: map[*html.Node]bool{}}
 	s.baseURL, _ = url.Parse(base)
 	// ParseFragment returns detached nodes; join them so each can see its
 	// neighbors.
@@ -80,9 +73,7 @@ type sanitizer struct {
 	base     string
 	baseURL  *url.URL
 	imageURL func(string) string
-	// linkImages links an image that is not shown to its address.
-	linkImages bool
-	count      int
+	count    int
 	// paid marks rebuilt links that were sponsored and paid-tracked.
 	paid map[*html.Node]bool
 }
@@ -697,25 +688,22 @@ func (s *sanitizer) image(attrs map[string]string, parent *html.Node) {
 		parent.AppendChild(&html.Node{Type: html.ElementNode, Data: "img", Attr: []html.Attribute{{Key: "src", Val: local}, {Key: "alt", Val: alt}, {Key: "class", Val: "emoji"}, {Key: "loading", Val: "lazy"}, {Key: "decoding", Val: "async"}, {Key: "data-feed-image", Val: ""}}})
 		return
 	}
-	if s.imageURL == nil {
+	local := ""
+	if s.imageURL != nil {
+		local = s.imageURL(address)
+	}
+	if local == "" {
+		// A picture the page will not show, with images off or not yet
+		// cached for a share page, leaves a link to it, which loads
+		// nothing until followed; decorative ones leave nothing.
 		_, hasAlt := attrs["alt"]
 		role := strings.ToLower(strings.TrimSpace(attrs["role"]))
 		decorative := role == "presentation" || role == "none" || strings.EqualFold(attrs["aria-hidden"], "true") || hasWidth && hasHeight && width <= 48 && height <= 48
 		if hasAlt && alt == "" && decorative {
 			return
 		}
-		if s.linkImages {
-			s.mediaLink(parent, address, withTitle("Image", alt))
-		} else {
-			label := &html.Node{Type: html.ElementNode, Data: "small", Attr: []html.Attribute{{Key: "class", Val: "image-caption"}}}
-			label.AppendChild(&html.Node{Type: html.TextNode, Data: withTitle("Image", alt)})
-			parent.AppendChild(label)
-		}
+		s.mediaLink(parent, address, withTitle("Image", alt))
 	} else {
-		local := s.imageURL(address)
-		if local == "" {
-			return
-		}
 		parent.AppendChild(&html.Node{Type: html.ElementNode, Data: "img", Attr: []html.Attribute{{Key: "src", Val: local}, {Key: "alt", Val: alt}, {Key: "loading", Val: "lazy"}, {Key: "decoding", Val: "async"}, {Key: "data-feed-image", Val: ""}}})
 	}
 	// A title often carries the point of the picture (a comic's punchline);
@@ -910,21 +898,21 @@ func storyHeroInBody(e Entry) bool {
 const tooLongNotice = 1000
 
 func renderArticle(e Entry, images bool) template.HTML {
-	return renderStory(e, images, true)
+	return renderStory(e, images)
 }
 
 // renderSharedArticle renders a story for a public share page without
-// images, naming none of the publisher's image addresses.
-func renderSharedArticle(e Entry) template.HTML { return renderStory(e, false, false) }
+// images: each picture is a link to it, which the page never loads.
+func renderSharedArticle(e Entry) template.HTML { return renderStory(e, false) }
 
-func renderStory(e Entry, images, linkImages bool) template.HTML {
+func renderStory(e Entry, images bool) template.HTML {
 	if e.BodyHTML == "" {
 		plain := "<p class=\"plain-article\">" + template.HTMLEscapeString(e.Body) + "</p>"
 		if utf8.RuneCountInString(e.Body) < tooLongNotice {
 			return template.HTML(plain)
 		}
 		notice := "This story was too long to show formatted, so here is its plain text"
-		if utf8.RuneCountInString(e.Body) >= 64000 {
+		if utf8.RuneCountInString(e.Body) >= maxStoryText {
 			notice += ", cut short"
 		}
 		notice += "."
@@ -944,7 +932,7 @@ func renderStory(e Entry, images, linkImages bool) template.HTML {
 			return fmt.Sprintf("/story/%d/image/%s", e.ID, key)
 		}
 	}
-	return template.HTML(sanitizeArticle(e.BodyHTML, e.URL, local, linkImages))
+	return template.HTML(articleHTML(e.BodyHTML, e.URL, local))
 }
 
 // attrText is an attribute value as plain text, cut to limit runes without

@@ -245,10 +245,14 @@ func TestShareLinkVisitorSeesFullStoryWhenCached(t *testing.T) {
 			t.Errorf("full story page lacks %q", want)
 		}
 	}
-	for _, unwanted := range []string{"<script", "article script", "<img", "images.example.org", "onclick", "\u202e", "\x07", shareSummary, "Feed only markup", "Set-Cookie"} {
+	for _, unwanted := range []string{"<script", "article script", "<img", `src="https://images.example.org`, "onclick", "\u202e", "\x07", shareSummary, "Feed only markup", "Set-Cookie"} {
 		if strings.Contains(body, unwanted) {
 			t.Errorf("full story page contains %q", unwanted)
 		}
+	}
+	// With images off, the story's picture is a link the page never loads.
+	if !strings.Contains(body, `href="https://images.example.org/photo.jpg"`) || !strings.Contains(body, "Image") {
+		t.Error("the story's picture left no link")
 	}
 	if w.Header().Get("Set-Cookie") != "" {
 		t.Error("the public page set a cookie")

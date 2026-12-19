@@ -91,7 +91,7 @@ func validateExport(data Export) error {
 		if _, err := WebURL(e.URL); err != nil {
 			return err
 		}
-		if e.Key == "" || len(e.Key) > 4096 || len(e.Title) > 2000 || len([]rune(e.Body)) > 64000 || !utf8.ValidString(e.Body) || len(e.BodyHTML) > maxArticleHTML || !utf8.ValidString(e.BodyHTML) || (e.Published < -62135596800 || e.Published > 253402300799) {
+		if e.Key == "" || len(e.Key) > 4096 || len(e.Title) > 2000 || utf8.RuneCountInString(e.Body) > maxStoryText || !utf8.ValidString(e.Body) || len(e.BodyHTML) > maxArticleHTML || !utf8.ValidString(e.BodyHTML) || (e.Published < -62135596800 || e.Published > 253402300799) {
 			return errors.New("invalid or oversized story")
 		}
 		key := fmt.Sprintf("%d:%s", e.FeedID, e.Key)

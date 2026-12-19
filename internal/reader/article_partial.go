@@ -229,7 +229,7 @@ func bodyWords(v any) int {
 		return 0
 	}
 	if strings.Contains(body, "</") {
-		body = readerText(body, maxArticleText)
+		body = readerText(body, maxStoryText)
 	}
 	return storyWords(body)
 }
@@ -531,13 +531,26 @@ var pitchPhrases = []string{
 	"already a member", "support our journalism", "support independent journalism", "support our work",
 	"sign up for our", "subscribe to our", "subscribe to the newsletter", "subscribe to continue", "sponsor me",
 	"sponsor & subscribe", "log in to hide ads", "start your free trial",
+	"if you liked the article", "if you liked this article", "if you liked this post", "if you enjoyed the article",
+	"if you enjoyed this article", "if you enjoyed this post", "i also make videos", "check them out on youtube",
+	"here's another article just for you", "javascript is required to see this", "support me on patreon",
 	"jetzt abonnieren", "abonnieren sie", "abo abschließen", "bereits abonnent", "unterstützen sie unseren journalismus",
 	"assine", "seja assinante", "já é assinante", "apoie o jornalismo",
 	"suscríbete", "suscríbase", "hazte suscriptor", "ya eres suscriptor", "apoya el periodismo",
 	"abonnez-vous", "déjà abonné", "je m'abonne", "soutenez notre journalisme",
 }
 
-var pitchPhrasesCJK = []string{"会員登録", "有料会員", "会員限定", "购买会员", "订阅会员"}
+var pitchPhrasesCJK = []string{"会員登録", "有料会員", "会員限定", "购买会员", "订阅会员", "購読者なら", "購読のお申し込み"}
+
+// authorBoxLabels head the author box some publishers print after a story;
+// the box is chrome, so the label goes, with the name line right after it.
+var authorBoxLabels = map[string]bool{
+	"about the author": true, "about the authors": true, "この記事を書いた人": true, "über den autor": true,
+	"über die autorin": true, "sobre o autor": true, "sobre a autora": true, "sobre el autor": true, "à propos de l'auteur": true,
+}
+
+// maxAuthorName bounds the name line removed with an author box label.
+const maxAuthorName = 60
 
 // adLabels are the words publishers print where an ad was; alone in a
 // block they are chrome.
@@ -621,7 +634,16 @@ func dropSubscriptionPitch(markup, address string) (string, bool) {
 		if i < len(blocks)/2 || contains(block, first) || block.Parent == nil {
 			continue
 		}
-		if text := squash(nodeText(block)); utf8.RuneCountInString(text) <= maxPitchSentence && hasPitchPhrase(text) ||
+		text := squash(nodeText(block))
+		if authorBoxLabels[strings.ToLower(strings.ReplaceAll(strings.TrimRight(text, ":："), "’", "'"))] {
+			remove(block)
+			if i+1 < len(blocks) && blocks[i+1].Parent != nil && !hasMedia(blocks[i+1]) &&
+				utf8.RuneCountInString(squash(nodeText(blocks[i+1]))) <= maxAuthorName {
+				remove(blocks[i+1])
+			}
+			continue
+		}
+		if utf8.RuneCountInString(text) <= maxPitchSentence && hasPitchPhrase(text) ||
 			utf8.RuneCountInString(text) <= maxOfferText && subscriptionOffer.MatchString(text) {
 			remove(block)
 		}

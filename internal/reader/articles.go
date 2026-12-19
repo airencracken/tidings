@@ -76,7 +76,7 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	// A story split into blocks around ads comes back as its first block
 	// only; join the blocks and keep the longer reading.
 	if joined, ok := joinSplitBody(page, rich); ok {
-		if whole, err := readArticle(joined, res.Request.URL); err == nil && storyWords(readerText(whole, maxArticleText)) > storyWords(readerText(rich, maxArticleText)) {
+		if whole, err := readArticle(joined, res.Request.URL); err == nil && storyWords(readerText(whole, maxStoryText)) > storyWords(readerText(rich, maxStoryText)) {
 			rich = whole
 		}
 	}
@@ -85,7 +85,7 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	}
 	markup := articleHTML(rich, res.Request.URL.String(), func(address string) string { return address })
 	markup, _ = dropSubscriptionPitch(markup, res.Request.URL.String())
-	text := readerText(markup, maxArticleText)
+	text := readerText(markup, maxStoryText)
 	if strings.TrimSpace(text) == "" {
 		return fetchedArticle{}, errArticleEmpty
 	}
@@ -99,10 +99,11 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	return fetchedArticle{Text: text, HTML: markup, Words: words, DeclaredWords: declared.Words, Partial: partial}, nil
 }
 
-// maxArticleText is the most of a fetched story's text Tidings keeps, in
-// runes. Backups refuse longer story text on restore (see restore.go), so
-// raising it would make exports of long stories impossible to restore.
-const maxArticleText = 64000
+// maxStoryText is the most of a story's plain text Tidings keeps, in runes,
+// whether it came from a feed or a fetched page, and the most a backup may
+// carry for one story. It matches maxArticleHTML, so a story's text is never
+// cut shorter than its formatted copy.
+const maxStoryText = maxArticleHTML
 
 // maxArticleElements bounds the elements Tidings parses from one page. It
 // is Tidings' own limit, for memory, not something the publisher did, so a

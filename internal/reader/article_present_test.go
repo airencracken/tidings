@@ -98,10 +98,10 @@ func TestImagesOffLeaveALinkAndTitlesBecomeCaptions(t *testing.T) {
 	if strings.Count(linked, "<a ") != 1 || !strings.Contains(linked, ">Image: Thumb</a>") {
 		t.Fatalf("image link inside link: %s", linked)
 	}
-	// Share pages get the label without the publisher's address.
-	shared := sanitizeArticle(`<img src="https://images.example.net/a.jpg" alt="A">`, presentBase, nil, false)
-	if shared != `<small class="image-caption">Image: A</small>` {
-		t.Fatalf("shared image label %s", shared)
+	// A picture that is not cached, as on a share page, leaves the same link.
+	uncached := articleHTML(`<img src="https://images.example.net/a.jpg" alt="A">`, presentBase, func(string) string { return "" })
+	if !strings.Contains(uncached, `href="https://images.example.net/a.jpg"`) || !strings.Contains(uncached, ">Image: A</a>") || strings.Contains(uncached, "<img") {
+		t.Fatalf("uncached image link %s", uncached)
 	}
 }
 
@@ -492,7 +492,7 @@ func TestOversizedStoryExplainsItsPlainText(t *testing.T) {
 	got := string(renderArticle(Entry{URL: "https://news.example.net/big?utm_source=x", Body: long}, false))
 	mustContain(t, got, `<p class="story-notice" role="note">This story was too long to show formatted, so here is its plain text.`, `<a href="https://news.example.net/big" target="_blank" rel="noopener noreferrer">Read it on news.example.net`, `<p class="plain-article">A long paragraph`)
 	mustLack(t, got, "cut short")
-	mustContain(t, string(renderArticle(Entry{URL: "https://news.example.net/big", Body: strings.Repeat("x", 64000)}, false)), "plain text, cut short.")
+	mustContain(t, string(renderArticle(Entry{URL: "https://news.example.net/big", Body: strings.Repeat("x", maxStoryText)}, false)), "plain text, cut short.")
 	if short := string(renderArticle(Entry{URL: "https://news.example.net/big", Body: "A short summary."}, false)); strings.Contains(short, "story-notice") {
 		t.Fatal("short plain story got the notice", short)
 	}
