@@ -4182,5 +4182,69 @@
     "after": "\t} else if !a.refreshAll {",
     "package": "./internal/reader",
     "run": "^TestScheduledRunKeepsWaitingRefresh$"
+  },
+  {
+    "name": "contracted negations are spelled out before matching",
+    "file": "internal/reader/story_groups.go",
+    "before": "contractions.Replace(strings.ToLower(title))",
+    "after": "strings.ToLower(title)",
+    "package": "./internal/reader",
+    "run": "^TestContractedNegationKeepsStoriesApart$"
+  },
+  {
+    "name": "headlines naming different dates are different stories",
+    "file": "internal/reader/story_groups.go",
+    "before": "\tif len(leftDates) > 0 && len(rightDates) > 0 &&",
+    "after": "\tif false && len(leftDates) > 0 && len(rightDates) > 0 &&",
+    "package": "./internal/reader",
+    "run": "^TestDistinctStoriesStayApart$"
+  },
+  {
+    "name": "parties in opposite roles are different stories",
+    "file": "internal/reader/story_groups.go",
+    "before": "subject == otherObject && object == otherSubject",
+    "after": "subject == otherSubject && object == otherObject",
+    "package": "./internal/reader",
+    "run": "^TestDistinctStoriesStayApart$"
+  },
+  {
+    "name": "grouping refuses distinct stories",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\tif distinctStories(a, b) {\n\t\t\treturn false\n\t\t}\n\t\ta, b = withoutSeriesLabel(a, b)\n\t}\n\treturn likelyRepeat(a, b) || rareWordMatch(a, b, rarity, false)",
+    "after": "\t\tif false && distinctStories(a, b) {\n\t\t\treturn false\n\t\t}\n\t\ta, b = withoutSeriesLabel(a, b)\n\t}\n\treturn likelyRepeat(a, b) || rareWordMatch(a, b, rarity, false)",
+    "package": "./internal/reader",
+    "run": "^TestShelfKeepsLookalikeStoriesApart$"
+  },
+  {
+    "name": "grouping compares a series by its news",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\ta, b = withoutSeriesLabel(a, b)\n\t}\n\treturn likelyRepeat(a, b) || rareWordMatch(a, b, rarity, false)",
+    "after": "\t\t_, _ = withoutSeriesLabel(a, b)\n\t}\n\treturn likelyRepeat(a, b) || rareWordMatch(a, b, rarity, false)",
+    "package": "./internal/reader",
+    "run": "^TestShelfKeepsLookalikeStoriesApart$"
+  },
+  {
+    "name": "joining a group refuses distinct stories",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\tif distinctStories(a, b) {\n\t\t\treturn false\n\t\t}\n\t\ta, b = withoutSeriesLabel(a, b)\n\t}\n\treturn likelyRepeat(a, b) || rareWordMatch(a, b, rarity, true)",
+    "after": "\t\tif false && distinctStories(a, b) {\n\t\t\treturn false\n\t\t}\n\t\ta, b = withoutSeriesLabel(a, b)\n\t}\n\treturn likelyRepeat(a, b) || rareWordMatch(a, b, rarity, true)",
+    "package": "./internal/reader",
+    "run": "^TestNearStoryRefusesDistinctStories$"
+  },
+  {
+    "name": "series labels are compared only within one source",
+    "file": "internal/reader/story_groups.go",
+    "before": "\tif a.feed != b.feed {\n\t\treturn a, b\n\t}\n\tlabel, restA",
+    "after": "\tif false {\n\t\treturn a, b\n\t}\n\tlabel, restA",
+    "package": "./internal/reader",
+    "run": "^TestSeriesLabelComparesTheNews$"
+  },
+  {
+    "name": "a series label is a few words",
+    "file": "internal/reader/story_groups.go",
+    "before": "len(strings.Fields(head)) > 4",
+    "after": "len(strings.Fields(head)) > 40",
+    "package": "./internal/reader",
+    "run": "^TestSeriesLabelComparesTheNews$"
   }
 ]

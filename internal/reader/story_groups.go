@@ -61,9 +61,7 @@ type repeatCandidate struct {
 
 func storyTerms(title string) (words, qualifiers map[string]bool) {
 	words, qualifiers = map[string]bool{}, map[string]bool{}
-	for _, word := range strings.FieldsFunc(strings.ToLower(title), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r)
-	}) {
+	for _, word := range headlineWords(title) {
 		switch word {
 		case "a", "an", "and", "as", "at", "by", "for", "from", "in", "is", "it", "of", "on", "or", "the", "to", "with":
 			continue
@@ -137,12 +135,113 @@ const (
 
 // sameStory is likelyRepeat plus the weighted match across feeds.
 func sameStory(a, b repeatCandidate, rarity storyRarity) bool {
+	if a.url == "" || a.url != b.url {
+		if distinctStories(a, b) {
+			return false
+		}
+		a, b = withoutSeriesLabel(a, b)
+	}
 	return likelyRepeat(a, b) || rareWordMatch(a, b, rarity, false)
 }
 
 // nearStory is the looser test against a group's first story.
 func nearStory(a, b repeatCandidate, rarity storyRarity) bool {
+	if a.url == "" || a.url != b.url {
+		if distinctStories(a, b) {
+			return false
+		}
+		a, b = withoutSeriesLabel(a, b)
+	}
 	return likelyRepeat(a, b) || rareWordMatch(a, b, rarity, true)
+}
+
+// headlineWords is a headline's lowercase words, with negating contractions
+// spelled out first so "won't" is "will not" rather than "won" and "t".
+func headlineWords(title string) []string {
+	return strings.FieldsFunc(contractions.Replace(strings.ToLower(title)), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r)
+	})
+}
+
+// Day and month names date a story: daily puzzle answers or a weekly column
+// for Thursday and for Friday are different stories however alike the rest
+// reads. "May" and "March" are left out, since headlines use them as verbs.
+var storyDates = map[string]bool{
+	"monday": true, "tuesday": true, "wednesday": true, "thursday": true, "friday": true, "saturday": true, "sunday": true,
+	"january": true, "february": true, "april": true, "june": true, "july": true, "august": true,
+	"september": true, "october": true, "november": true, "december": true,
+}
+
+// Verbs whose subject and object cannot trade places without changing the
+// story: "Arsenal beat Chelsea" is not "Chelsea beat Arsenal".
+var storyRoles = map[string]bool{
+	"beat": true, "beats": true, "defeat": true, "defeats": true, "defeated": true, "edge": true, "edges": true,
+	"thrash": true, "thrashes": true, "stun": true, "stuns": true, "sink": true, "sinks": true, "rout": true, "routs": true,
+	"overcome": true, "overcomes": true, "eliminate": true, "eliminates": true, "knock": true, "knocks": true,
+	"sue": true, "sues": true, "sued": true, "acquire": true, "acquires": true, "acquired": true, "buys": true, "bought": true,
+	"overtake": true, "overtakes": true, "overtook": true, "replace": true, "replaces": true, "replaced": true,
+}
+
+// distinctStories reports headlines that name different dates, or the same
+// two parties in opposite roles, which no amount of shared words overrides.
+func distinctStories(a, b repeatCandidate) bool {
+	left, right := headlineWords(a.title), headlineWords(b.title)
+	var leftDates, rightDates []string
+	for _, word := range left {
+		if storyDates[word] {
+			leftDates = append(leftDates, word)
+		}
+	}
+	for _, word := range right {
+		if storyDates[word] {
+			rightDates = append(rightDates, word)
+		}
+	}
+	if len(leftDates) > 0 && len(rightDates) > 0 && !slices.ContainsFunc(leftDates, func(d string) bool { return slices.Contains(rightDates, d) }) {
+		return true
+	}
+	roles := func(words []string) (string, string, string) {
+		for i := 1; i+1 < len(words); i++ {
+			if storyRoles[words[i]] {
+				return words[i-1], words[i], words[i+1]
+			}
+		}
+		return "", "", ""
+	}
+	subject, verb, object := roles(left)
+	otherSubject, otherVerb, otherObject := roles(right)
+	return verb != "" && otherVerb != "" && subject != object && subject == otherObject && object == otherSubject
+}
+
+// seriesLabel is a headline's leading label, as in "Morning briefing: ...",
+// lowercased, when it is short enough to be one; "" otherwise.
+func seriesLabel(title string) (label, rest string) {
+	head, tail, ok := strings.Cut(title, ":")
+	if !ok || strings.TrimSpace(tail) == "" || len(strings.Fields(head)) > 4 {
+		return "", title
+	}
+	return strings.ToLower(strings.TrimSpace(head)), strings.TrimSpace(tail)
+}
+
+// withoutSeriesLabel compares two headlines from one source by what follows
+// a label they share, so a daily briefing or a recurring column is matched by
+// its news, not by its name.
+func withoutSeriesLabel(a, b repeatCandidate) (repeatCandidate, repeatCandidate) {
+	if a.feed != b.feed {
+		return a, b
+	}
+	label, restA := seriesLabel(a.title)
+	other, restB := seriesLabel(b.title)
+	if label == "" || label != other {
+		return a, b
+	}
+	strip := func(c repeatCandidate, rest string) repeatCandidate {
+		c.title = rest
+		c.terms, c.qualifiers = storyTerms(rest)
+		c.stems = headlineStems(rest)
+		return c
+	}
+	return strip(a, restA), strip(b, restB)
 }
 
 // rareWordMatch compares stories from different feeds by rare words.
