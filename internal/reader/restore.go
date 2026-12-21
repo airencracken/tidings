@@ -60,6 +60,9 @@ func validateExport(data Export) error {
 			if f.ID < 1 {
 				return errors.New("invalid source ID")
 			}
+			if f.TrialEnds < 0 {
+				return errors.New("invalid trial end")
+			}
 			if old, ok := sources[f.ID]; ok && old != address {
 				return errors.New("conflicting source IDs")
 			}
@@ -184,6 +187,13 @@ func (s *Store) RestorePersonal(ctx context.Context, u User, data Export) error 
 			tags, _ = withTopic(f.Category, tags)
 			if err = writeTags(ctx, tx, u.ID, id, tags, false); err != nil {
 				return err
+			}
+			// A trial stays a trial; one that has since run out ends at the
+			// next check and shows on the Sources page like any other.
+			if f.TrialEnds > 0 {
+				if err = startTrial(ctx, tx, u.ID, id, min(f.TrialEnds, time.Now().Add(trialLength).Unix())); err != nil {
+					return err
+				}
 			}
 		}
 		subscribed[id] = true

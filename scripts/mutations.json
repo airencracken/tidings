@@ -5478,5 +5478,301 @@
     "after": "\t\t_ = alt\n\t} else {",
     "package": "./internal/reader",
     "run": "^TestShareLinkLinksImagesNotYetCached$"
+  },
+  {
+    "name": "a trial ends only when its time is up",
+    "file": "internal/reader/source_trials.go",
+    "before": "WHERE ended=0 AND ends<=?`",
+    "after": "WHERE ended=0 AND ends>0+0*?`",
+    "package": "./internal/reader",
+    "run": "^TestTrialEndsByItselfAndCanBeFollowedAgain$"
+  },
+  {
+    "name": "an ended trial unfollows its source",
+    "file": "internal/reader/source_trials.go",
+    "before": "if ended > 0 {",
+    "after": "if ended < 0 {",
+    "package": "./internal/reader",
+    "run": "^TestTrialEndsByItselfAndCanBeFollowedAgain$"
+  },
+  {
+    "name": "ended trials are forgotten in time",
+    "file": "internal/reader/source_trials.go",
+    "before": "now.Add(-trialRemembered).Unix()",
+    "after": "now.Add(-100 * trialRemembered).Unix()",
+    "package": "./internal/reader",
+    "run": "^TestEndedTrialsAreForgotten$"
+  },
+  {
+    "name": "ended trials belong to one member",
+    "file": "internal/reader/source_trials.go",
+    "before": "WHERE t.user_id=? AND t.ended=1 ORDER BY",
+    "after": "WHERE t.user_id>=min(?,0) AND t.ended=1 ORDER BY",
+    "package": "./internal/reader",
+    "run": "^TestTrialEndsByItselfAndCanBeFollowedAgain$"
+  },
+  {
+    "name": "a moved trial keeps its end",
+    "file": "internal/reader/source_trials.go",
+    "before": "AND NOT EXISTS(SELECT 1 FROM subscriptions WHERE user_id=?1 AND feed_id=?3)`,",
+    "after": "AND NOT EXISTS(SELECT 1 FROM subscriptions WHERE user_id=?1 OR feed_id=?3)`,",
+    "package": "./internal/reader",
+    "run": "^TestTrialFollowsAMovedSource$"
+  },
+  {
+    "name": "moving a followed source onto a trial keeps it",
+    "file": "internal/reader/source_trials.go",
+    "before": "WHERE user_id=?1 AND feed_id=?3 AND ended=0\n AND NOT EXISTS",
+    "after": "WHERE user_id=?1 AND feed_id=?3 AND ended=5\n AND NOT EXISTS",
+    "package": "./internal/reader",
+    "run": "^TestTrialFollowsAMovedSource$"
+  },
+  {
+    "name": "following a source on trial keeps it",
+    "file": "internal/reader/store.go",
+    "before": "_, err = keepTrial(ctx, tx, uid, fid)",
+    "after": "_ = fid",
+    "package": "./internal/reader",
+    "run": "^TestKeepingATrial$"
+  },
+  {
+    "name": "a trial never replaces a subscription",
+    "file": "internal/reader/store.go",
+    "before": "case existed == 0:\n",
+    "after": "case existed >= 0:\n",
+    "package": "./internal/reader",
+    "run": "^TestTrialNeverReplacesASubscription$"
+  },
+  {
+    "name": "keeping a trial from its page clears the end",
+    "file": "internal/reader/source_details.go",
+    "before": "if kept, err = keepTrial(ctx, tx, user, feed); err != nil {",
+    "after": "if err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestKeepingATrial$"
+  },
+  {
+    "name": "only the member who tried a source can reopen it",
+    "file": "internal/reader/source_details.go",
+    "before": "SELECT 1 FROM source_trials t WHERE t.user_id=viewer.id AND t.feed_id=f.id AND t.ended=1))`",
+    "after": "SELECT 1 FROM source_trials t WHERE t.feed_id=f.id AND t.ended=1))`",
+    "package": "./internal/reader",
+    "run": "^TestTrialEndsByItselfAndCanBeFollowedAgain$"
+  },
+  {
+    "name": "a restored trial is no longer than a trial",
+    "file": "internal/reader/restore.go",
+    "before": "min(f.TrialEnds, time.Now().Add(trialLength).Unix())",
+    "after": "max(f.TrialEnds, time.Now().Unix())",
+    "package": "./internal/reader",
+    "run": "^TestTrialSurvivesExportAndRestore$"
+  },
+  {
+    "name": "a restore refuses a negative trial end",
+    "file": "internal/reader/restore.go",
+    "before": "if f.TrialEnds < 0 {",
+    "after": "if f.TrialEnds < -10 {",
+    "package": "./internal/reader",
+    "run": "^TestTrialSurvivesExportAndRestore$"
+  },
+  {
+    "name": "unfollowing removes the trial",
+    "file": "internal/reader/migration_v30.sql",
+    "before": "feed_id=OLD.feed_id AND ended=0;",
+    "after": "feed_id=OLD.feed_id AND ended=2;",
+    "package": "./internal/reader",
+    "run": "^TestTrialStatesStayConsistent$"
+  },
+  {
+    "name": "following again clears the ended trial",
+    "file": "internal/reader/migration_v30.sql",
+    "before": "feed_id=NEW.feed_id AND ended=1;",
+    "after": "feed_id=NEW.feed_id AND ended=2;",
+    "package": "./internal/reader",
+    "run": "^TestTrialStatesStayConsistent$"
+  },
+  {
+    "name": "starting the server ends trials",
+    "file": "internal/reader/app.go",
+    "before": "a.endTrials(ctx, time.Now())\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestPollEndsTrials$"
+  },
+  {
+    "name": "the trial button starts a trial",
+    "file": "internal/reader/finder_compare.go",
+    "before": "selected[i].TrialEnds = ends",
+    "after": "selected[i].TrialEnds = 0 * ends",
+    "package": "./internal/reader",
+    "run": "^TestTryingSourcesFromDiscover$"
+  },
+  {
+    "name": "the trial choice has one value",
+    "file": "internal/reader/finder_compare.go",
+    "before": "if len(r.PostForm[\"trial\"]) != 1 || r.PostForm.Get(\"trial\") != \"1\" {",
+    "after": "if len(r.PostForm[\"trial\"]) != 1 {",
+    "package": "./internal/reader",
+    "run": "^TestTryingSourcesFromDiscover$"
+  },
+  {
+    "name": "a card's button looks at one source",
+    "file": "internal/reader/finder_compare.go",
+    "before": "addresses = form[\"only\"]",
+    "after": "addresses = append(addresses, form[\"only\"]...)",
+    "package": "./internal/reader",
+    "run": "^TestLookingAtOneSource$"
+  },
+  {
+    "name": "a card's button cannot follow",
+    "file": "internal/reader/finder_compare.go",
+    "before": "if !preview || len(form[\"only\"]) != 1",
+    "after": "if len(form[\"only\"]) != 1",
+    "package": "./internal/reader",
+    "run": "^TestTryingSourcesFromDiscover$"
+  },
+  {
+    "name": "a lookup makes a bounded number of requests",
+    "file": "internal/reader/blogroll.go",
+    "before": "if asked[address] || len(asked) >= blogrollRequests {",
+    "after": "if asked[address] {",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollAdversarialSites$"
+  },
+  {
+    "name": "a published list keeps private addresses out",
+    "file": "internal/reader/blogroll.go",
+    "before": "if address, err := WebURL(o.URL); err == nil {",
+    "after": "if address, _ := WebURL(o.URL); o.URL != \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollLabels$"
+  },
+  {
+    "name": "menus and footers are not reading lists",
+    "file": "internal/reader/blogroll.go",
+    "before": "if furniture || publisherDomain(host)",
+    "after": "if publisherDomain(host)",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollLabels$"
+  },
+  {
+    "name": "a blogroll outranks a links page",
+    "file": "internal/reader/blogroll.go",
+    "before": "return cmp.Compare(b.score, a.score) })\n\tpage.pages = candidates",
+    "after": "return cmp.Compare(a.score, b.score) })\n\tpage.pages = candidates",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollIsFound$"
+  },
+  {
+    "name": "an article's sources are not a reading list",
+    "file": "internal/reader/blogroll.go",
+    "before": "start != home && score > 0 && listsSites(page.links, score)",
+    "after": "start != home && listsSites(page.links, max(score, 3))",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollIsFound$"
+  },
+  {
+    "name": "one stray link is not a list",
+    "file": "internal/reader/blogroll.go",
+    "before": "blogrollLeast = 2",
+    "after": "blogrollLeast = 1",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollIsFound$"
+  },
+  {
+    "name": "a list leaves out followed sites",
+    "file": "internal/reader/blogroll.go",
+    "before": "case hosts[link.Host] || exact[link.key()]:",
+    "after": "case exact[link.key()]:",
+    "package": "./internal/reader",
+    "run": "^TestUnfollowedLinks$"
+  },
+  {
+    "name": "shared hosts are told apart by writer",
+    "file": "internal/reader/blogroll.go",
+    "before": "if !slices.Contains(sharedHosts, host) {\n\t\t\thosts[host] = true",
+    "after": "if host != \"\" {\n\t\t\thosts[host] = true",
+    "package": "./internal/reader",
+    "run": "^TestUnfollowedLinks$"
+  },
+  {
+    "name": "a lookup compares with the asking member's sources",
+    "file": "internal/reader/blogroll.go",
+    "before": "a.Store.Feeds(r.Context(), current(r).User.ID, false)",
+    "after": "a.Store.Feeds(r.Context(), 3, false)",
+    "package": "./internal/reader",
+    "run": "^TestSitesTheyReadPage$"
+  },
+  {
+    "name": "favorites are the reader's own",
+    "file": "internal/reader/blogroll.go",
+    "before": "WHERE s.user_id=? AND n.published>=?",
+    "after": "WHERE s.user_id>=min(?,0) AND n.published>=?",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverOffersFavoriteSites$"
+  },
+  {
+    "name": "skipped stories do not make a favorite",
+    "file": "internal/reader/blogroll.go",
+    "before": " AND st.skipped=0\n",
+    "after": "\n",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverOffersFavoriteSites$"
+  },
+  {
+    "name": "an aggregator's story does not name its site",
+    "file": "internal/reader/blogroll.go",
+    "before": "(publisherDomain(siteHost(story)) == publisherDomain(host) ||",
+    "after": "(host != \"\" ||",
+    "package": "./internal/reader",
+    "run": "^TestSourceSite$"
+  },
+  {
+    "name": "a live look reports the posting rate",
+    "file": "internal/reader/topic_profiles.go",
+    "before": "Weekly: postingRate(stories, now)}",
+    "after": "Weekly: 0 * postingRate(stories, now)}",
+    "package": "./internal/reader",
+    "run": "^TestLookingAtOneSource$"
+  },
+  {
+    "name": "a link blog is not a reading list",
+    "file": "internal/reader/blogroll.go",
+    "before": "return sites*2 > len(links)",
+    "after": "return sites*2 >= 0",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollIsFound$"
+  },
+  {
+    "name": "a customary blogroll address is tried",
+    "file": "internal/reader/blogroll.go",
+    "before": "[]string{\"blogroll\", \".well-known",
+    "after": "[]string{\".well-known",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollIsFound$"
+  },
+  {
+    "name": "the writer's own profiles are left out",
+    "file": "internal/reader/blogroll.go",
+    "before": "nodeAttr(n, \"rel\"))), \"me\")",
+    "after": "nodeAttr(n, \"rel\"))), \"none\")",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollIsFound$"
+  },
+  {
+    "name": "the writer's own other sites are left out",
+    "file": "internal/reader/blogroll.go",
+    "before": "publisherDomain(host) == own || ",
+    "after": "own == \"\" || ",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollIsFound$"
+  },
+  {
+    "name": "a page of liked things may be a link blog",
+    "file": "internal/reader/blogroll.go",
+    "before": "if score > 2 {",
+    "after": "if score > 1 {",
+    "package": "./internal/reader",
+    "run": "^TestBlogrollIsFound$"
   }
 ]

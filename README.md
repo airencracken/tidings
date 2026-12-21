@@ -100,7 +100,26 @@ languages** to broaden the search. From a personal subscription, choose
 **Find similar sources** to find directory sources whose stories use the
 same words as its recent stories.
 
-Choose up to six results and **Compare headlines** before following.
+**See who a site reads** finds the sites a writer you like reads
+themselves. Give it a website, or choose one of the sources you read most,
+and Tidings looks there for a published blogroll: an OPML file the site
+announces, or a page such as "Blogroll" or "Sites I read". You get the sites
+you don't follow yet, and can look at their headlines before following any.
+A source's own page has the same button, **Sites they read**. Tidings asks
+only when you press the button, makes at most six requests, and stores
+nothing about the lookup.
+
+**See today's headlines** on a card fetches that one feed and shows its
+newest stories and how often it posts now. To compare, choose up to six
+results and **Compare headlines** before following.
+
+**Try for two weeks** follows the selected sources as a trial. Their stories
+arrive like any others, and **Sources** shows when each trial ends. Choose
+**Keep** to follow one for good. Otherwise Tidings unfollows it when the two
+weeks are up, keeps the stories you saved, and lists it under **Trials that
+ended** for two more weeks in case you want it back. A reading-data export
+marks trials, and a restore keeps their end dates.
+
 For sites outside the directory, expand **Find feeds on websites you like**
 and paste one website, article or feed address per line. Tidings checks those
 sites directly. Uncheck any results you want to skip, optionally add tags,

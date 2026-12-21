@@ -28,6 +28,7 @@ type finderView struct {
 	// the reader's sources cite and the collections.
 	Landing     bool
 	Cited       []*citation
+	Favorites   []favoriteSite
 	Collections []string
 }
 
@@ -35,11 +36,17 @@ type finderView struct {
 // radar lists the rest.
 const citedOnLanding = 4
 
+// favoritesOnLanding is how many of the reader's sources the landing page
+// offers to ask for the sites they read.
+const favoritesOnLanding = 4
+
 type finding struct {
 	Suggestion
 	Reason, Host      string
 	Headlines         []Entry
 	Failed, Following bool
+	// Rate is how often the source posts, from headlines fetched just now.
+	Rate string
 	// Profile is what the source's recent stories were about when the
 	// catalog was last profiled; empty when it has not been.
 	Profile TopicProfile
@@ -176,6 +183,10 @@ func (a *App) findSources(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		v.Cited = cited.Results[:min(citedOnLanding, len(cited.Results))]
+		if v.Favorites, err = a.Store.favoriteSites(ctx, uid, time.Now(), favoritesOnLanding); err != nil {
+			a.fail(w, r, err)
+			return
+		}
 		for _, set := range starters {
 			v.Collections = append(v.Collections, set.Tag)
 		}

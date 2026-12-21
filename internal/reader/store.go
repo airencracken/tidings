@@ -94,7 +94,10 @@ var migrationV28 string
 //go:embed migration_v29.sql
 var migrationV29 string
 
-const currentSchema = 29
+//go:embed migration_v30.sql
+var migrationV30 string
+
+const currentSchema = 30
 
 type addedColumn struct{ name, definition string }
 
@@ -248,6 +251,9 @@ type Feed struct {
 	Gone  bool     `json:"-"`
 	Group bool     `json:"group"`
 	Tags  []string `json:"tags"`
+	// TrialEnds is when a trial follow ends by itself; 0 for a source
+	// followed for good.
+	TrialEnds int64 `json:"trial_ends,omitempty"`
 }
 type Filter struct {
 	View, Query, Tag          string
@@ -463,6 +469,10 @@ END;`)
 	if err == nil && version < 29 {
 		_, err = tx.Exec(migrationV29)
 	}
+	// Schema 30 adds trial follows.
+	if err == nil && version < 30 {
+		_, err = tx.Exec(migrationV30)
+	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
 	}
@@ -575,6 +585,18 @@ func (s *Store) Subscribe(ctx context.Context, uid int64, feeds []Feed, group bo
 				return err
 			}
 		}
+		// A trial never replaces a subscription the member already has, and
+		// following a source on trial keeps it.
+		switch {
+		case group:
+		case f.TrialEnds == 0:
+			_, err = keepTrial(ctx, tx, uid, fid)
+		case existed == 0:
+			err = startTrial(ctx, tx, uid, fid, f.TrialEnds)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -584,10 +606,10 @@ func (s *Store) Feeds(ctx context.Context, uid int64, group bool) ([]Feed, error
 }
 
 func feedList(ctx context.Context, db queryer, uid int64, group bool) ([]Feed, error) {
-	q := "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.gone,f.error," + movedSuggestion + ",(SELECT json_group_array(tag) FROM (SELECT tag FROM subscription_tags t WHERE t.user_id=s.user_id AND t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN subscriptions s ON s.feed_id=f.id WHERE s.user_id=? ORDER BY f.title,f.id"
+	q := "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.gone,f.error," + movedSuggestion + "," + trialEnds + ",(SELECT json_group_array(tag) FROM (SELECT tag FROM subscription_tags t WHERE t.user_id=s.user_id AND t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN subscriptions s ON s.feed_id=f.id WHERE s.user_id=? ORDER BY f.title,f.id"
 	args := []any{uid}
 	if group {
-		q = "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.gone,f.error," + movedSuggestion + ",(SELECT json_group_array(tag) FROM (SELECT tag FROM household_tags t WHERE t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN group_feeds g ON g.feed_id=f.id ORDER BY f.title,f.id"
+		q = "SELECT f.id,f.url,f.title,f.etag,f.modified,f.checked,f.next_check,f.gone,f.error," + movedSuggestion + ",0,(SELECT json_group_array(tag) FROM (SELECT tag FROM household_tags t WHERE t.feed_id=f.id ORDER BY t.position,t.tag)) FROM feeds f JOIN group_feeds g ON g.feed_id=f.id ORDER BY f.title,f.id"
 		args = nil
 	}
 	rows, err := db.QueryContext(ctx, q, args...)
@@ -600,7 +622,7 @@ func feedList(ctx context.Context, db queryer, uid int64, group bool) ([]Feed, e
 		var f Feed
 		f.Group = group
 		var tags string
-		if err = rows.Scan(&f.ID, &f.URL, &f.Title, &f.ETag, &f.Modified, &f.Checked, &f.NextCheck, &f.Gone, &f.Error, &f.MovedTo, &tags); err != nil {
+		if err = rows.Scan(&f.ID, &f.URL, &f.Title, &f.ETag, &f.Modified, &f.Checked, &f.NextCheck, &f.Gone, &f.Error, &f.MovedTo, &f.TrialEnds, &tags); err != nil {
 			return nil, err
 		}
 		if err = json.Unmarshal([]byte(tags), &f.Tags); err != nil {
@@ -1061,6 +1083,9 @@ func relocateSource(ctx context.Context, tx *sql.Tx, id int64, target string, sc
 		members = append(members, scope.member)
 	}
 	for _, member := range members {
+		if err := moveTrial(ctx, tx, member, id, targetID); err != nil {
+			return err
+		}
 		for _, q := range []string{
 			`INSERT INTO subscriptions(user_id,feed_id,category) SELECT user_id,?2,category FROM subscriptions WHERE user_id=?1 AND feed_id=?3 ON CONFLICT(user_id,feed_id) DO NOTHING`,
 			`INSERT OR IGNORE INTO subscription_tags(user_id,feed_id,tag,position) SELECT user_id,?2,tag,position FROM subscription_tags WHERE user_id=?1 AND feed_id=?3 AND NOT EXISTS(SELECT 1 FROM subscription_tags WHERE user_id=?1 AND feed_id=?2)`,

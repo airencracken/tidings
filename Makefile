@@ -54,6 +54,7 @@ fuzz-smoke:
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzSavedSearchTerms$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzMutedKeyword$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzOPML$$' -fuzztime 3s -parallel 2
+	go test ./internal/reader -run '^$$' -fuzz '^FuzzBlogrollPage$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzDecodeExport$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzArticleMarkup$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzCleanArticleURL$$' -fuzztime 3s -parallel 2

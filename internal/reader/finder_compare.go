@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // Validate the complete selection before any network request or write.
@@ -21,6 +22,13 @@ func (a *App) selectedSources(r *http.Request, preview bool) ([]Feed, bool, erro
 	}
 	sites := form.Get("website") == "1"
 	addresses := form["pick"]
+	// A card's own button looks at that source alone, whatever is ticked.
+	if form.Has("only") {
+		if !preview || len(form["only"]) != 1 || form.Has("sites") {
+			return nil, false, invalid
+		}
+		addresses = form["only"]
+	}
 	if sites && preview && form.Has("sites") {
 		if len(addresses) > 0 {
 			return nil, false, invalid
@@ -111,12 +119,13 @@ func (a *App) compareSources(w http.ResponseWriter, r *http.Request) {
 			if result.URL == "" {
 				return
 			}
-			item.URL, item.Title, item.Headlines = result.URL, result.Title, result.Headlines
+			item.URL, item.Title, item.Headlines, item.Rate = result.URL, result.Title, result.Headlines, result.Rate
 		} else {
 			result, err := a.Fetcher.Fetch(ctx, f.URL, "", "")
 			if err != nil || len(result.Feed.Entries) == 0 {
 				return
 			}
+			item.Rate = livePostingRate(result.Feed.Entries, time.Now())
 			item.Headlines = recentHeadlines(result.Feed.Entries, interestPreviewHeadlines)
 		}
 		item.Failed = false
@@ -142,11 +151,26 @@ func (a *App) followFindings(w http.ResponseWriter, r *http.Request) {
 		a.bad(w, r, err.Error())
 		return
 	}
+	trial := r.PostForm.Has("trial")
+	if trial {
+		if len(r.PostForm["trial"]) != 1 || r.PostForm.Get("trial") != "1" {
+			a.bad(w, r, "Choose whether to try or follow these sources.")
+			return
+		}
+		ends := time.Now().Add(trialLength).Unix()
+		for i := range selected {
+			selected[i].TrialEnds = ends
+		}
+	}
 	uid := current(r).User.ID
 	if err := a.Store.Subscribe(r.Context(), uid, selected, false); err != nil {
 		a.problem(w, r, http.StatusBadRequest, "Could not follow these sources. No subscriptions changed.", err)
 		return
 	}
 	a.StartRefresh(uid, false)
-	http.Redirect(w, r, "/sources?notice=feeds-followed#your-sources", http.StatusSeeOther)
+	did := "feeds-followed"
+	if trial {
+		did = "trial-started"
+	}
+	http.Redirect(w, r, "/sources?notice="+did+"#your-sources", http.StatusSeeOther)
 }

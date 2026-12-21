@@ -367,6 +367,14 @@ func (p TopicProfile) words() string {
 	return strings.Join(words, " ")
 }
 
+// livePostingRate describes how often a feed just fetched posts.
+func livePostingRate(stories []Entry, now time.Time) string {
+	if len(stories) == 0 {
+		return ""
+	}
+	return TopicProfile{Stories: len(stories), Weekly: postingRate(stories, now)}.PostingRate()
+}
+
 // PostingRate describes how often a source posts, in a few words.
 func (p TopicProfile) PostingRate() string {
 	switch w := p.Weekly; {

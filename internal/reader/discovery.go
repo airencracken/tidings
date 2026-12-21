@@ -24,6 +24,20 @@ func (f *Fetcher) Discover(ctx context.Context, raw string) ([]DiscoveredFeed, e
 // When a search result already is a feed, reuse that response for the
 // preview. Return no article bodies from the public discovery API.
 func (f *Fetcher) discoverPage(ctx context.Context, raw string) ([]DiscoveredFeed, *ParsedFeed, error) {
+	b, base, err := f.readPage(ctx, raw, "text/html, application/rss+xml, application/atom+xml, application/feed+json")
+	if err != nil {
+		return nil, nil, err
+	}
+	if parsed, err := ParseFeed(b, base.String(), time.Now()); err == nil {
+		return []DiscoveredFeed{{URL: base.String(), Title: parsed.Title}}, &parsed, nil
+	}
+	feeds, err := discoverLinks(string(b), base)
+	return feeds, nil, err
+}
+
+// readPage fetches one public page a member asked about, and returns it with
+// the address it came from after any redirects.
+func (f *Fetcher) readPage(ctx context.Context, raw, accept string) ([]byte, *url.URL, error) {
 	address, err := WebURL(raw)
 	if err != nil {
 		return nil, nil, err
@@ -33,7 +47,7 @@ func (f *Fetcher) discoverPage(ctx context.Context, raw string) ([]DiscoveredFee
 		return nil, nil, err
 	}
 	req.Header.Set("User-Agent", "Tidings/0.1 (+https://github.com/airencracken/tidings)")
-	req.Header.Set("Accept", "text/html, application/rss+xml, application/atom+xml, application/feed+json")
+	req.Header.Set("Accept", accept)
 	res, err := f.Client.Do(req)
 	if err != nil {
 		return nil, nil, err
@@ -49,12 +63,7 @@ func (f *Fetcher) discoverPage(ctx context.Context, raw string) ([]DiscoveredFee
 	if len(b) > MaxFeedBytes {
 		return nil, nil, errors.New("website is too large")
 	}
-	base := res.Request.URL
-	if parsed, err := ParseFeed(b, base.String(), time.Now()); err == nil {
-		return []DiscoveredFeed{{URL: base.String(), Title: parsed.Title}}, &parsed, nil
-	}
-	feeds, err := discoverLinks(string(b), base)
-	return feeds, nil, err
+	return b, res.Request.URL, nil
 }
 func discoverLinks(body string, base *url.URL) ([]DiscoveredFeed, error) {
 	z := html.NewTokenizer(strings.NewReader(body))

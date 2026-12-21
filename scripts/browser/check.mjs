@@ -122,6 +122,35 @@ db.commit()
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.goto(origin+'/discover');
   await page.locator('.finder-sites summary').click();
+  // A card's own button works with nothing ticked; the shared ones do not.
+  assert.equal(await page.locator('[data-finder] button[name=only]').first().isEnabled(),true);
+  assert.equal(await page.getByRole('button',{name:'Try for two weeks'}).isEnabled(),false);
+  await page.locator('[data-finder] input[name=pick]').first().check();
+  assert.equal(await page.getByRole('button',{name:'Try for two weeks'}).isEnabled(),true);
+  await page.getByRole('heading',{name:'See who a site reads',exact:true}).waitFor();
+  assert.ok(await page.getByLabel('Website',{exact:true}).isVisible());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  // Keep one trial, and follow again after another has ended.
+  const trials=spawnSync('python3',['-c',`
+import sqlite3,sys,time
+db=sqlite3.connect(sys.argv[1],timeout=10);now=int(time.time())
+db.execute("INSERT INTO source_trials(user_id,feed_id,ends) VALUES(1,3,?)",(now+864000,))
+db.execute("INSERT INTO feeds(id,url,title,checked,next_check,gone) VALUES(90,'https://example.net/tried-feed','A source tried for two weeks',?,?,1)",(now,now+86400))
+db.execute("INSERT INTO source_trials(user_id,feed_id,ends,ended) VALUES(1,90,?,1)",(now-60,))
+db.commit()
+`,path.join(env.TIDINGS_DATA_DIR,'reader.db')],{encoding:'utf8'});
+  assert.equal(trials.status,0,trials.stderr);
+  await page.goto(origin+'/sources');
+  await page.getByRole('heading',{name:'Trials that ended',exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(process.env.TIDINGS_SCREENSHOT_DIR) {
+    await mkdir(process.env.TIDINGS_SCREENSHOT_DIR,{recursive:true});
+    await page.locator('#your-sources').screenshot({path:path.join(process.env.TIDINGS_SCREENSHOT_DIR,'trials-320.png')});
+  }
+  await act(page.getByRole('button',{name:'Keep Independent test publisher'}),'click');
+  assert.equal(await page.getByText('On trial until').count(),0);
+  assert.ok(await page.getByText('You now follow this source for good.').isVisible());
+  await page.goto(origin+'/discover');
   await page.locator('h1').scrollIntoViewIfNeeded();
   await page.setViewportSize({width:1440,height:1000});
   await page.goto(origin+'/');

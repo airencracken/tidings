@@ -25,13 +25,15 @@ const sourceFollowing = `EXISTS(SELECT 1 FROM subscriptions s WHERE s.user_id=vi
 const sourceHousehold = `EXISTS(SELECT 1 FROM group_feeds h WHERE h.feed_id=f.id)`
 const visibleSource = `(` + sourceFollowing + ` OR ` + sourceHousehold + ` OR EXISTS(
  SELECT 1 FROM entries e JOIN states st ON st.entry_id=e.id
- WHERE e.feed_id=f.id AND st.user_id=viewer.id AND st.saved=1))`
+ WHERE e.feed_id=f.id AND st.user_id=viewer.id AND st.saved=1) OR EXISTS(
+ SELECT 1 FROM source_trials t WHERE t.user_id=viewer.id AND t.feed_id=f.id AND t.ended=1))`
 
 func (s *Store) sourceDetails(ctx context.Context, user, id int64, household bool) (sourceDetail, error) {
 	var detail sourceDetail
 	var tags string
 	err := s.DB.QueryRowContext(ctx, `WITH viewer(id) AS (VALUES (?))
 SELECT f.id,f.url,f.title,f.checked,f.next_check,f.gone,f.error,`+movedSuggestion+`,`+sourceFollowing+`,`+sourceHousehold+`,f.article_results,
+ coalesce((SELECT t.ends FROM source_trials t WHERE t.user_id=viewer.id AND t.feed_id=f.id AND t.ended=0),0),
  CASE WHEN ? THEN (SELECT json_group_array(tag) FROM (
    SELECT tag FROM household_tags t WHERE t.feed_id=f.id ORDER BY t.position,t.tag
  )) ELSE (SELECT json_group_array(tag) FROM (
@@ -39,7 +41,7 @@ SELECT f.id,f.url,f.title,f.checked,f.next_check,f.gone,f.error,`+movedSuggestio
  )) END
 FROM feeds f CROSS JOIN viewer WHERE f.id=? AND `+visibleSource, user, household, id).
 		Scan(&detail.ID, &detail.URL, &detail.Title, &detail.Checked, &detail.NextCheck, &detail.Gone, &detail.Error, &detail.MovedTo,
-			&detail.Following, &detail.Household, &detail.FullStories, &tags)
+			&detail.Following, &detail.Household, &detail.FullStories, &detail.TrialEnds, &tags)
 	if err != nil {
 		return sourceDetail{}, err
 	}
@@ -47,12 +49,25 @@ FROM feeds f CROSS JOIN viewer WHERE f.id=? AND `+visibleSource, user, household
 	return detail, json.Unmarshal([]byte(tags), &detail.Tags)
 }
 
-func (s *Store) followSource(ctx context.Context, user, id int64) error {
+// followSource follows a source the member can already see, or keeps one on
+// trial, and reports which.
+func (s *Store) followSource(ctx context.Context, user, id int64) (kept bool, err error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
 	var feed int64
-	return s.DB.QueryRowContext(ctx, `WITH viewer(id) AS (VALUES (?))
+	if err := tx.QueryRowContext(ctx, `WITH viewer(id) AS (VALUES (?))
 INSERT INTO subscriptions(user_id,feed_id)
 SELECT viewer.id,f.id FROM feeds f CROSS JOIN viewer WHERE f.id=? AND `+visibleSource+`
-ON CONFLICT(user_id,feed_id) DO UPDATE SET feed_id=excluded.feed_id RETURNING feed_id`, user, id).Scan(&feed)
+ON CONFLICT(user_id,feed_id) DO UPDATE SET feed_id=excluded.feed_id RETURNING feed_id`, user, id).Scan(&feed); err != nil {
+		return false, err
+	}
+	if kept, err = keepTrial(ctx, tx, user, feed); err != nil {
+		return false, err
+	}
+	return kept, tx.Commit()
 }
 
 func sourceLocation(id int64, household bool, notice string) string {
@@ -91,8 +106,16 @@ func (a *App) showSource(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var site string
+	if detail.Following && !household {
+		if site, err = a.Store.siteOf(r.Context(), detail.Feed); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
 	a.render(w, r, page{
-		Title: detail.Title, Kind: "source-detail", SourceDetail: detail, GroupScope: household, Notice: notice(r), SourceChecks: checks,
+		SourceSite: site,
+		Title:      detail.Title, Kind: "source-detail", SourceDetail: detail, GroupScope: household, Notice: notice(r), SourceChecks: checks,
 	}, http.StatusOK)
 }
 
@@ -103,7 +126,7 @@ func (a *App) followKnownSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uid := current(r).User.ID
-	err = a.Store.followSource(r.Context(), uid, id)
+	kept, err := a.Store.followSource(r.Context(), uid, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		a.problem(w, r, http.StatusNotFound, "", nil)
 		return
@@ -112,8 +135,13 @@ func (a *App) followKnownSource(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	a.StartRefresh(uid, false)
-	http.Redirect(w, r, sourceLocation(id, false, "subscribed"), http.StatusSeeOther)
+	did := "subscribed"
+	if kept {
+		did = "kept"
+	} else {
+		a.StartRefresh(uid, false)
+	}
+	http.Redirect(w, r, sourceLocation(id, false, did), http.StatusSeeOther)
 }
 
 // moveSourceAddress accepts a source's suggested new address: for the

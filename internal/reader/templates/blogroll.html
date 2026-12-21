@@ -1,0 +1,50 @@
+{{define "blogroll"}}
+{{$v := .Blogroll}}
+<div class="page-heading">
+  <div><h1>{{.Title}}</h1></div>
+  <a href="/discover">Discover more</a>
+</div>
+{{if $v.Failed}}
+<p>Tidings could not read {{$v.Host}}. Check the address or try again later.</p>
+{{else if not $v.Page}}
+<p>No list found on {{$v.Host}}. Many sites don’t publish the sites they read. If you know the address of the list, enter that instead.</p>
+{{else if not $v.Links}}
+<p>You already follow every site on <a href="{{cleanLink $v.Page}}" target="_blank" rel="noopener noreferrer">this list</a>.</p>
+{{else}}
+<p class="field-help">From <a href="{{cleanLink $v.Page}}" target="_blank" rel="noopener noreferrer">{{$v.Page}}</a>. {{if lt (len $v.Links) $v.Total}}Showing the first {{len $v.Links}} of {{$v.Total}} sites{{else}}{{plural $v.Total "site" "sites"}}{{end}} you don’t follow{{if $v.Known}}, leaving out {{$v.Known}} you do{{end}}. Pick up to six to see their recent headlines. Checking a site contacts it.</p>
+<form data-finder method="post" action="/discover/compare" class="finder-results">
+  {{template "interest-form-context" .}}
+  <input type="hidden" name="website" value="1">
+  <div class="finder-grid">
+    {{range $v.Links}}
+    <article class="paper finder-card">
+      <small>{{.Host}}</small>
+      <h2>{{.Title}}</h2>
+      <button class="button secondary small finder-look" name="only" value="{{.URL}}">See headlines <span class="sr-only">from {{.Title}}</span></button>
+      <label class="check"><input name="pick" value="{{.URL}}" type="checkbox"> Select <span class="sr-only">{{.Title}}</span></label>
+    </article>
+    {{end}}
+  </div>
+  <div class="finder-actions paper"><span data-finder-count role="status"></span><button>Compare headlines</button></div>
+</form>
+{{end}}
+{{template "blogroll-ask" .}}
+{{end}}
+
+{{define "blogroll-ask"}}
+<section class="paper finder-readers" aria-labelledby="readers-title">
+  <h2 id="readers-title">See who a site reads</h2>
+  <p class="field-help">Many writers publish the sites they read. Tidings looks for that list only on the site you ask about.</p>
+  <form method="post" action="/discover/blogroll" class="finder-readers-ask">
+    {{template "interest-form-context" .}}
+    <label>Website<input name="site" required maxlength="2048" placeholder="example.org" spellcheck="false" autocapitalize="none"></label>
+    <button>Find their list</button>
+  </form>
+  {{if .Finder.Favorites}}
+  <p class="field-help">Or ask a source you read often:</p>
+  <div class="finder-ideas">{{range .Finder.Favorites}}
+    <form method="post" action="/discover/blogroll">{{template "interest-form-context" $}}<button class="button secondary small" name="site" value="{{.Site}}">{{.Title}}</button></form>{{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}

@@ -52,7 +52,7 @@ func TestSourceDetailsRespectVisibilityAndAllowFollowing(t *testing.T) {
 	var retries sync.WaitGroup
 	for range 4 {
 		retries.Go(func() {
-			if err := h.store.followSource(t.Context(), 2, shared.ID); err != nil {
+			if _, err := h.store.followSource(t.Context(), 2, shared.ID); err != nil {
 				t.Error("retrying follow:", err)
 			}
 		})

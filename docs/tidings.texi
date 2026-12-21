@@ -114,6 +114,10 @@ Open Discover to find new sources. It starts with the sites your sources cite mo
 
 Your reading is matched on your server for each visit and is never stored for discovery, sent anywhere or shown to other members. Each server keeps the directory's profiles up to date itself: it checks one directory feed about once a minute, so each source about once a week, only in the categories members can see, and keeps each source's newest 60 stories across checks. Sources someone follows use stories already fetched. Cards show each profile's date, and showing Discover contacts no publisher. The owner can turn the checks off under Admin, Directory profiles, leaving the profiles that came with the release.
 
+See who a site reads looks on one website, when you ask, for the list of sites its writer reads: an OPML blogroll the site announces or a page such as Blogroll or Sites I read. It shows the sites you do not follow, makes at most six requests and stores nothing about the lookup. A source's page has the same button, Sites they read. See today's headlines on a card fetches that one feed.
+
+Try for two weeks follows the selected sources as a trial. Sources shows when each trial ends; choose Keep to follow it for good. Otherwise Tidings unfollows it when the time is up, keeps your saved stories, and lists it under Trials that ended for two more weeks.
+
 @chapter Restore rehearsal
 
 @example

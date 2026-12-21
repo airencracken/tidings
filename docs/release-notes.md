@@ -4,6 +4,25 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## Unreleased
+
+Discover reaches past the directory. **See who a site reads** looks on a
+site you name, or on one of the sources you read most, for the list of sites
+its writer reads, and shows the ones you don't follow yet. Many blogs publish
+such a list as a blogroll or a "Sites I read" page. No search provider is
+involved, and Tidings asks a site only when you press the button.
+
+You can judge a source before following it. **See today's headlines** on any
+card fetches that feed and shows its newest stories and how often it posts.
+**Try for two weeks** follows sources as a trial that undoes itself: keep the
+ones you like from **Sources**, and the rest are unfollowed when the time is
+up. Stories you saved stay, and an ended trial is listed for two weeks in
+case you change your mind.
+
+For the person who runs the server: this version moves the database to
+schema 30, which adds a table of trial follows. Older versions cannot open
+it afterward, so back up the stopped data directory before upgrading.
+
 ## 0.28.0
 
 Discover is now one page for finding new sources, ranked by what you

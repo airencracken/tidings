@@ -30,9 +30,11 @@ type opmlDoc struct {
 	Outlines []outline `xml:"body>outline"`
 }
 
-func ParseOPML(data []byte) ([]Feed, error) {
+// decodeOPML reads an OPML file within safe limits.
+func decodeOPML(data []byte) (opmlDoc, error) {
+	var doc opmlDoc
 	if len(data) > MaxOPMLBytes {
-		return nil, errors.New("OPML file must be " + ui.Size(MaxOPMLBytes) + " or smaller")
+		return doc, errors.New("OPML file must be " + ui.Size(MaxOPMLBytes) + " or smaller")
 	}
 	// Check depth before recursive decoding, including unrecognized elements.
 	d := xml.NewDecoder(bytes.NewReader(data))
@@ -44,28 +46,32 @@ func ParseOPML(data []byte) ([]Feed, error) {
 			if err == io.EOF {
 				break
 			}
-			return nil, err
+			return doc, err
 		}
 		switch t.(type) {
 		case xml.Directive:
-			return nil, errors.New("XML directives are not supported")
+			return doc, errors.New("XML directives are not supported")
 		case xml.StartElement:
 			if depth == 0 {
 				roots++
 				if roots > 1 {
-					return nil, errors.New("OPML must contain one XML root")
+					return doc, errors.New("OPML must contain one XML root")
 				}
 			}
 			depth++
 			if depth > 16 {
-				return nil, errors.New("OPML nesting is too deep")
+				return doc, errors.New("OPML nesting is too deep")
 			}
 		case xml.EndElement:
 			depth--
 		}
 	}
-	var doc opmlDoc
-	if err := xml.Unmarshal(data, &doc); err != nil {
+	return doc, xml.Unmarshal(data, &doc)
+}
+
+func ParseOPML(data []byte) ([]Feed, error) {
+	doc, err := decodeOPML(data)
+	if err != nil {
 		return nil, err
 	}
 	var out []Feed

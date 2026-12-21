@@ -47,7 +47,9 @@ type interestResult struct {
 	Reason                string
 	matchScore            int
 	Headlines             []Entry
-	FollowedID            int64
+	// Rate is how often the feed posts, from the stories just fetched.
+	Rate       string
+	FollowedID int64
 }
 
 func newInterestSearch(config Config) (*interestSearch, error) {
@@ -220,13 +222,14 @@ func (f *Fetcher) interestFeed(ctx context.Context, address string) interestResu
 			continue
 		}
 		u, _ := url.Parse(result.Address)
+		rate := livePostingRate(result.Feed.Entries, time.Now())
 		headlines := make([]Entry, 0, interestPreviewHeadlines)
 		for _, item := range recentHeadlines(result.Feed.Entries, interestPreviewHeadlines) {
 			headlines = append(headlines, Entry{Title: item.Title, URL: item.URL, Published: item.Published})
 		}
 		return interestResult{
 			Title: result.Feed.Title, URL: result.Address, Publisher: publisherDomain(u.Hostname()),
-			Headlines: headlines,
+			Headlines: headlines, Rate: rate,
 		}
 	}
 	return interestResult{}

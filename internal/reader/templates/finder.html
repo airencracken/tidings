@@ -100,10 +100,12 @@
         {{if .Reason}}<small>{{.Reason}}</small>{{end}}
         {{if and (not .Headlines) (not .Failed) .Profile.Stories}}<div class="finder-profile">
           <small class="finder-rate">{{.Profile.PostingRate}}</small>
-          {{if .Profile.Headlines}}<details><summary>Recent headlines <span class="sr-only">from {{.Title}}</span></summary><ul>{{range .Profile.Headlines}}<li>{{.}}</li>{{end}}</ul><small>As of {{profileDate .Profile.Profiled}}. Compare headlines for today’s.</small></details>{{end}}
+          {{if .Profile.Headlines}}<details><summary>Recent headlines <span class="sr-only">from {{.Title}}</span></summary><ul>{{range .Profile.Headlines}}<li>{{.}}</li>{{end}}</ul><small>As of {{profileDate .Profile.Profiled}}. See today’s for the latest.</small></details>{{end}}
         </div>{{end}}
+        {{if not $v.Comparing}}<button class="button secondary small finder-look" name="only" value="{{.URL}}">See today’s headlines <span class="sr-only">from {{.Title}}</span></button>{{end}}
         {{if .Failed}}<p class="feed-error">No recent stories found. Check the address or try again later.</p>
         {{else}}
+          {{if .Rate}}<small class="finder-rate">{{.Rate}}</small>{{end}}
           {{if .Headlines}}
           <ol>{{range .Headlines}}<li><a href="{{cleanLink .URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a> <time datetime="{{isoDate .Published}}">{{date .Published}}</time></li>{{end}}</ol>
           {{end}}
@@ -120,9 +122,11 @@
       {{if $v.Comparing}}
         <label>Optional tags<input name="tags" placeholder="weekend, ideas"></label>
         <button>Follow selected</button>
+        <button class="button secondary" name="trial" value="1">Try for two weeks</button>
       {{else}}
         <button>Compare headlines</button>
         <button class="button secondary" formaction="/discover/follow">Follow selected</button>
+        <button class="button secondary" formaction="/discover/follow" name="trial" value="1">Try for two weeks</button>
       {{end}}
     </div>
     {{end}}
@@ -139,6 +143,7 @@
   {{end}}
 </section>
 {{if $v.Landing}}
+{{template "blogroll-ask" .}}
 <section class="finder-more" aria-labelledby="more-title">
   <h2 id="more-title">More ways to find sources</h2>
   <p>Start with a collection:</p>

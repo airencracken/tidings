@@ -100,6 +100,9 @@ type page struct {
 	ReadingHistory   bool
 	ProfileStatus    profileStatus
 	Finder           finderView
+	Blogroll         blogrollView
+	EndedTrials      []Feed
+	SourceSite       string
 	Radar            radarView
 	FollowingNew     int64
 	StoryFollowing   int64
@@ -528,6 +531,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /radar", a.radar)
 	a.mux.HandleFunc("POST /discover/compare", a.compareSources)
 	a.mux.HandleFunc("POST /discover/follow", a.followFindings)
+	a.mux.HandleFunc("POST /discover/blogroll", a.sitesTheyRead)
 	a.mux.HandleFunc("GET /sources", a.sources)
 	a.mux.HandleFunc("GET /source/{id}", a.showSource)
 	a.mux.HandleFunc("POST /source/{id}/follow", a.followKnownSource)
@@ -733,7 +737,7 @@ func back(r *http.Request) string {
 	return u.RequestURI()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -1189,6 +1193,11 @@ func (a *App) sources(w http.ResponseWriter, r *http.Request) {
 			p.InterestTags = interestTags(p.Feeds)
 		}
 		if !p.GroupScope {
+			p.EndedTrials, err = a.Store.endedTrials(r.Context(), u.ID)
+			if err != nil {
+				a.fail(w, r, err)
+				return
+			}
 			p.SavedInterests, err = a.Store.savedInterests(r.Context(), u.ID)
 			if err != nil {
 				a.fail(w, r, err)
@@ -1709,6 +1718,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 	a.refreshMu.Lock()
 	a.refreshNextCheck = time.Now().Add(interval)
 	a.refreshMu.Unlock()
+	a.endTrials(ctx, time.Now())
 	a.StartRefresh(0, true)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -1720,6 +1730,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 			a.refreshMu.Lock()
 			a.refreshNextCheck = now.Add(interval)
 			a.refreshMu.Unlock()
+			a.endTrials(ctx, now)
 			a.StartRefresh(0, true)
 			a.StartProfileRefresh(now)
 			a.expireJoinRequests(ctx)

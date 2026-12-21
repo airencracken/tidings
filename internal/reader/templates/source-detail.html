@@ -8,12 +8,17 @@
   {{if $source.Error}}<p class="feed-error">Last check failed: {{$source.Error}}</p>{{end}}
   {{if eq $source.FullStories "openings"}}<p class="source-fetch-note"><strong>Sends only openings.</strong> Recent full stories from this source arrived cut short: the publisher sends only the opening to readers who aren’t signed in. Its stories say so, and link to the rest on the publisher’s site.</p>{{else if eq $source.FullStories "refuses"}}<p class="source-fetch-note"><strong>Full stories don’t load.</strong> The publisher refused recent full-story fetches, so Tidings shows the feed’s summary and links to the whole story on the publisher’s site. It tries again by itself once a day, and a whole story clears this note.</p>{{end}}
   {{if and $source.MovedTo (or (and .GroupScope .User.Owner) (and (not .GroupScope) $source.Following))}}<div class="source-move"><p>The publisher has moved this feed permanently to <span class="feed-url">{{$source.MovedTo}}</span>. Tidings still checks the old address{{if .GroupScope}} for the household{{end}}.</p><form method="post" action="/sources/{{$source.ID}}/move"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="from" value="source">{{if .GroupScope}}<input type="hidden" name="scope" value="household">{{end}}<button class="button secondary small" type="submit">Use the new address</button></form></div>{{end}}
+  {{if and $source.TrialEnds (not .GroupScope)}}<div class="source-trial"><span>On trial until {{date $source.TrialEnds}}. Tidings then unfollows it unless you keep it.</span><form method="post" action="/source/{{$source.ID}}/follow"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="button small" type="submit">Keep source</button></form></div>{{end}}
   <div class="source-navigation">
     {{if or $source.Following (and $source.Household .User.GroupOptin)}}
     <a class="button secondary" href="/?view=all&amp;feed={{$source.ID}}">View stories</a>
     {{end}}
     {{if $source.Following}}
     <a class="button secondary" href="/discover?like={{$source.ID}}">Find similar sources</a>
+    {{if .SourceSite}}<form method="post" action="/discover/blogroll">
+      <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="site" value="{{.SourceSite}}">
+      <button class="button secondary" type="submit">Sites they read</button>
+    </form>{{end}}
     <form method="post" action="/sources/{{$source.ID}}/remove">
       <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="from" value="source">
       <button class="button secondary" type="submit">Unfollow source</button>
