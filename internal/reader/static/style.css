@@ -81,8 +81,8 @@ dialog::backdrop { background: #0007; }
 .brand small { display: block; font: 400 12px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: .035em; color: var(--muted); margin-top: 5px; }
 .brand-mark { width: 44px; height: 48px; object-fit: contain; }
 .site-header nav { display: flex; align-items: center; flex-wrap: wrap; gap: 22px; font-size: 14px; }
-.site-header nav > a { text-decoration: none; }
-.site-header nav > a:hover { text-decoration: underline; }
+.site-header nav > a, .comfy-nav-links > a { text-decoration: none; }
+.site-header nav > a:hover, .comfy-nav-links > a:hover { text-decoration: underline; }
 .site-header form { margin: 0; }
 .text-button { padding: 2px 0; border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 400; }
 .text-button:hover { background: transparent; color: var(--ink); text-decoration: underline; }
@@ -134,6 +134,7 @@ html[data-page-width="full"] { --page-width: 100vw; }
 .skipped-link a { color: var(--muted); }
 .skipped-link a[aria-current] { color: var(--green); font-weight: 650; }
 .group-shelf-heading { margin: 26px 13px 12px; }
+.shelf-menu { display: none; }
 
 /* Search and filters */
 .reading-tools { position: relative; margin-bottom: 14px; }
@@ -360,7 +361,7 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
 
 @media (max-width: 760px) {
   .header-inner { padding: 18px 20px; flex-wrap: wrap; }
-  .site-header nav { width: 100%; gap: 18px; font-size: 13px; }
+  .site-header nav { gap: 18px; font-size: 13px; }
   .theme-picker { margin-left: auto; }
   .container { padding: 28px 20px 45px; }
   .page-heading { align-items: flex-start; flex-direction: column; gap: 20px; }
@@ -371,11 +372,11 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
   .source-list { padding: 0; }
   .demo-notice { font-size: 12px; }
   .reading-grid { grid-template-columns: 1fr; gap: 12px; }
-  .shelves { padding: 0; }
-  .shelves > .eyebrow, .shelves > .field-help { display: none; }
-  .shelves nav { flex-direction: row; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-  .shelves nav a { font-size: 13px; padding: 8px 10px; }
-  .skipped-link { padding: 0 10px; }
+  aside.shelves { display: none; }
+  .shelf-menu { display: block; border: 1px solid var(--line); border-radius: 6px; }
+  .shelf-menu > summary { min-height: 44px; padding: 10px 13px; font-weight: 650; cursor: pointer; }
+  .shelf-menu > summary > span { color: var(--muted); font-weight: 400; }
+  .shelf-menu > .shelves { padding: 0 0 12px; }
   .filters { gap: 12px; }
   .filters label { flex: 1 1 120px; }
   .story-row { padding: 24px; }

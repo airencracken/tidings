@@ -4,7 +4,7 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
-## Unreleased
+## 0.29.0
 
 Discover reaches past the directory. **See who a site reads** looks on a
 site you name, or on one of the sources you read most, for the list of sites
@@ -17,8 +17,8 @@ card fetches that feed and shows its newest stories and how often it posts.
 **Try for two weeks** follows sources as a trial that undoes itself: keep the
 ones you like from **Sources**, and the rest are unfollowed when the time is
 up. The reading view reminds you three days before a trial ends, so nothing
-disappears by surprise. Stories you saved stay, and an ended trial is listed for two weeks in
-case you change your mind.
+disappears by surprise. Stories you saved stay, and an ended trial is listed
+for two weeks in case you change your mind.
 
 For the person who runs the server: this version moves the database to
 schema 30, which adds a table of trial follows. Older versions cannot open
@@ -33,6 +33,14 @@ Stories no longer show a publisher's share buttons and social badges, which
 could stack up at full size in the middle of an article. Small icons keep the
 size the publisher gave them. On the story page, **Follow updates** and **Fetch
 full story again** moved under **More**.
+
+On a phone, the header is one row with the name, **Jump to** and **Account**
+over a second row of links you swipe. It used to take up to a third of the
+screen. The shelves
+fold behind one line that names the open shelf, so stories start much higher.
+Wide screens look the same.
+
+This release uses Comfylib 0.20.0.
 
 ## 0.28.0
 
