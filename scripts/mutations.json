@@ -1250,8 +1250,8 @@
   {
     "name": "sent stories do not offer source-wide follow controls",
     "file": "internal/reader/templates/pages.html",
-    "before": "{{else if not .Story.ViaShare}}",
-    "after": "{{else}}",
+    "before": "{{if not (or .StoryFollowing .Story.ViaShare)}}",
+    "after": "{{if not .StoryFollowing}}",
     "package": "./internal/reader",
     "run": "^TestSendStoryToHouseholdThroughRouter$"
   },
@@ -5806,5 +5806,85 @@
     "after": "if err != nil {\n\t\tu = &url.URL{Path: \"/\"}\n\t}\n\tq := u.Query()\n\tq.Set(\"notice\", did)",
     "package": "./internal/reader",
     "run": "^TestReadingViewRemindsBeforeATrialEnds$"
+  },
+  {
+    "name": "share buttons are left out",
+    "file": "internal/reader/article_html.go",
+    "before": "if s.isSocialButton(n, attrs[\"href\"]) {",
+    "after": "if s.isSocialButton(n, \"\") {",
+    "package": "./internal/reader",
+    "run": "^TestShareButtonsAndBadgesLeaveNothing$"
+  },
+  {
+    "name": "pictures wrapped in a share link stay",
+    "file": "internal/reader/article_social.go",
+    "before": "min(width, height) > smallImage",
+    "after": "min(width, height) > smallImage*100",
+    "package": "./internal/reader",
+    "run": "^TestSocialLinksInTheStoryStay$"
+  },
+  {
+    "name": "a described picture on a social link stays",
+    "file": "internal/reader/article_social.go",
+    "before": "(squash(attrs[\"alt\"]) == \"\" || badgeName(attrs[\"alt\"]))",
+    "after": "(attrs[\"alt\"] != \"\\x00\")",
+    "package": "./internal/reader",
+    "run": "^TestSocialLinksInTheStoryStay$"
+  },
+  {
+    "name": "text share rows are left out",
+    "file": "internal/reader/article_html.go",
+    "before": "links > 0 && share == links",
+    "after": "links > 99 && share == links",
+    "package": "./internal/reader",
+    "run": "^TestShareButtonsAndBadgesLeaveNothing$"
+  },
+  {
+    "name": "share links in a sentence stay",
+    "file": "internal/reader/article_html.go",
+    "before": "utf8.RuneCountInString(text)-linkText <= 40 && linkText <= 40*links",
+    "after": "linkText <= 40*links",
+    "package": "./internal/reader",
+    "run": "^TestSocialLinksInTheStoryStay$"
+  },
+  {
+    "name": "a share label goes only with its buttons",
+    "file": "internal/reader/article_html.go",
+    "before": "if s.shared > 0 && !image",
+    "after": "if !image",
+    "package": "./internal/reader",
+    "run": "^TestSocialLinksInTheStoryStay$"
+  },
+  {
+    "name": "icons keep their size",
+    "file": "internal/reader/article_html.go",
+    "before": "if isSmall(attrs) {",
+    "after": "if isSmall(nil) {",
+    "package": "./internal/reader",
+    "run": "^TestIconsKeepTheirSize$"
+  },
+  {
+    "name": "photos are not sized like icons",
+    "file": "internal/reader/article_social.go",
+    "before": "max(width, height) > 0 && max(width, height) <= smallImage",
+    "after": "max(width, height) > 0",
+    "package": "./internal/reader",
+    "run": "^TestIconsKeepTheirSize$"
+  },
+  {
+    "name": "share addresses match whole path parts",
+    "file": "internal/reader/article_social.go",
+    "before": "where == start || strings.HasPrefix(where, start+\"/\")",
+    "after": "strings.HasPrefix(where, start)",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkAddresses$"
+  },
+  {
+    "name": "an icon beside a link's words goes",
+    "file": "internal/reader/article_html.go",
+    "before": "if s.isLinkedBadge(n, attrs) {",
+    "after": "if s.isLinkedBadge(n, nil) {",
+    "package": "./internal/reader",
+    "run": "^TestAnIconBesideALinksWordsGoes$"
   }
 ]

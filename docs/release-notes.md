@@ -24,6 +24,10 @@ For the person who runs the server: this version moves the database to
 schema 30, which adds a table of trial follows. Older versions cannot open
 it afterward, so back up the stopped data directory before upgrading.
 
+Stories no longer show a publisher's share buttons and social badges, which
+could stack up at full size in the middle of an article. Small icons keep the
+size the publisher gave them.
+
 ## 0.28.0
 
 Discover is now one page for finding new sources, ranked by what you

@@ -171,7 +171,7 @@ func TestStylesheetKeepsTextAtLeastTwelvePixels(t *testing.T) {
 	}
 	// Actionable controls get 13-14px; the article body keeps its 19px Georgia.
 	for _, want := range []string{
-		".story-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; }",
+		".story-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; font-size: 14px; }",
 		".text-button { padding: 2px 0; border: 0; background: transparent; color: var(--muted); font-size: 14px;",
 		".reader-body { font: 19px/1.8 Georgia,",
 	} {
