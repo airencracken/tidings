@@ -357,7 +357,7 @@ Groups only organize. They never share a source or its stories with anyone.
 
 ## Followed stories
 
-Open a story and choose **Follow updates** to watch it for two weeks. The
+Open a story and choose **More**, then **Follow updates**, to watch it for two weeks. The
 **Following** page keeps the original story, other versions, and possible
 follow-ups from sources you can open. Tidings looks for shared headline and
 article details as feeds refresh. Other versions can appear in the timeline

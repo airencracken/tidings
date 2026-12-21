@@ -344,7 +344,9 @@ db.commit()
   }
   await act(page.locator('.story-row h2 a').first(), 'click');
   const storyBeforeFollowing = page.url();
-  await act(page.getByRole('button',{name:'Follow updates',exact:true}), 'click');
+  assert.equal(await page.getByRole('button',{name:'Follow updates',exact:true}).isVisible(),false);
+  await page.locator('.story-more > summary').click();
+  await page.getByRole('button',{name:'Follow updates',exact:true}).click();
   await page.waitForURL(/\/following\/\d+$/);
   await page.getByText('Original story',{exact:true}).waitFor();
   await page.getByRole('link',{name:'All followed stories',exact:true}).click();

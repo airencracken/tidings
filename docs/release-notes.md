@@ -26,7 +26,8 @@ it afterward, so back up the stopped data directory before upgrading.
 
 Stories no longer show a publisher's share buttons and social badges, which
 could stack up at full size in the middle of an article. Small icons keep the
-size the publisher gave them.
+size the publisher gave them. On the story page, **Follow updates** and **Fetch
+full story again** moved under **More**.
 
 ## 0.28.0
 
