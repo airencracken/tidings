@@ -29,6 +29,10 @@ chat apps preview them with the title, source, summary and picture. Your note
 and name stay out of the preview. On a phone, **Send…** opens your apps to
 share the link. Tidings says when a link would show only the feed's summary.
 
+Stories no longer show a publisher's share buttons and social badges, which
+could stack up at full size in the middle of an article. Small icons keep the
+size the publisher gave them.
+
 ## 0.28.0
 
 Discover is now one page for finding new sources, ranked by what you

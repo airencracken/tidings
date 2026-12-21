@@ -170,7 +170,7 @@ html[data-page-width="full"] { --page-width: 100vw; }
 .story-meta > .story-tag { background: var(--soft); padding: 2px 8px; border-radius: 3px; color: var(--muted); font-weight: 400; text-decoration: none; }
 .story-meta > .story-tag:hover { color: var(--ink); text-decoration: underline; }
 .excerpt { color: var(--muted); font-size: 15px; line-height: 1.75; max-width: 66ch; margin-bottom: 18px; overflow-wrap: anywhere; }
-.story-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; }
+.story-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; font-size: 14px; }
 .story-actions form { margin: 0; }
 .story-actions .text-button { font-size: 14px; color: var(--green); }
 .story-actions > a { text-decoration: none; }
@@ -313,6 +313,7 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
 .reader-body pre code { font: inherit; }
 .reader-body img { display: block; max-width: 100%; height: auto; margin: 1.2em auto; border-radius: 6px; }
 .reader-body img.emoji { display: inline; width: auto; height: 1.1em; margin: 0 .05em; vertical-align: -.15em; border-radius: 0; }
+.reader-body img[width] { display: inline-block; margin: 0 .25em; vertical-align: middle; border-radius: 0; }
 .reader-body figure { margin: 1.3em 0; }
 .reader-body figcaption, .reader-body .image-caption, .reader-body .attribution { display: block; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted); }
 .reader-body .image-caption { margin: -.6em 0 1.2em; }
@@ -432,7 +433,8 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
 .following-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .6rem 1.25rem; }
 .following-list h2 { margin-block: .2rem; font-size: 1.15rem; overflow-wrap: anywhere; }
 .following-list p { margin-block: .25rem; }
-.following-story-action { margin-block-start: .7rem; }
+.story-more > div { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
+.story-more[open] { flex-basis: 100%; }
 
 .share-note { margin: .4rem 0 0; padding: .1rem 0 .1rem .8rem; border-inline-start: 3px solid var(--line); white-space: pre-line; overflow-wrap: anywhere; color: var(--ink); }
 .share-new { font-weight: 600; }

@@ -46,7 +46,7 @@ func articleHTML(raw, base string, imageURL func(string) string) string {
 	if err != nil {
 		return ""
 	}
-	s := &sanitizer{base: base, imageURL: imageURL, paid: map[*html.Node]bool{}}
+	s := &sanitizer{base: base, imageURL: imageURL, paid: map[*html.Node]bool{}, share: map[*html.Node]bool{}}
 	s.baseURL, _ = url.Parse(base)
 	// ParseFragment returns detached nodes; join them so each can see its
 	// neighbors.
@@ -76,6 +76,10 @@ type sanitizer struct {
 	count    int
 	// paid marks rebuilt links that were sponsored and paid-tracked.
 	paid map[*html.Node]bool
+	// share marks rebuilt links to share forms; shared counts the share
+	// buttons and badges left out.
+	share  map[*html.Node]bool
+	shared int
 }
 
 func attrMap(n *html.Node) map[string]string {
@@ -124,6 +128,9 @@ func (s *sanitizer) walk(n, parent *html.Node, depth int) {
 		s.noscript(n, parent, depth)
 		return
 	case "img":
+		if s.isLinkedBadge(n, attrs) {
+			return
+		}
 		s.image(attrs, parent)
 		return
 	case "span":
@@ -161,6 +168,11 @@ func (s *sanitizer) walk(n, parent *html.Node, depth int) {
 		if s.skipLink(n, attrs) {
 			return
 		}
+		if s.isSocialButton(n, attrs["href"]) {
+			s.shared++
+			return
+		}
+		s.share[out] = isShareLink(attrs["href"])
 		email = s.linkAttrs(out, attrs)
 	case "ol":
 		if start, ok := boundedInt(attrs["start"], 0, maxListStart); ok && start != 1 {
@@ -704,7 +716,16 @@ func (s *sanitizer) image(attrs map[string]string, parent *html.Node) {
 		}
 		s.mediaLink(parent, address, withTitle("Image", alt))
 	} else {
-		parent.AppendChild(&html.Node{Type: html.ElementNode, Data: "img", Attr: []html.Attribute{{Key: "src", Val: local}, {Key: "alt", Val: alt}, {Key: "loading", Val: "lazy"}, {Key: "decoding", Val: "async"}, {Key: "data-feed-image", Val: ""}}})
+		picture := &html.Node{Type: html.ElementNode, Data: "img", Attr: []html.Attribute{{Key: "src", Val: local}, {Key: "alt", Val: alt}, {Key: "loading", Val: "lazy"}, {Key: "decoding", Val: "async"}, {Key: "data-feed-image", Val: ""}}}
+		// An icon keeps its size, or it would show as large as its file.
+		if isSmall(attrs) {
+			width, height := statedSize(attrs)
+			if width == 0 {
+				width = height
+			}
+			picture.Attr = append(picture.Attr, html.Attribute{Key: "width", Val: strconv.Itoa(width)})
+		}
+		parent.AppendChild(picture)
 	}
 	// A title often carries the point of the picture (a comic's punchline);
 	// show it as a caption rather than a hover tooltip.
@@ -796,14 +817,20 @@ func (s *sanitizer) junk(n *html.Node) bool {
 	if n.Data == "li" && !image && dateOnly.MatchString(strings.Join(strings.Fields(text), " ")) {
 		return true
 	}
+	if s.shared > 0 && !image && hasTag(prunable, n.Data) && shareLabel.MatchString(squash(text)) {
+		return true
+	}
 	if hasTag(sponsorBlocks, n.Data) {
-		links, paid, linkText := 0, 0, 0
+		links, paid, share, linkText := 0, 0, 0, 0
 		var walk func(*html.Node)
 		walk = func(c *html.Node) {
 			if c.Type == html.ElementNode && c.Data == "a" {
 				links++
 				if s.paid[c] {
 					paid++
+				}
+				if s.share[c] {
+					share++
 				}
 				linkText += utf8.RuneCountInString(strings.TrimSpace(nodeText(c)))
 				return
@@ -813,6 +840,10 @@ func (s *sanitizer) junk(n *html.Node) bool {
 			}
 		}
 		walk(n)
+		if links > 0 && share == links && !image && utf8.RuneCountInString(text)-linkText <= 40 && linkText <= 40*links {
+			s.shared++
+			return true
+		}
 		if links > 0 && paid == links && utf8.RuneCountInString(text)-linkText <= 40 {
 			return true
 		}

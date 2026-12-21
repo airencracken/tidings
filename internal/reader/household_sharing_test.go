@@ -89,6 +89,12 @@ func TestSendStoryToHouseholdThroughRouter(t *testing.T) {
 	if strings.Contains(body, "Follow updates") || strings.Contains(body, "/source/") {
 		t.Fatal("sent story offered controls that reach the rest of the source")
 	}
+	if err := h.store.saveArticle(t.Context(), 3, story, "The whole story.", "<p>The whole story.</p>"); err != nil {
+		t.Fatal(err)
+	}
+	if body := h.request(3, http.MethodGet, path, nil).Body.String(); !strings.Contains(body, "Fetch full story again") || strings.Contains(body, "Follow updates") {
+		t.Fatal("a sent story's More menu offered to follow its source's updates, or lacks the fetch")
+	}
 	for _, denied := range []string{fmt.Sprintf("/story/%d", private), fmt.Sprintf("/story/%d/image", private)} {
 		if w := h.request(3, http.MethodGet, denied, nil); w.Code != http.StatusNotFound {
 			t.Fatalf("recipient reached %s: %d", denied, w.Code)
