@@ -5806,5 +5806,37 @@
     "after": "if err != nil {\n\t\tu = &url.URL{Path: \"/\"}\n\t}\n\tq := u.Query()\n\tq.Set(\"notice\", did)",
     "package": "./internal/reader",
     "run": "^TestReadingViewRemindsBeforeATrialEnds$"
+  },
+  {
+    "name": "share summaries drop links that lead nowhere",
+    "file": "internal/reader/share_links_web.go",
+    "before": "card.Summary = withoutEndLinks(card.Summary)",
+    "after": "card.Summary = strings.TrimSpace(card.Summary)",
+    "package": "./internal/reader",
+    "run": "^TestSharePageReadsLikeTheStoryAndPreviews$"
+  },
+  {
+    "name": "a summary that is one such line stays",
+    "file": "internal/reader/share_links_web.go",
+    "before": "if i < 0 || !endLinks",
+    "after": "if i < 0 && rest != \"Comments\" || !endLinks",
+    "package": "./internal/reader",
+    "run": "^TestWithoutEndLinks$"
+  },
+  {
+    "name": "the share panel says when only a summary is shared",
+    "file": "internal/reader/share_links_web.go",
+    "before": "Summary: !e.FullStory}",
+    "after": "Summary: e.FullStory}",
+    "package": "./internal/reader",
+    "run": "^TestSharePageReadsLikeTheStoryAndPreviews$"
+  },
+  {
+    "name": "shared articles use the reading styles",
+    "file": "internal/reader/share_links_web.go",
+    "before": "`<div class=\"reader-body\">` + card.Body",
+    "after": "`<div>` + card.Body",
+    "package": "./internal/reader",
+    "run": "^TestSharePageReadsLikeTheStoryAndPreviews$"
   }
 ]

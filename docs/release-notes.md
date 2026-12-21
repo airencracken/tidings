@@ -24,6 +24,11 @@ For the person who runs the server: this version moves the database to
 schema 30, which adds a table of trial follows. Older versions cannot open
 it afterward, so back up the stopped data directory before upgrading.
 
+Pages shared by link now read like the story page, with a large picture, and
+chat apps preview them with the title, source, summary and picture. Your note
+and name stay out of the preview. On a phone, **Send…** opens your apps to
+share the link. Tidings says when a link would show only the feed's summary.
+
 ## 0.28.0
 
 Discover is now one page for finding new sources, ranked by what you

@@ -1073,3 +1073,55 @@ func TestOlderWorkingStoryLink(t *testing.T) {
 		}
 	}
 }
+
+func TestSharePageReadsLikeTheStoryAndPreviews(t *testing.T) {
+	t.Parallel()
+	f := newShareFixture(t)
+	if _, err := f.h.store.DB.Exec("UPDATE entries SET body=? WHERE id=?", "What the story says.\nRead full article\nComments", f.story); err != nil {
+		t.Fatal(err)
+	}
+	panel := func() string { return f.h.request(2, "GET", fmt.Sprintf("/story/%d", f.story), nil).Body.String() }
+	if !strings.Contains(panel(), "share-summary-only") {
+		t.Error("the panel does not say the link shows only a summary")
+	}
+	tok := f.makeLink(t, 2, url.Values{"note": {"just for you"}})
+	body := visit(f.h, http.MethodGet, tok).Body.String()
+	if !strings.Contains(body, "What the story says.") || strings.Contains(body, "Read full article") || strings.Contains(body, "Comments") {
+		t.Error("the summary keeps links that lead nowhere")
+	}
+	head, _, _ := strings.Cut(body, "</head>")
+	if !strings.Contains(head, `property="og:title" content="`+shareStoryTitle) || !strings.Contains(head, `content="What the story says.`) {
+		t.Error("no link preview:", head)
+	}
+	for _, private := range []string{"just for you", "alice<", "by alice", `"alice"`, tok} {
+		if strings.Contains(head, private) {
+			t.Errorf("the preview gives away %q", private)
+		}
+	}
+	f.cacheArticle(t)
+	if strings.Contains(panel(), "share-summary-only") {
+		t.Error("the panel warns about a full story")
+	}
+	if body := visit(f.h, http.MethodGet, tok).Body.String(); !strings.Contains(body, `<div class="comfy-share-body"><div class="reader-body">`) {
+		t.Error("a shared article does not use the reading styles")
+	}
+}
+
+func TestWithoutEndLinks(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"": "", "Comments": "Comments", "Story.\nRead full article\n\nComments": "Story.", "Story.\nRead more →": "Story.",
+		"Comments\nare the story": "Comments\nare the story", "Story.\nComments were closed": "Story.\nComments were closed",
+	} {
+		if got := withoutEndLinks(in); got != want {
+			t.Errorf("%q became %q, want %q", in, got, want)
+		}
+	}
+	shrinks := func(s string) bool {
+		got := withoutEndLinks(s)
+		return strings.HasPrefix(strings.TrimSpace(s), got) && withoutEndLinks(got) == got
+	}
+	if err := quick.Check(shrinks, nil); err != nil {
+		t.Error(err)
+	}
+}

@@ -522,7 +522,9 @@ the page still loads nothing from other sites, and a visit never makes Tidings
 fetch a picture. A picture the page does not show, because feed images are
 off or it is not cached yet, is a link to it instead, which the page never
 loads. Nothing else about your household is shown: no other
-members, groups, tags, reading state or other stories. The page sends no
+members, groups, tags, reading state or other stories. Paste the link in
+a chat and it previews with the title, source, summary and picture, but never
+your note or name. The page sends no
 referrer, asks search engines not to index it, and runs no script.
 
 To preview a link in a terminal, run this command.

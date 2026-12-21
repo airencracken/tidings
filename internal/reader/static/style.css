@@ -440,6 +440,13 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
 .story-shares p { margin: 0; }
 .story-shares .share-note + p { margin-block-start: .75rem; }
 .share-story { margin-block-start: .9rem; }
+.share-by-link > summary { inline-size: fit-content; }
+.share-by-link[open] > summary { margin-block-end: .9rem; }
+.share-by-link .comfy-share-copy { margin-block: 1rem 1.4rem; }
+.share-by-link h3 { margin: 1.8rem 0 .4rem; }
+.share-summary-only { padding-inline-start: .8rem; border-inline-start: 3px solid var(--line); }
+.comfy-share-body .reader-body { margin: 0; }
+.comfy-share-page .comfy-share-summary { font: 19px/1.8 Georgia, "Times New Roman", serif; }
 .share-story fieldset { margin: .6rem 0; border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
 .share-story legend { padding: 0; margin-block-end: .3rem; }
 .share-story .checkbox { margin: 0; }

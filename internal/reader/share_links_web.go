@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/airencracken/comfylib/analytics"
@@ -32,6 +33,8 @@ type shareLinkView struct {
 	Form    template.HTML
 	Copy    template.HTML
 	List    template.HTML
+	// Summary says the visitor would get only the feed's summary.
+	Summary bool
 }
 
 // newShareLinks connects comfylib's sharelink package to the store.
@@ -56,7 +59,12 @@ func (a *App) newShareLinks() (*sharelink.Links, error) {
 // palette, and nothing about the household.
 func (a *App) sharePage(ctx context.Context) sharelink.Page {
 	palette, _ := a.Store.SitePalette(ctx) // a missing palette falls back to the default colors
+	origin, err := PublicOrigin(a.config.BaseURL)
+	if err != nil {
+		origin = "" // without a public address there is no link preview
+	}
 	return sharelink.Page{
+		Origin:      origin,
 		Stylesheets: []string{"/static/style.css", "/static/comfyware/palettes.css", "/static/comfyware/components.css"},
 		Palette:     palette,
 	}
@@ -147,8 +155,33 @@ func (a *App) shareCard(ctx context.Context, link sharelink.Link, token string, 
 		card.Body = images.article(e)
 	case e.FullStory:
 		card.Body = renderSharedArticle(e)
+	default:
+		card.Summary = withoutEndLinks(card.Summary)
+	}
+	if card.Body != "" {
+		// The same wrapper as the story page, so an article reads the same.
+		card.Body = `<div class="reader-body">` + card.Body + `</div>`
 	}
 	return card, nil
+}
+
+// endLinks are the lines feeds put under a summary as links. On a share
+// page the summary is plain text, so there they would lead nowhere.
+var endLinks = map[string]bool{
+	"comments": true, "source": true, "read comments": true, "read full article": true, "read the full article": true,
+	"read the full story": true, "read full story": true, "read more": true, "read the rest": true, "continue reading": true, "keep reading": true,
+}
+
+// withoutEndLinks drops such lines from the end of a summary.
+func withoutEndLinks(summary string) string {
+	rest := strings.TrimSpace(summary)
+	for {
+		i := strings.LastIndexByte(rest, '\n')
+		if i < 0 || !endLinks[strings.ToLower(strings.Trim(rest[i+1:], " \t\r→›»…:.!"))] {
+			return rest
+		}
+		rest = strings.TrimSpace(rest[:i])
+	}
 }
 
 func shareLinkError(err error) string {
@@ -260,7 +293,7 @@ func (a *App) shareLinkPanel(ctx context.Context, r *http.Request, e Entry, high
 	if err != nil {
 		return nil, err
 	}
-	view := &shareLinkView{Enabled: enabled}
+	view := &shareLinkView{Enabled: enabled, Summary: !e.FullStory}
 	form := sharelink.Form{Action: fmt.Sprintf("/story/%d/share-link", e.ID), CSRFField: "csrf", CSRF: current(r).CSRF,
 		OptionsLegend: "Highlights to include", Submit: "Make a link"}
 	for _, h := range highlights {

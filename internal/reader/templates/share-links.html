@@ -1,5 +1,6 @@
-{{define "share-by-link"}}{{with .ShareLink}}<details class="share-story share-by-link" id="share-by-link"{{if or .Open .List}} open{{end}}><summary>Share by link</summary>
+{{define "share-by-link"}}{{with .ShareLink}}<details class="share-story share-by-link" id="share-by-link"{{if or .Open .List}} open{{end}}><summary class="button secondary">Share by link</summary>
 <p class="field-help">Make a link someone without an account can open until it expires. They see this story, your note and the highlights you choose, and your name; nothing else about your household.</p>
+{{if and .Enabled .Summary}}<p class="share-summary-only">This link will show only the feed’s summary. To share the whole article, choose <strong>Get full story</strong> first.</p>{{end}}
 {{.Copy}}{{if .Enabled}}{{.Form}}{{else}}<p class="comfy-notice" role="status">Your household owner has turned off sharing by link. Existing links stop working until it is turned back on.</p>{{end}}
 {{if .List}}<h3>Your links to this story</h3>{{.List}}{{end}}<p><a href="/shared/links">All your share links</a></p></details>{{end}}{{end}}
 
