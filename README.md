@@ -114,8 +114,9 @@ newest stories and how often it posts now. To compare, choose up to six
 results and **Compare headlines** before following.
 
 **Try for two weeks** follows the selected sources as a trial. Their stories
-arrive like any others, and **Sources** shows when each trial ends. Choose
-**Keep** to follow one for good. Otherwise Tidings unfollows it when the two
+arrive like any others, and **Sources** shows when each trial ends. For
+its last three days the reading view reminds you, with **Keep** and
+**Unfollow now**. Choose **Keep** to follow a source for good. Otherwise Tidings unfollows it when the two
 weeks are up, keeps the stories you saved, and lists it under **Trials that
 ended** for two more weeks in case you want it back. A reading-data export
 marks trials, and a restore keeps their end dates.

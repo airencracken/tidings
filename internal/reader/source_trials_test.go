@@ -433,3 +433,50 @@ func TestTryingSourcesFromDiscover(t *testing.T) {
 		}
 	}
 }
+
+func TestReadingViewRemindsBeforeATrialEnds(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	now := time.Now()
+	soon := trialSource(t, h.store, 2, "endingsoon", now.Add(trialReminder-time.Hour))
+	other := trialSource(t, h.store, 2, "alsosoon", now.Add(time.Hour))
+	trialSource(t, h.store, 2, "farfromdone", now.Add(trialReminder+time.Hour))
+	trialSource(t, h.store, 3, "theirtrial", now.Add(time.Hour))
+	testSource(t, h.store, 2, "settled", false)
+	reminder := func(uid int64, path string) string {
+		w := h.request(uid, "GET", path, nil)
+		if w.Code != 200 {
+			t.Fatal(path, w.Code)
+		}
+		_, after, found := strings.Cut(w.Body.String(), `id="trials-ending-title"`)
+		if !found {
+			return ""
+		}
+		text, _, _ := strings.Cut(after, "</ul>")
+		return text
+	}
+	for _, path := range []string{"/", "/?view=all", "/?view=saved"} {
+		got := reminder(2, path)
+		if !strings.Contains(got, "endingsoon") || strings.Index(got, "alsosoon") > strings.Index(got, "endingsoon") || !strings.Contains(got, "alsosoon") {
+			t.Errorf("%s does not remind, soonest first: %q", path, got)
+		}
+		if strings.Contains(got, "farfromdone") || strings.Contains(got, "theirtrial") || strings.Contains(got, "settled") {
+			t.Errorf("%s reminds about the wrong source", path)
+		}
+	}
+	if reminder(1, "/") != "" || reminder(2, "/?view=search") != "" {
+		t.Error("a reminder where there should be none")
+	}
+	form := func(to string) url.Values { return url.Values{"from": {"reading"}, "return_to": {to}} }
+	w := h.request(2, "POST", fmt.Sprintf("/source/%d/follow", soon.ID), form("/?view=all&notice=read"))
+	if got := w.Header().Get("Location"); w.Code != 303 || got != "/?notice=kept&view=all" || trialState(t, h.store, 2, soon.ID) != "following" {
+		t.Error("keeping from the reading view", w.Code, got)
+	}
+	w = h.request(2, "POST", fmt.Sprintf("/sources/%d/remove", other.ID), form("/sources"))
+	if got := w.Header().Get("Location"); w.Code != 303 || got != "/?notice=removed" || trialState(t, h.store, 2, other.ID) != "none" {
+		t.Error("unfollowing from the reading view", w.Code, got)
+	}
+	if got := reminder(2, "/"); got != "" {
+		t.Errorf("answered reminders stayed: %q", got)
+	}
+}

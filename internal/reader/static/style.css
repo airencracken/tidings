@@ -389,6 +389,7 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
   .add-row label:nth-child(2) { flex: 1; }
   .add-row button { margin-top: 44px; }
   .source-row { padding: 22px; gap: 15px; }
+  .trials-ended { padding: 18px 22px; }
   .welcome-grid { display: flex; flex-direction: column; align-items: stretch; gap: 30px; margin: 10px auto; max-width: 550px; }
   .welcome-copy { position: relative; }
   .welcome-copy h1 { font-size: 46px; }
@@ -581,18 +582,28 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .finder-card .check { display: flex; gap: 9px; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; margin: auto 0 0; cursor: pointer; color: var(--green); }
 .finder-card:has(:checked) { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
 .finder-look { align-self: flex-start; }
-.finder-card h2 { font-size: 20px; margin: 0; }
+.finder-card h2 { font: 700 20px/1.4 var(--comfy-font); letter-spacing: normal; margin: 0; }
 .finder-card .finder-look + .check { margin-top: auto; }
 .finder-readers { margin-top: 28px; padding: 20px; }
 .finder-readers h2 { margin: 0 0 6px; }
-.finder-readers-ask { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.finder-readers-ask { margin-top: 14px; display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
 .finder-readers-ask label { flex: 1 1 14rem; margin: 0; min-width: 0; }
 .finder-readers .finder-ideas { margin-top: 8px; }
 .finder-readers .finder-ideas form { margin: 0; min-width: 0; }
 .finder-readers .finder-ideas button { white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .source-trial { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 8px 0; font-weight: 600; }
+.account-page :is(.source-trial, .source-navigation) form { margin: 0; }
 .source-trial form { margin: 0; }
-.trials-ended { border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 8px; }
+.account-page .source-trial { margin-bottom: 16px; }
+.trials-ending { padding: 18px 22px; margin-bottom: 20px; }
+.trials-ending h2 { font-size: 20px; margin-bottom: 6px; }
+.trials-ending ul { list-style: none; margin: 0; padding: 0; }
+.trials-ending li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; padding: 6px 0; overflow-wrap: anywhere; }
+.trials-ending small { color: var(--muted); }
+.trial-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.trial-choices form { margin: 0; }
+.trials-ended { border-bottom: 1px solid var(--line); padding: 20px 28px; }
+.trials-ended h2 { font-size: 20px; margin-bottom: 6px; }
 .trials-ended ul { list-style: none; margin: 0; padding: 0; }
 .trials-ended li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; padding: 6px 0; overflow-wrap: anywhere; }
 .trials-ended small { color: var(--muted); }

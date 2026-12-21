@@ -102,6 +102,7 @@ type page struct {
 	Finder           finderView
 	Blogroll         blogrollView
 	EndedTrials      []Feed
+	EndingTrials     []Feed
 	SourceSite       string
 	Radar            radarView
 	FollowingNew     int64
@@ -736,6 +737,19 @@ func back(r *http.Request) string {
 	}
 	return u.RequestURI()
 }
+
+// backToReading is where a choice made in the reading view returns, with a
+// notice about it.
+func backToReading(r *http.Request, did string) string {
+	u, err := url.Parse(back(r))
+	if err != nil || u.Path != "/" {
+		u = &url.URL{Path: "/"}
+	}
+	q := u.Query()
+	q.Set("notice", did)
+	u.RawQuery = q.Encode()
+	return u.String()
+}
 func notice(r *http.Request) string {
 	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved."}[r.URL.Query().Get("notice")]
 }
@@ -920,6 +934,13 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.InterestSearchEnabled = a.interestSearch != nil
+	}
+	if f.View != storySearchView {
+		p.EndingTrials, err = a.Store.endingTrials(r.Context(), u.ID, time.Now())
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
 	}
 	p.Groups, err = a.Store.Groups(r.Context(), u)
 	if err != nil {
@@ -1281,6 +1302,9 @@ func (a *App) unsubscribe(w http.ResponseWriter, r *http.Request) {
 		if _, err := a.Store.sourceDetails(r.Context(), u.ID, id, false); err == nil {
 			to = sourceLocation(id, false, "removed")
 		}
+	}
+	if r.PostForm.Get("from") == "reading" && !group {
+		to = backToReading(r, "removed")
 	}
 	http.Redirect(w, r, to, 303)
 }

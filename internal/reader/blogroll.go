@@ -26,7 +26,7 @@ const (
 	blogrollLimit    = 8 * time.Second
 	blogrollRequests = 6
 	// blogrollShown is how many sites of a list one page shows.
-	blogrollShown = 60
+	blogrollShown = 250
 	// blogrollKept bounds how much of a very long list is read.
 	blogrollKept = 500
 	// blogrollLeast is how many other sites a page of links must name
@@ -174,7 +174,7 @@ func readBlogrollPage(body []byte, address *url.URL) (blogrollPage, error) {
 			}
 			return
 		}
-		link := blogrollLink{URL: u.String(), Title: label, Host: host}
+		link := blogrollLink{URL: u.String(), Title: siteTitle(label, host), Host: host}
 		if furniture || publisherDomain(host) == own || slices.Contains(strings.Fields(strings.ToLower(nodeAttr(n, "rel"))), "me") || len(label) < 2 || len(page.links) >= blogrollKept || hosts[link.key()] ||
 			slices.Contains(notWriters, publisherDomain(host)) && !slices.Contains(sharedHosts, host) {
 			return
@@ -261,6 +261,22 @@ func opmlLinks(data []byte) []blogrollLink {
 	}
 	walk(doc.Outlines)
 	return links
+}
+
+// siteTitle drops a site's own address from the end of its name, which
+// lists often print beside it; the card shows the host already.
+func siteTitle(label, host string) string {
+	words := strings.Fields(label)
+	if n := len(words); n > 1 {
+		last := strings.ToLower(strings.Trim(words[n-1], "()"))
+		if _, after, ok := strings.Cut(last, "://"); ok {
+			last = after
+		}
+		if last = strings.TrimPrefix(last, "www."); last == host || strings.HasPrefix(last, host+"/") {
+			return strings.Join(words[:n-1], " ")
+		}
+	}
+	return label
 }
 
 // listsSites reports whether a page's links are mostly to whole sites. A

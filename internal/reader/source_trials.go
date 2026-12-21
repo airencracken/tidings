@@ -15,6 +15,8 @@ const (
 	trialLength = 14 * 24 * time.Hour
 	// trialRemembered is how long an ended trial stays on the Sources page.
 	trialRemembered = 14 * 24 * time.Hour
+	// trialReminder is how long before a trial ends the reading view says so.
+	trialReminder = 3 * 24 * time.Hour
 )
 
 // trialEnds is when a source's running trial ends, or 0 without one.
@@ -88,8 +90,16 @@ func (s *Store) EndTrials(ctx context.Context, now time.Time) (int64, error) {
 
 // endedTrials lists the sources whose trial lately ran out for one member.
 func (s *Store) endedTrials(ctx context.Context, user int64) ([]Feed, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT f.id,f.url,f.title,t.ends FROM source_trials t JOIN feeds f ON f.id=t.feed_id
- WHERE t.user_id=? AND t.ended=1 ORDER BY t.ends DESC,f.title,f.id`, user)
+	return s.trials(ctx, `t.user_id=? AND t.ended=1 ORDER BY t.ends DESC,f.title,f.id`, user)
+}
+
+// endingTrials lists one member's trials that end soon, soonest first.
+func (s *Store) endingTrials(ctx context.Context, user int64, now time.Time) ([]Feed, error) {
+	return s.trials(ctx, `t.user_id=? AND t.ended=0 AND t.ends<=? ORDER BY t.ends,f.title,f.id`, user, now.Add(trialReminder).Unix())
+}
+
+func (s *Store) trials(ctx context.Context, where string, args ...any) ([]Feed, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT f.id,f.url,f.title,t.ends FROM source_trials t JOIN feeds f ON f.id=t.feed_id WHERE `+where, args...)
 	if err != nil {
 		return nil, err
 	}

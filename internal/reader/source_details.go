@@ -141,7 +141,11 @@ func (a *App) followKnownSource(w http.ResponseWriter, r *http.Request) {
 	} else {
 		a.StartRefresh(uid, false)
 	}
-	http.Redirect(w, r, sourceLocation(id, false, did), http.StatusSeeOther)
+	to := sourceLocation(id, false, did)
+	if r.PostForm.Get("from") == "reading" {
+		to = backToReading(r, did)
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 // moveSourceAddress accepts a source's suggested new address: for the

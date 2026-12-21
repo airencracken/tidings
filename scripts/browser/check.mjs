@@ -134,12 +134,17 @@ db.commit()
   const trials=spawnSync('python3',['-c',`
 import sqlite3,sys,time
 db=sqlite3.connect(sys.argv[1],timeout=10);now=int(time.time())
-db.execute("INSERT INTO source_trials(user_id,feed_id,ends) VALUES(1,3,?)",(now+864000,))
+db.execute("INSERT INTO source_trials(user_id,feed_id,ends) VALUES(1,3,?)",(now+86400,))
 db.execute("INSERT INTO feeds(id,url,title,checked,next_check,gone) VALUES(90,'https://example.net/tried-feed','A source tried for two weeks',?,?,1)",(now,now+86400))
 db.execute("INSERT INTO source_trials(user_id,feed_id,ends,ended) VALUES(1,90,?,1)",(now-60,))
 db.commit()
 `,path.join(env.TIDINGS_DATA_DIR,'reader.db')],{encoding:'utf8'});
   assert.equal(trials.status,0,trials.stderr);
+  await page.goto(origin+'/');
+  await page.getByRole('heading',{name:'A trial is about to end',exact:true}).waitFor();
+  assert.ok(await page.getByRole('button',{name:'Unfollow now Independent test publisher'}).isVisible());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(process.env.TIDINGS_SCREENSHOT_DIR) { await mkdir(process.env.TIDINGS_SCREENSHOT_DIR,{recursive:true}); await page.locator('.trials-ending').screenshot({path:path.join(process.env.TIDINGS_SCREENSHOT_DIR,'reminder-320.png')}); }
   await page.goto(origin+'/sources');
   await page.getByRole('heading',{name:'Trials that ended',exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

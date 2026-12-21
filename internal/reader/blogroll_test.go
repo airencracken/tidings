@@ -156,6 +156,22 @@ func TestBlogrollLabels(t *testing.T) {
 	}
 }
 
+func TestSiteTitle(t *testing.T) {
+	t.Parallel()
+	for _, c := range [][3]string{
+		{"11ty Blog www.11ty.dev/blog", "11ty.dev", "11ty Blog"},
+		{"Ada (https://Ada.is)", "ada.is", "Ada"},
+		{"ada.is", "ada.is", "ada.is"},
+		{"Notes on ada.island", "ada.is", "Notes on ada.island"},
+		{"Plain name", "ada.is", "Plain name"},
+		{"", "ada.is", ""},
+	} {
+		if got := siteTitle(c[0], c[1]); got != c[2] {
+			t.Errorf("%q at %s: %q", c[0], c[1], got)
+		}
+	}
+}
+
 func mustURL(t *testing.T, address string) *url.URL {
 	t.Helper()
 	u, err := url.Parse(address)

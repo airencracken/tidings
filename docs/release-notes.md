@@ -16,7 +16,8 @@ You can judge a source before following it. **See today's headlines** on any
 card fetches that feed and shows its newest stories and how often it posts.
 **Try for two weeks** follows sources as a trial that undoes itself: keep the
 ones you like from **Sources**, and the rest are unfollowed when the time is
-up. Stories you saved stay, and an ended trial is listed for two weeks in
+up. The reading view reminds you three days before a trial ends, so nothing
+disappears by surprise. Stories you saved stay, and an ended trial is listed for two weeks in
 case you change your mind.
 
 For the person who runs the server: this version moves the database to

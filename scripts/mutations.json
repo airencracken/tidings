@@ -5506,8 +5506,8 @@
   {
     "name": "ended trials belong to one member",
     "file": "internal/reader/source_trials.go",
-    "before": "WHERE t.user_id=? AND t.ended=1 ORDER BY",
-    "after": "WHERE t.user_id>=min(?,0) AND t.ended=1 ORDER BY",
+    "before": "`t.user_id=? AND t.ended=1 ORDER BY",
+    "after": "`t.user_id>=min(?,0) AND t.ended=1 ORDER BY",
     "package": "./internal/reader",
     "run": "^TestTrialEndsByItselfAndCanBeFollowedAgain$"
   },
@@ -5774,5 +5774,37 @@
     "after": "if score > 1 {",
     "package": "./internal/reader",
     "run": "^TestBlogrollIsFound$"
+  },
+  {
+    "name": "a name that only starts like the host is kept",
+    "file": "internal/reader/blogroll.go",
+    "before": "strings.HasPrefix(last, host+\"/\")",
+    "after": "strings.HasPrefix(last, host)",
+    "package": "./internal/reader",
+    "run": "^TestSiteTitle$"
+  },
+  {
+    "name": "the reminder waits until a trial is nearly over",
+    "file": "internal/reader/source_trials.go",
+    "before": "t.ended=0 AND t.ends<=? ORDER",
+    "after": "t.ended=0 AND t.ends<>? ORDER",
+    "package": "./internal/reader",
+    "run": "^TestReadingViewRemindsBeforeATrialEnds$"
+  },
+  {
+    "name": "the reminder is only the member's own",
+    "file": "internal/reader/source_trials.go",
+    "before": "`t.user_id=? AND t.ended=0",
+    "after": "`t.user_id>=min(?,0) AND t.ended=0",
+    "package": "./internal/reader",
+    "run": "^TestReadingViewRemindsBeforeATrialEnds$"
+  },
+  {
+    "name": "a reminder's choice returns only to the reading view",
+    "file": "internal/reader/app.go",
+    "before": "if err != nil || u.Path != \"/\" {\n\t\tu = &url.URL{Path: \"/\"}\n\t}\n\tq := u.Query()\n\tq.Set(\"notice\", did)",
+    "after": "if err != nil {\n\t\tu = &url.URL{Path: \"/\"}\n\t}\n\tq := u.Query()\n\tq.Set(\"notice\", did)",
+    "package": "./internal/reader",
+    "run": "^TestReadingViewRemindsBeforeATrialEnds$"
   }
 ]
