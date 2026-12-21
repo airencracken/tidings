@@ -31,7 +31,8 @@ share the link. Tidings says when a link would show only the feed's summary.
 
 Stories no longer show a publisher's share buttons and social badges, which
 could stack up at full size in the middle of an article. Small icons keep the
-size the publisher gave them.
+size the publisher gave them. On the story page, **Follow updates** and **Fetch
+full story again** moved under **More**.
 
 ## 0.28.0
 

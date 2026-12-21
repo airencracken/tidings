@@ -71,7 +71,7 @@ To keep stories unread until you mark them, turn off Mark a story read when I re
 @node Followed stories
 @chapter Followed stories
 
-Open a story and choose Follow updates to watch for related coverage for two weeks.
+Open a story and choose More, then Follow updates, to watch for related coverage for two weeks.
 Open Following to see possible follow-ups, hide matches, stop following, or renew.
 
 @node Reading packs
