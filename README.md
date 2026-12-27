@@ -271,7 +271,14 @@ Use **Previous story** and **Next story** at the end of an article to move
 through the shelf or search results you opened it from. The back link still
 returns to the story’s position in that list.
 
-To show your Unread or Saved shelf in Overlook, open **Account → Reading
+To show your Unread or Saved shelf in Overlook, press **Connect** in Overlook
+and allow it in Tidings with your current password. Nothing needs copying.
+You have one reading token, so connecting replaces any token you already use,
+and the approval page says so first. The connection needs HTTPS unless both
+apps run on the same machine. If a proxy limits which paths reach Tidings, let
+`/connect` and `/connect/` through.
+
+To copy a token yourself, open **Account → Reading
 preferences → Connect your reading shelf to Overlook**. Enter your current
 password, create a reading token and copy it into your private Overlook
 configuration. Tidings shows the token once. Use the same page to replace or

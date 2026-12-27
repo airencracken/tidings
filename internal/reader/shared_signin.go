@@ -39,5 +39,5 @@ func (a *App) sharedSignIn(w http.ResponseWriter, r *http.Request, id int64) (st
 		return "", err
 	}
 	a.cookie(w, a.cookieName(), raw, 30*86400)
-	return "/", nil
+	return a.connect.AfterSignIn(r, "/"), nil
 }

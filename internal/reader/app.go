@@ -26,6 +26,7 @@ import (
 	"github.com/airencracken/comfylib/apiscope"
 	"github.com/airencracken/comfylib/autobackup"
 	"github.com/airencracken/comfylib/clientip"
+	"github.com/airencracken/comfylib/connect"
 	"github.com/airencracken/comfylib/csp"
 	"github.com/airencracken/comfylib/displaytime"
 	"github.com/airencracken/comfylib/invitation"
@@ -73,6 +74,7 @@ type App struct {
 	links               *sharelink.Links
 	requests            *join.Requests
 	joinPages           *join.Pages
+	connect             *connect.Provider
 	joinSkew            atomic.Int64
 	shareLimit          *ratelimit.Limiter
 	shareImageLimit     *ratelimit.Limiter
@@ -320,6 +322,9 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 	if err = a.newJoin(); err != nil {
 		return nil, err
 	}
+	if a.connect, err = a.newConnect(); err != nil {
+		return nil, err
+	}
 	a.routes()
 	a.api = a.apiRoutes()
 	// Site health: requests, status classes and latency per route pattern.
@@ -392,6 +397,11 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NewCrossOriginProtection().Handler(a.activityHandler).ServeHTTP(w, r)
 		return
 	}
+	// Connections read the session themselves; Overlook's server has none.
+	if a.connect.Handles(r) {
+		a.serveConnect(w, r)
+		return
+	}
 	// Token-authenticated API routes never see the session cookie.
 	if a.isTokenRoute(r) {
 		a.serveTokenAPI(w, r)
@@ -432,7 +442,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			a.cookie(w, name, rc.Session, 3600)
 		}
 	}
-	rc.CSRF = token.SessionCSRF(rc.Session, "tidings:forms")
+	rc.CSRF = formToken(rc.Session)
 	if r.Method != "GET" && r.Method != "HEAD" {
 		formLimit := int64(2 << 20)
 		if r.URL.Path == "/account/restore" {
@@ -461,6 +471,9 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(context.WithValue(r.Context(), contextKey{}, rc))
 	http.NewCrossOriginProtection().Handler(a.activityHandler).ServeHTTP(w, r)
 }
+
+// formToken is the CSRF token every form carries for a session.
+func formToken(session string) string { return token.SessionCSRF(session, "tidings:forms") }
 
 // withRequest attaches the request context before an early error page, so
 // the header matches the signed-in state.
@@ -578,6 +591,9 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /admin/requests/limits", a.saveJoinLimits)
 	a.mux.Handle(joinPrefix, a.joinPages)
 	a.mux.Handle(joinPrefix+"/", a.joinPages)
+	a.mux.Handle(connect.Path, a.connect)
+	a.mux.Handle(connect.Path+"/", a.connect)
+	a.mux.HandleFunc("GET "+signedInPath, a.signedIn)
 	a.mux.HandleFunc("GET /account/invitations", a.invitations)
 	a.mux.HandleFunc("POST /account/restore", a.restorePersonal)
 	a.mux.HandleFunc("POST /account/household", a.groupOptin)
@@ -1546,7 +1562,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.cookie(w, a.cookieName(), raw, 30*24*3600)
-	http.Redirect(w, r, "/", 303)
+	a.signedIn(w, r)
 }
 func (a *App) join(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {

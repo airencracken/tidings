@@ -15,7 +15,7 @@ func TestAuthenticatorSignIn(t *testing.T) {
 	h := webHarness(t)
 	factortest.Run(t, factortest.Config{
 		Handler: h.app, Origin: "https://tidings.example.test",
-		Username: "alice", Password: testPassword, Home: "/",
+		Username: "alice", Password: testPassword, Home: signedInPath,
 	})
 }
 

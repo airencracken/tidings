@@ -5918,5 +5918,85 @@
     "after": "if s.isLinkedBadge(n, nil) {",
     "package": "./internal/reader",
     "run": "^TestAnIconBesideALinksWordsGoes$"
+  },
+  {
+    "name": "connections need the current password",
+    "file": "internal/reader/connect.go",
+    "before": "if err == nil && !confirmed {\n\t\treturn connect.Problem",
+    "after": "if err == nil && !confirmed && false {\n\t\treturn connect.Problem",
+    "package": "./internal/reader",
+    "run": "^TestConnectAsksForTheCurrentPassword$"
+  },
+  {
+    "name": "the approval form checks its session token",
+    "file": "internal/reader/connect.go",
+    "before": "return token.Equal(r.PostFormValue(\"csrf\"), formToken(a.sessionCookie(r)))",
+    "after": "return true",
+    "package": "./internal/reader",
+    "run": "^TestConnectContract$"
+  },
+  {
+    "name": "the approval page warns before replacing a token",
+    "file": "internal/reader/connect.go",
+    "before": "if active {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestConnectWarnsBeforeReplacingTheToken$"
+  },
+  {
+    "name": "the replacement warning is about the member's own token",
+    "file": "internal/reader/connect.go",
+    "before": "FROM reading_tokens WHERE user_id=?)\", m.ID)",
+    "after": "FROM reading_tokens WHERE user_id>=?)\", m.ID)",
+    "package": "./internal/reader",
+    "run": "^TestConnectWarnsBeforeReplacingTheToken$"
+  },
+  {
+    "name": "the demo cannot be connected",
+    "file": "internal/reader/connect.go",
+    "before": "if a.config.Demo {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestConnectIsRefusedInTheDemo$"
+  },
+  {
+    "name": "connection codes and tokens need a secure connection",
+    "file": "internal/reader/connect.go",
+    "before": "if carriesToken && !canReadOverTransport(r) {",
+    "after": "if false && carriesToken {",
+    "package": "./internal/reader",
+    "run": "^TestConnectServerRoutesNeedASecureConnection$"
+  },
+  {
+    "name": "ending a connection deletes only the presented token",
+    "file": "internal/reader/connect.go",
+    "before": "DELETE FROM reading_tokens WHERE digest=?",
+    "after": "DELETE FROM reading_tokens WHERE digest>=? OR 1",
+    "package": "./internal/reader",
+    "run": "^TestConnectEndNeedsTheWholeToken$"
+  },
+  {
+    "name": "an account suspended after approval gets no token",
+    "file": "internal/reader/reading_token.go",
+    "before": "WHERE id=? AND suspended=0 AND join_nonce IS NULL\n ON CONFLICT",
+    "after": "WHERE id=? AND join_nonce IS NULL\n ON CONFLICT",
+    "package": "./internal/reader",
+    "run": "^TestConnectRefusesAccountsThatCannotSignIn$"
+  },
+  {
+    "name": "a second factor returns to the approval page",
+    "file": "internal/reader/connect.go",
+    "before": "http.Redirect(w, r, a.connect.AfterSignIn(r, \"/\"), http.StatusSeeOther)",
+    "after": "http.Redirect(w, r, \"/\", http.StatusSeeOther)",
+    "package": "./internal/reader",
+    "run": "^TestSecondFactorReturnsToTheApprovalPage$"
+  },
+  {
+    "name": "sign-in finishes where a connection can resume",
+    "file": "internal/reader/two_factor.go",
+    "before": "\"Tidings\", signedInPath, twofactor",
+    "after": "\"Tidings\", \"/\", twofactor",
+    "package": "./internal/reader",
+    "run": "^TestSignInReturnsToTheApprovalPage$"
   }
 ]

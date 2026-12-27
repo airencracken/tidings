@@ -131,7 +131,10 @@ choose where the temporary copy goes.
 @node Reading shelf access
 @chapter Reading shelf access
 
-In Account, open Reading preferences and Connect your reading shelf to Overlook.
+To show a shelf in Overlook, press Connect there and allow it in Tidings with your current password.
+You have one reading token, so connecting replaces any token you already use.
+
+To copy a token yourself, open Reading preferences in Account, then Connect your reading shelf to Overlook.
 Enter your current password to create a read-only token, and share it with your private Overlook configuration.
 The token is shown once. Use the same page to replace or revoke it.
 Changing or resetting your password, or suspending your account, revokes it.

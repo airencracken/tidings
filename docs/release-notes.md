@@ -4,6 +4,19 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## Unreleased
+
+Connect Tidings to Overlook without copying a token. Press **Connect** in
+Overlook, check what it will be able to read, and allow it with your Tidings
+password. You have one reading token, so connecting replaces any token you
+already use; the approval page says so first. If you need to sign in on the
+way, Tidings brings you back to the approval page. You can still create a
+token by hand.
+
+For the person who runs the server: the connection needs HTTPS, or both apps
+on the same machine. If a proxy limits which paths reach Tidings, let
+`/connect` and `/connect/` through.
+
 ## 0.29.0
 
 Discover reaches past the directory. **See who a site reads** looks on a
