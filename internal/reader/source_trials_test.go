@@ -3,6 +3,7 @@
 package reader
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -391,8 +392,11 @@ func TestPollEndsTrials(t *testing.T) {
 		t.Fatal(got)
 	}
 	again := trialSource(t, h.store, 2, "again", time.Now().Add(-time.Minute))
+	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
-	go func() { defer close(done); h.app.Poll(t.Context(), time.Hour) }()
+	go func() { defer close(done); h.app.Poll(ctx, time.Hour) }()
+	// As the server does, stop polling before waiting for the work it started.
+	defer func() { cancel(); <-done }()
 	deadline := time.Now().Add(10 * time.Second)
 	for trialState(t, h.store, 2, again.ID) != "ended" {
 		if time.Now().After(deadline) {
@@ -400,7 +404,6 @@ func TestPollEndsTrials(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	_ = done // Poll stops with the test's context.
 }
 
 func TestTryingSourcesFromDiscover(t *testing.T) {
