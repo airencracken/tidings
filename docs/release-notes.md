@@ -4,7 +4,7 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
-## Unreleased
+## 0.30.0
 
 Connect Tidings to Overlook without copying a token. Press **Connect** in
 Overlook, check what it will be able to read, and allow it with your Tidings
@@ -85,6 +85,8 @@ Reading tokens now work when the HTTPS proxy is on another machine or in front
 of a container. List the proxy's address in `TIDINGS_TRUSTED_PROXIES`, which
 the example `docker-compose.yml` now passes on, and have it set
 `X-Forwarded-Proto`. Before, Tidings refused every reading token there.
+
+This release uses Comfylib 0.21.0.
 
 ## 0.29.0
 

@@ -8,7 +8,7 @@ require (
 	charm.land/ssh v0.4.3
 	charm.land/wish/v2 v2.0.6
 	codeberg.org/readeck/go-readability/v2 v2.1.3
-	github.com/airencracken/comfylib v0.20.1-0.20261228180531-d524343e1b54
+	github.com/airencracken/comfylib v0.21.0
 	github.com/airencracken/comfylib/oidc v0.1.1
 	github.com/charmbracelet/x/ansi v0.11.10
 	github.com/gofrs/flock v0.13.1

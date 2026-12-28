@@ -11,6 +11,6 @@ permissions:
   contents: read
 jobs:
   shared:
-    uses: airencracken/comfylib/.github/workflows/browser.yml@d524343e1b54ad8b50db757ccf0055add6cdf367 # v0.20.1-0.20261228180531-d524343e1b54
+    uses: airencracken/comfylib/.github/workflows/browser.yml@6b79f34cb99751258a1495c04edc1603749996c9 # v0.21.0
     with:
       source_ref: ${{ inputs.source_ref }}
