@@ -36,8 +36,10 @@ type fetchedArticle struct {
 	// for a page saved by its address. Title is set even when no story was
 	// found on the page.
 	Title, ImageURL, Address string
-	Partial                  bool
-	Words, DeclaredWords     int
+	// Date is the day the page says it was published; see pageDate.
+	Date                 string
+	Partial              bool
+	Words, DeclaredWords int
 }
 
 // partialShare is how much of the publisher's own word count must arrive
@@ -61,12 +63,16 @@ type declaredLength struct {
 	PartsMeasured bool
 	scripts, objs int
 	articles      []ldArticle
+	// Published is the main article's datePublished as written. With several
+	// articles and none at the page's address, whose date it is is unknown.
+	Published string
 }
 
 // ldArticle is one article object found in a page's structured data.
 type ldArticle struct {
 	words, bodyWords int
 	addresses        []string
+	published        string
 }
 
 // maxLengthScripts and maxLengthScriptBytes bound the structured data read
@@ -131,6 +137,9 @@ func readDeclaredLength(page []byte, address string) declaredLength {
 	}
 	if main := d.mainArticle(address); main != nil {
 		d.Words, d.BodyWords = main.words, main.bodyWords
+		if len(d.articles) == 1 || main.at(address) {
+			d.Published = main.published
+		}
 	}
 	d.articles = nil
 	return d
@@ -142,16 +151,20 @@ func (d *declaredLength) mainArticle(address string) *ldArticle {
 	if len(d.articles) == 0 {
 		return nil
 	}
-	if page := addressKey(address); page != "" {
+	if addressKey(address) != "" {
 		for i := range d.articles {
-			for _, a := range d.articles[i].addresses {
-				if addressKey(a) == page {
-					return &d.articles[i]
-				}
+			if d.articles[i].at(address) {
+				return &d.articles[i]
 			}
 		}
 	}
 	return &d.articles[0]
+}
+
+// at reports whether the article gives address as its own.
+func (a *ldArticle) at(address string) bool {
+	page := addressKey(address)
+	return page != "" && slices.ContainsFunc(a.addresses, func(own string) bool { return addressKey(own) == page })
 }
 
 // addressKey reduces an address to its host, without www., and path,
@@ -178,7 +191,7 @@ func (d *declaredLength) visit(v any, depth int) {
 		d.objs++
 		if isArticleType(v["@type"]) {
 			if len(d.articles) < maxLengthArticles {
-				d.articles = append(d.articles, ldArticle{words: jsonCount(v["wordCount"]), bodyWords: bodyWords(v["articleBody"]), addresses: ldAddresses(v)})
+				d.articles = append(d.articles, ldArticle{words: jsonCount(v["wordCount"]), bodyWords: bodyWords(v["articleBody"]), addresses: ldAddresses(v), published: ldDate(v["datePublished"])})
 			}
 			if jsonFalse(v["isAccessibleForFree"]) {
 				d.Paywalled = true

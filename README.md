@@ -482,8 +482,9 @@ few days, the next one covers them, up to a week. Nothing is emailed.
 **Save a web page**, next to your Saved shelf, takes the address of any public
 page. Tidings fetches it once, keeps the readable text on your Saved shelf and
 opens it. You can highlight, search, send, share, export and mark it read like
-any other story. Its source is the site's name, and its date is when you saved
-it.
+any other story. Its source is the site's name. It shows the day you saved
+it, which orders the shelf, and the day the page says it was published, if it
+says.
 
 If Tidings cannot read the page, because the site refuses, asks for a sign-in
 or sends a file, it saves the link and says why. **Get full story** tries again.

@@ -26,7 +26,8 @@ or create a new token.
 
 Save any web page. **Save a web page**, next to your Saved shelf, takes an
 address and keeps the page's readable text with your saved stories, where you
-can highlight, search, send, share and export it. If the site will not let
+can highlight, search, send, share and export it. It shows when you saved it
+and, if the page says, when it was published. If the site will not let
 Tidings read the page, the link is saved and Tidings says why. Other members
 cannot see that you saved it. A page you remove from Saved is deleted a day later, unless
 a highlight, a followed story, a working share link or someone you sent it to
@@ -37,7 +38,7 @@ iPhones.
 
 For the person who runs the server: this release upgrades the database to
 schema 32. Schema 31 records what each reading token was approved for; schema
-32 adds two columns and two indexes for saved web pages. Back up the
+32 adds three columns and two indexes for saved web pages. Back up the
 data directory first; older versions cannot open it afterward. They also refuse
 a personal export that contains saved web pages. The Content Security Policy
 now allows the app manifest at `/static/manifest.json`; if a proxy sets its own

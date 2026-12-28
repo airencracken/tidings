@@ -174,7 +174,7 @@ func (s *Store) addPage(ctx context.Context, uid int64, address, title string, p
 		Title: cmp.Or(cleanTitle(page.Title, savedPageTitle), cleanTitle(title, savedPageTitle), addressTitle(address)),
 		Body:  page.Text, BodyHTML: page.HTML, ImageURL: page.ImageURL, Published: now.Unix(),
 		Source: siteName(cmp.Or(page.Address, address)), Saved: true, FullStory: page.Text != "",
-		PartialStory: page.Partial, DeclaredWords: page.DeclaredWords,
+		PartialStory: page.Partial, DeclaredWords: page.DeclaredWords, PageDate: page.Date,
 	}, now)
 	if err != nil {
 		return 0, err
@@ -219,9 +219,9 @@ func insertPage(ctx context.Context, tx *sql.Tx, uid int64, address, key string,
 	if e.Saved {
 		dropped = 0
 	}
-	if err := tx.QueryRowContext(ctx, `INSERT INTO entries(feed_id,key,original_key,import_owner,title,url,body,body_html,image_url,published,site,dropped)
- SELECT f.id,?,?,u.id,?,?,?,?,?,?,?,? FROM feeds f JOIN users u ON u.id=? AND u.suspended=0 AND u.join_nonce IS NULL WHERE f.url=? RETURNING id`,
-		"page:"+rand.Text(), key, e.Title, address, e.Body, e.BodyHTML, e.ImageURL, e.Published, cmp.Or(e.Source, siteName(address)), dropped, uid, savedPagesURL).Scan(&id); err != nil {
+	if err := tx.QueryRowContext(ctx, `INSERT INTO entries(feed_id,key,original_key,import_owner,title,url,body,body_html,image_url,published,site,dropped,page_date)
+ SELECT f.id,?,?,u.id,?,?,?,?,?,?,?,?,? FROM feeds f JOIN users u ON u.id=? AND u.suspended=0 AND u.join_nonce IS NULL WHERE f.url=? RETURNING id`,
+		"page:"+rand.Text(), key, e.Title, address, e.Body, e.BodyHTML, e.ImageURL, e.Published, cmp.Or(e.Source, siteName(address)), dropped, e.PageDate, uid, savedPagesURL).Scan(&id); err != nil {
 		return 0, err
 	}
 	// The text is kept twice, as for a restored story: on the page, for
@@ -259,16 +259,18 @@ func restorePage(ctx context.Context, tx *sql.Tx, uid int64, e Entry, now time.T
 	if e.DeclaredWords < 0 || e.DeclaredWords > 500000 {
 		e.DeclaredWords = 0
 	}
+	e.PageDate = pageDay(e.PageDate, now)
 	_, err = insertPage(ctx, tx, uid, address, e.Key, e, now)
 	return err
 }
 
 // updatePage gives a member's own saved page the text just fetched for it,
-// and a title if it only had its link.
+// a title if it only had its link, and the page's date if it gives one.
 func updatePage(ctx context.Context, tx *sql.Tx, uid, id int64, a fetchedArticle) error {
 	_, err := tx.ExecContext(ctx, `UPDATE entries SET title=CASE WHEN body='' AND ?1<>'' THEN ?1 ELSE title END,
- image_url=CASE WHEN image_url='' THEN ?2 ELSE image_url END,body=?3,body_html=?4 WHERE id=?5 AND import_owner=?6 AND site<>''`,
-		cleanTitle(a.Title, savedPageTitle), a.ImageURL, a.Text, a.HTML, id, uid)
+ image_url=CASE WHEN image_url='' THEN ?2 ELSE image_url END,body=?3,body_html=?4,
+ page_date=CASE WHEN ?7<>'' THEN ?7 ELSE page_date END WHERE id=?5 AND import_owner=?6 AND site<>''`,
+		cleanTitle(a.Title, savedPageTitle), a.ImageURL, a.Text, a.HTML, id, uid, a.Date)
 	return err
 }
 
@@ -406,7 +408,7 @@ func (a *App) openReadablePage(w http.ResponseWriter, r *http.Request, uid int64
 }
 
 // fetchPage reads a page to save. problem names why only its link can be
-// kept; the page may still have given its title. Neither the log nor the
+// kept; the page may still have given its title and date. Neither the log nor the
 // record of sites that refuse full stories, which other members' pages
 // reflect, learns which site it was.
 func (a *App) fetchPage(ctx context.Context, address string) (article fetchedArticle, problem string) {
@@ -425,7 +427,7 @@ func (a *App) fetchPage(ctx context.Context, address string) (article fetchedArt
 	}
 	_, reason, status := articleFailure(err)
 	slog.Warn("saved page could not be read", "reason", reason, "upstream_status", status)
-	return fetchedArticle{Title: article.Title}, pageProblem(reason, status)
+	return fetchedArticle{Title: article.Title, Date: article.Date}, pageProblem(reason, status)
 }
 
 // pageProblem is the notice for a page Tidings could not read.
