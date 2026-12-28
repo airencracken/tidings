@@ -63,6 +63,9 @@ type Entry struct {
 	// SavedPage marks a web page a member saved by its address, not a story
 	// from a feed.
 	SavedPage bool `json:"-"`
+	// PageDate is the day a saved page says it was published, as
+	// 2006-01-02. Published is when it was saved.
+	PageDate string `json:"page_date,omitempty"`
 	// AudioURL, AudioType and AudioDuration describe a podcast episode the
 	// feed attached. Members' browsers play it from the publisher.
 	AudioURL      string `json:"-"`

@@ -4458,8 +4458,8 @@
   {
     "name": "declared length comes from the page's own article",
     "file": "internal/reader/article_partial.go",
-    "before": "if addressKey(a) == page {",
-    "after": "if addressKey(a) != page {",
+    "before": "if d.articles[i].at(address) {",
+    "after": "if false {",
     "package": "./internal/reader",
     "run": "^TestReadDeclaredLengthUsesTheMainArticle$"
   },
@@ -6546,8 +6546,8 @@
   {
     "name": "a share page does not date a saved page",
     "file": "internal/reader/share_links_web.go",
-    "before": "e.Published > 0 && !e.SavedPage",
-    "after": "e.Published > 0",
+    "before": "\tif e.SavedPage {\n\t\tcard.Date, _ = time.Parse(time.DateOnly, e.PageDate)\n\t} else if",
+    "after": "\tif",
     "package": "./internal/reader",
     "run": "^TestSavedPageWorksLikeAnyStory$"
   },
@@ -6702,5 +6702,101 @@
     "after": "",
     "package": "./internal/reader",
     "run": "^TestSharedAPIPrivacy$"
+  },
+  {
+    "name": "a page's date may be in the future",
+    "file": "internal/reader/page_date.go",
+    "before": "|| day.After(latest)",
+    "after": "|| false && day.After(latest)",
+    "package": "./internal/reader",
+    "run": "^TestPageDay$"
+  },
+  {
+    "name": "a page's date may be a stand-in",
+    "file": "internal/reader/page_date.go",
+    "before": " || day.Unix() == 0",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestPageDay$"
+  },
+  {
+    "name": "the furthest clock is not allowed for",
+    "file": "internal/reader/page_date.go",
+    "before": "now.UTC().Add(14 * time.Hour)",
+    "after": "now.UTC()",
+    "package": "./internal/reader",
+    "run": "^TestPageDay$"
+  },
+  {
+    "name": "a page's date may be from any year",
+    "file": "internal/reader/page_date.go",
+    "before": "day.Year() < oldestPage",
+    "after": "day.Year() < 0",
+    "package": "./internal/reader",
+    "run": "^TestPageDay$"
+  },
+  {
+    "name": "text after a date is ignored",
+    "file": "internal/reader/page_date.go",
+    "before": ":?\\d{2})?)?$`",
+    "after": ":?\\d{2})?)?`",
+    "package": "./internal/reader",
+    "run": "^TestPageDay$"
+  },
+  {
+    "name": "related stories' dates are used",
+    "file": "internal/reader/page_date.go",
+    "before": "\t\treturn \"\"\n\t}\n\treturn marked",
+    "after": "\t}\n\treturn marked",
+    "package": "./internal/reader",
+    "run": "^TestPageDateSources$"
+  },
+  {
+    "name": "a related article's date is used",
+    "file": "internal/reader/article_partial.go",
+    "before": "len(d.articles) == 1 || main.at(address)",
+    "after": "true",
+    "package": "./internal/reader",
+    "run": "^TestPageDateSources$"
+  },
+  {
+    "name": "the page's own address does not find its date",
+    "file": "internal/reader/article_partial.go",
+    "before": "len(d.articles) == 1 || main.at(address)",
+    "after": "len(d.articles) == 1",
+    "package": "./internal/reader",
+    "run": "^TestPageDateSources$"
+  },
+  {
+    "name": "structured data's date is not read",
+    "file": "internal/reader/article_partial.go",
+    "before": ", published: ldDate(v[\"datePublished\"])",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestPageDateSources$"
+  },
+  {
+    "name": "a page without text loses its date",
+    "file": "internal/reader/save_page.go",
+    "before": "fetchedArticle{Title: article.Title, Date: article.Date}",
+    "after": "fetchedArticle{Title: article.Title}",
+    "package": "./internal/reader",
+    "run": "^TestLinkOnlyPageKeepsItsDate$"
+  },
+  {
+    "name": "fetching again erases the date",
+    "file": "internal/reader/save_page.go",
+    "before": "page_date=CASE WHEN ?7<>'' THEN ?7 ELSE page_date END",
+    "after": "page_date=?7",
+    "package": "./internal/reader",
+    "run": "^TestGetFullStoryFillsInTheDate$"
+  },
+  {
+    "name": "an imported date is not checked",
+    "file": "internal/reader/save_page.go",
+    "before": "\te.PageDate = pageDay(e.PageDate, now)\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestPageDateSurvivesExportAndIsChecked$"
   }
 ]

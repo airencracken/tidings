@@ -136,8 +136,11 @@ func (a *App) shareCard(ctx context.Context, link sharelink.Link, token string, 
 		Action: sharelink.Action{Label: "Read the original article", URL: e.URL, External: true},
 	}
 	// A saved page's date is when it was saved, which is not the visitor's
-	// business and would read as when it was written.
-	if e.Published > 0 && !e.SavedPage {
+	// business and would read as when it was written. The day the page itself
+	// gives is shown instead, in UTC, which is how the card writes dates.
+	if e.SavedPage {
+		card.Date, _ = time.Parse(time.DateOnly, e.PageDate)
+	} else if e.Published > 0 {
 		card.Date = time.Unix(e.Published, 0)
 	}
 	if text {

@@ -957,7 +957,7 @@ func TestSavedPagesMigrationFromSchema31(t *testing.T) {
 	if _, err := s.DB.Exec(`INSERT INTO users(id,username,password) VALUES(2,'alice','x'); INSERT INTO feeds(id,url,title) VALUES(1,'https://example.org/feed','Feed');
 INSERT INTO entries(id,feed_id,key,title,url,body,published,import_owner,original_key) VALUES(1,1,'a','Restored','https://example.org/a','x',1,2,'a'),(2,1,'b','Restored twice','https://example.org/a','x',1,2,'b');
 INSERT INTO states(user_id,entry_id,saved) VALUES(2,1,1);
-DROP INDEX entries_saved_pages; DROP INDEX entries_dropped_pages; ALTER TABLE entries DROP COLUMN site; ALTER TABLE entries DROP COLUMN dropped; PRAGMA user_version=31`); err != nil {
+DROP INDEX entries_saved_pages; DROP INDEX entries_dropped_pages; ALTER TABLE entries DROP COLUMN site; ALTER TABLE entries DROP COLUMN dropped; ALTER TABLE entries DROP COLUMN page_date; PRAGMA user_version=31`); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {
@@ -968,7 +968,7 @@ DROP INDEX entries_saved_pages; DROP INDEX entries_dropped_pages; ALTER TABLE en
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := pageCount(t, s, `SELECT count(*) FROM entries WHERE site='' AND dropped=0`); n != 2 || pageCount(t, s, "PRAGMA user_version") != currentSchema {
+		if n := pageCount(t, s, `SELECT count(*) FROM entries WHERE site='' AND dropped=0 AND page_date=''`); n != 2 || pageCount(t, s, "PRAGMA user_version") != currentSchema {
 			t.Fatalf("%d stories migrated", n)
 		}
 		if e, err := s.Entry(t.Context(), 2, 1); err != nil || e.SavedPage || e.Source != "Feed" {

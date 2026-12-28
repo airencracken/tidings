@@ -1374,6 +1374,30 @@ db.commit()
   assert.ok(await saving.evaluate(() => document.documentElement.scrollWidth<=innerWidth),'a saved link overflows on a phone');
   await saving.getByRole('button',{name:'Remove from saved'}).click();
   await saving.getByText('This page is off your Saved shelf.').waitFor();
+  // A page that says when it was published shows that beside when it was
+  // saved. Only a restored export can bring one in here.
+  const dated={version:1,username:'x',group_optin:false,feeds:[],feed_groups:[],
+    story_sources:[{id:9,url:'tidings:saved-pages',title:'Saved pages',category:'',checked:0,group:false,tags:[]}],
+    stories:[{id:1,feed_id:9,key:'https://garden.example.org/pruning',title:'How to prune an old pear tree',url:'https://garden.example.org/pruning',
+      body:'Work in late winter, while the buds are tight.',body_html:'<p>Work in late winter, while the buds are tight.</p>',published:Math.floor(Date.now()/1000),
+      page_date:'2009-03-05',read:false,saved:true,full_story:true,source:'garden.example.org',category:''}]};
+  await saving.goto(origin+'/account');
+  await saving.locator('input[name="reading_data"]').setInputFiles({name:'reading.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(dated))});
+  await saving.locator('form:has(input[name="reading_data"]) input[name="confirm"]').check();
+  await saving.locator('form:has(input[name="reading_data"]) button').click();
+  await saving.waitForLoadState();
+  for(const width of [390,1280]){
+    await saving.setViewportSize({width,height:844});
+    await saving.goto(origin+'/?view=saved');
+    const row=saving.locator('article',{hasText:'How to prune an old pear tree'});
+    assert.match(await row.innerText(),/Published Mar 5, 2009\s+Saved /);
+    assert.ok(await saving.evaluate(() => document.documentElement.scrollWidth<=innerWidth),'a dated row overflows');
+    if(screenshotDir) await saving.screenshot({path:path.join(screenshotDir,`dated-shelf-${width}.png`)});
+    await row.getByRole('heading').getByRole('link').click();
+    await saving.locator('time[datetime="2009-03-05"]').waitFor();
+    assert.ok(await saving.evaluate(() => document.documentElement.scrollWidth<=innerWidth),'a dated page overflows');
+    if(screenshotDir) await saving.screenshot({path:path.join(screenshotDir,`dated-story-${width}.png`)});
+  }
   const devtools=await saveContext.newCDPSession(saving);
   assert.deepEqual((await devtools.send('Page.getAppManifest')).errors,[],'the browser rejects the app manifest');
   await saveContext.close();

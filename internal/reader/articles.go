@@ -69,7 +69,8 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	if err != nil {
 		return fetchedArticle{}, err
 	}
-	out := fetchedArticle{Title: pageTitle(page)}
+	declared := readDeclaredLength(data, res.Request.URL.String())
+	out := fetchedArticle{Title: pageTitle(page), Date: pageDate(page, declared.Published, time.Now())}
 	rich, about, err := readArticle(page, res.Request.URL)
 	if err != nil {
 		return out, err
@@ -93,7 +94,6 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	if strings.TrimSpace(text) == "" {
 		return out, errArticleEmpty
 	}
-	declared := readDeclaredLength(data, res.Request.URL.String())
 	declared.measureParts(page)
 	words := storyWords(text)
 	partial := isPartial(words, declared)
