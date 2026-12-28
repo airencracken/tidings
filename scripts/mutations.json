@@ -5962,7 +5962,7 @@
   {
     "name": "connection codes and tokens need a secure connection",
     "file": "internal/reader/connect.go",
-    "before": "if carriesToken && !canReadOverTransport(r) {",
+    "before": "if carriesToken && !a.secureTransport(r) {",
     "after": "if false && carriesToken {",
     "package": "./internal/reader",
     "run": "^TestConnectServerRoutesNeedASecureConnection$"
@@ -5981,7 +5981,7 @@
     "before": "WHERE id=? AND suspended=0 AND join_nonce IS NULL\n ON CONFLICT",
     "after": "WHERE id=? AND join_nonce IS NULL\n ON CONFLICT",
     "package": "./internal/reader",
-    "run": "^TestConnectRefusesAccountsThatCannotSignIn$"
+    "run": "^TestConnectMintRefusesASuspendedAccount$"
   },
   {
     "name": "a second factor returns to the approval page",
@@ -5998,5 +5998,61 @@
     "after": "\"Tidings\", \"/\", twofactor",
     "package": "./internal/reader",
     "run": "^TestSignInReturnsToTheApprovalPage$"
+  },
+  {
+    "name": "a password reset ends a waiting approval",
+    "file": "internal/reader/connect.go",
+    "before": "\"SELECT password||':'||suspended FROM",
+    "after": "\"SELECT id||':'||suspended FROM",
+    "package": "./internal/reader",
+    "run": "^TestConnectContract$"
+  },
+  {
+    "name": "suspension ends a waiting approval",
+    "file": "internal/reader/connect.go",
+    "before": "password||':'||suspended",
+    "after": "password||':'",
+    "package": "./internal/reader",
+    "run": "^TestReadingTokenStampFollowsRevocation$"
+  },
+  {
+    "name": "the stamp never shows the password hash",
+    "file": "internal/reader/connect.go",
+    "before": "return token.Hash(credentials), err",
+    "after": "return credentials, err",
+    "package": "./internal/reader",
+    "run": "^TestReadingTokenStampFollowsRevocation$"
+  },
+  {
+    "name": "the approval page is blocked on an insecure connection",
+    "file": "internal/reader/connect.go",
+    "before": "if !a.secureTransport(r) {\n\t\treturn connect.Prompt",
+    "after": "if false {\n\t\treturn connect.Prompt",
+    "package": "./internal/reader",
+    "run": "^TestSecureTransportBelievesOnlyTrustedProxies$"
+  },
+  {
+    "name": "only a trusted proxy can say a connection is secure",
+    "file": "internal/reader/reading_token.go",
+    "before": "if !a.config.TrustedProxies.ForwardedHTTPS(r) {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestSecureTransportBelievesOnlyTrustedProxies$"
+  },
+  {
+    "name": "mixed forwarded protocols are refused",
+    "file": "internal/reader/reading_token.go",
+    "before": "if !strings.EqualFold(strings.TrimSpace(value), \"https\") {",
+    "after": "if value == \"none\" {",
+    "package": "./internal/reader",
+    "run": "^TestSecureTransportBelievesOnlyTrustedProxies$"
+  },
+  {
+    "name": "the reading shelf needs a secure connection",
+    "file": "internal/reader/token_api.go",
+    "before": "if !a.secureTransport(r) ||",
+    "after": "if",
+    "package": "./internal/reader",
+    "run": "^TestSecureTransportBelievesOnlyTrustedProxies$"
   }
 ]

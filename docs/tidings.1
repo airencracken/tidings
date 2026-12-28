@@ -75,6 +75,8 @@ Use \-\-scratch\-dir DIRECTORY to choose where the temporary copy goes.
 .SH "READING SHELF ACCESS"
 To show a shelf in Overlook, press Connect there and allow it in Tidings with your current password.
 You have one reading token, so connecting replaces any token you already use.
+If your proxy runs on another machine or in front of a container, list its address in TIDINGS_TRUSTED_PROXIES and have it set X-Forwarded-Proto to https.
+Otherwise Tidings cannot tell that the connection is secure and refuses reading tokens and connections.
 .PP
 To copy a token yourself, open Reading preferences in Account, then Connect your reading shelf to Overlook.
 Enter your current password to create a read-only token, and share it with your private Overlook configuration.

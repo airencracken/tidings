@@ -122,6 +122,7 @@ type readingShelf struct {
 // sharedShelfAPI is the reading-shelf name for From your people.
 const sharedShelfAPI = "shared"
 
+// canReadOverTransport reports whether r came over TLS or from this machine.
 func canReadOverTransport(r *http.Request) bool {
 	if r.TLS != nil {
 		return true
@@ -132,6 +133,25 @@ func canReadOverTransport(r *http.Request) bool {
 	}
 	addr, err := netip.ParseAddr(host)
 	return err == nil && addr.Unmap().IsLoopback()
+}
+
+// secureTransport reports whether nobody on the way could read a reading
+// token sent with r: HTTPS, this machine, or a trusted proxy that says the
+// visitor used HTTPS. A proxy's header counts only if every value in it is
+// https, so one a visitor sent along with the proxy's own is refused.
+func (a *App) secureTransport(r *http.Request) bool {
+	if canReadOverTransport(r) {
+		return true
+	}
+	if !a.config.TrustedProxies.ForwardedHTTPS(r) {
+		return false
+	}
+	for value := range strings.SplitSeq(strings.Join(r.Header.Values("X-Forwarded-Proto"), ","), ",") {
+		if !strings.EqualFold(strings.TrimSpace(value), "https") {
+			return false
+		}
+	}
+	return true
 }
 
 func readingShelfParameters(raw string) (string, int, error) {

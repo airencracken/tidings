@@ -33,6 +33,12 @@ are under `deploy/`, and `tidings proxy-config caddy --domain YOUR_DOMAIN`
 prints one for your domain. Terminate TLS at the proxy and keep the Tidings
 listener private. Containers listen on port 8080 inside the container.
 
+Reading tokens and Overlook connections need a secure connection. When the
+proxy reaches Tidings from an address other than loopback, Tidings accepts them
+only if that address is in `TIDINGS_TRUSTED_PROXIES` and the proxy sets
+`X-Forwarded-Proto` to `https`, replacing any value the visitor sent. The
+example configurations do this.
+
 ## Configuration files
 
 systemd reads `/etc/tidings/tidings.env`; OpenRC reads `/etc/conf.d/tidings`.

@@ -103,9 +103,9 @@ func refuseReadingToken(w http.ResponseWriter, _ *http.Request, refusal apiscope
 
 // serveTokenAPI authenticates a reading token and hands the request to the
 // scoped router, which refuses it unless the token holds the route's scope.
-// Tokens are accepted only over HTTPS or from this machine.
+// secureTransport says where tokens are accepted from.
 func (a *App) serveTokenAPI(w http.ResponseWriter, r *http.Request) {
-	if !canReadOverTransport(r) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+	if !a.secureTransport(r) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 		http.Error(w, "Use a secure connection for the reading shelf.", http.StatusForbidden)
 		return
 	}

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/airencracken/comfylib/clientip"
 	"github.com/airencracken/comfylib/connect"
 	"github.com/airencracken/comfylib/connect/connecttest"
 	"github.com/airencracken/comfylib/totp"
@@ -148,6 +149,12 @@ func TestConnectContract(t *testing.T) {
 	connecttest.Check(t, connecttest.App{
 		ID: "tidings", URL: b.base, Member: b.client, Username: "alice", Password: testPassword,
 		ReadPath: shelfAPI + "?shelf=unread", SignIn: "/login",
+		ChangePassword: func(t *testing.T) {
+			// What "tidings set-password" does, from another process.
+			if err := h.store.ResetPassword(t.Context(), "alice", "a new quiet morning"); err != nil {
+				t.Fatal(err)
+			}
+		},
 	})
 	if n := readingTokens(t, h); n != 0 {
 		t.Fatalf("%d reading tokens left behind", n)
@@ -224,20 +231,20 @@ func TestConnectAsksForTheCurrentPassword(t *testing.T) {
 
 func TestConnectRefusesAccountsThatCannotSignIn(t *testing.T) {
 	t.Parallel()
-	for name, change := range map[string]string{
-		"suspended": "UPDATE users SET suspended=1 WHERE id=2",
-		"pending":   "UPDATE users SET join_nonce=printf('%032d',0) WHERE id=2",
+	for name, test := range map[string]struct{ change, says string }{
+		"suspended": {"UPDATE users SET suspended=1 WHERE id=2", "expired"},
+		"pending":   {"UPDATE users SET join_nonce=printf('%032d',0) WHERE id=2", "can no longer sign in"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := webHarness(t)
 			b := newConnectBrowser(t, h, 2)
 			flow, code := b.approve()
-			if _, err := h.store.DB.Exec(change); err != nil {
+			if _, err := h.store.DB.Exec(test.change); err != nil {
 				t.Fatal(err)
 			}
 			var problem connect.Problem
-			if _, err := (connect.Client{}).Exchange(t.Context(), flow, code); !errors.As(err, &problem) || !strings.Contains(problem.Error(), "can no longer sign in") {
+			if _, err := (connect.Client{}).Exchange(t.Context(), flow, code); !errors.As(err, &problem) || !strings.Contains(problem.Error(), test.says) {
 				t.Errorf("exchange returned %v", err)
 			}
 			if got := b.do(http.MethodGet, b.ask(&connect.Flows{}), nil); got.location != "/login" {
@@ -247,6 +254,67 @@ func TestConnectRefusesAccountsThatCannotSignIn(t *testing.T) {
 				t.Errorf("%d reading tokens", n)
 			}
 		})
+	}
+}
+
+// Mint refuses on its own too, whatever the stamp said a moment earlier.
+func TestConnectMintRefusesASuspendedAccount(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	if _, err := h.store.DB.Exec("UPDATE users SET suspended=1 WHERE id=2"); err != nil {
+		t.Fatal(err)
+	}
+	var problem connect.Problem
+	if _, key, err := h.store.connectReadingToken(t.Context(), 2, ""); key != "" || !errors.As(err, &problem) {
+		t.Errorf("made %d characters of token, %v", len(key), err)
+	}
+	if n := readingTokens(t, h); n != 0 {
+		t.Errorf("%d reading tokens", n)
+	}
+}
+
+func TestReadingTokenStampFollowsRevocation(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	stamp := func(member int64) string {
+		t.Helper()
+		got, err := h.store.readingTokenStamp(t.Context(), member)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	first, other := stamp(2), stamp(3)
+	if _, err := h.store.replaceReadingToken(t.Context(), 2, newReadingTokenGrant()); err != nil {
+		t.Fatal(err)
+	}
+	if stamp(2) != first {
+		t.Error("making a token changed the stamp")
+	}
+	var hash string
+	if err := h.store.DB.QueryRow("SELECT password FROM users WHERE id=2").Scan(&hash); err != nil || strings.Contains(first, hash) {
+		t.Errorf("the stamp shows the password hash, %v", err)
+	}
+	if _, err := h.store.DB.Exec("UPDATE users SET suspended=1 WHERE id=2"); err != nil {
+		t.Fatal(err)
+	}
+	if stamp(2) == first {
+		t.Error("suspension kept the stamp")
+	}
+	if _, err := h.store.DB.Exec("UPDATE users SET suspended=0 WHERE id=2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.SetPassword(t.Context(), "alice", testPassword); err != nil {
+		t.Fatal(err)
+	}
+	if stamp(2) == first {
+		t.Error("a password change kept the stamp")
+	}
+	if stamp(3) != other {
+		t.Error("another member's stamp changed")
+	}
+	if _, err := h.store.readingTokenStamp(t.Context(), 999); err == nil {
+		t.Error("stamped a missing account")
 	}
 }
 
@@ -297,6 +365,84 @@ func TestConnectServerRoutesNeedASecureConnection(t *testing.T) {
 	}
 	if w := shelfRequest(h, http.MethodPost, "https://tidings.example.test"+connect.EndPath, raw, "198.51.100.4:1234"); w.Code != http.StatusNoContent {
 		t.Fatalf("end over HTTPS: %d", w.Code)
+	}
+}
+
+func TestSecureTransportBelievesOnlyTrustedProxies(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	trusted, err := clientip.ParseTrusted("172.18.0.1, 2001:db8::1", "TIDINGS_TRUSTED_PROXIES")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.app.config.TrustedProxies = clientip.Resolver{Trusted: trusted}
+	raw, err := h.store.replaceReadingToken(t.Context(), 2, newReadingTokenGrant())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const proxy, stranger = "172.18.0.1:4000", "198.51.100.4:4000"
+	for _, test := range []struct {
+		name, peer string
+		proto      []string
+		secure     bool
+	}{
+		{"trusted proxy", proxy, []string{"https"}, true},
+		{"trusted proxy in capitals", proxy, []string{" HTTPS "}, true},
+		{"IPv6 proxy", "[2001:db8::1]:4000", []string{"https"}, true},
+		{"IPv4-mapped proxy", "[::ffff:172.18.0.1]:4000", []string{"https"}, true},
+		{"every value https", proxy, []string{"https, https", "https"}, true},
+		{"this machine", "127.0.0.1:4000", nil, true},
+		{"spoofed", stranger, []string{"https"}, false},
+		{"spoofed from a mapped address", "[::ffff:198.51.100.4]:4000", []string{"https"}, false},
+		{"a neighbor of the proxy", "172.18.0.2:4000", []string{"https"}, false},
+		{"no header", proxy, nil, false},
+		{"plain HTTP", proxy, []string{"http"}, false},
+		{"empty", proxy, []string{""}, false},
+		{"visitor's http kept", proxy, []string{"http, https"}, false},
+		{"visitor's https kept", proxy, []string{"https, http"}, false},
+		{"repeated and mixed", proxy, []string{"http", "https"}, false},
+		{"repeated and mixed the other way", proxy, []string{"https", "http"}, false},
+		{"empty entry", proxy, []string{"https,,https"}, false},
+		{"trailing comma", proxy, []string{"https,"}, false},
+		{"not a scheme", proxy, []string{"https;http"}, false},
+		{"no peer", "", []string{"https"}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			send := func(method, path, authorization string) *httptest.ResponseRecorder {
+				r := httptest.NewRequest(method, path, nil)
+				r.RemoteAddr = test.peer
+				r.Header["X-Forwarded-Proto"] = test.proto
+				// Claims in other headers never count.
+				r.Header.Set("Forwarded", "proto=https")
+				r.Header.Set("X-Forwarded-For", "127.0.0.1")
+				if authorization != "" {
+					r.Header.Set("Authorization", "Bearer "+authorization)
+				}
+				r.AddCookie(&http.Cookie{Name: h.app.cookieName(), Value: h.tokens[2]})
+				w := httptest.NewRecorder()
+				h.app.ServeHTTP(w, r)
+				return w
+			}
+			shelf, end := http.StatusForbidden, http.StatusForbidden
+			if test.secure {
+				shelf, end = http.StatusOK, http.StatusNoContent
+			}
+			if w := send(http.MethodGet, shelfAPI+"?shelf=unread", raw); w.Code != shelf {
+				t.Errorf("reading shelf: %d, want %d", w.Code, shelf)
+			}
+			// A token nobody has, so the real one stays for the next case.
+			if w := send(http.MethodPost, connect.EndPath, raw+"0"); w.Code != end {
+				t.Errorf("end: %d, want %d", w.Code, end)
+			}
+			target, err := (&connect.Flows{}).Begin("me", "overlook", "tidings", "https://tidings.example.test", connecttest.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := send(http.MethodGet, strings.TrimPrefix(target, "https://tidings.example.test"), "")
+			if offers := strings.Contains(w.Body.String(), `value="allow"`); w.Code != http.StatusOK || offers != test.secure || strings.Contains(w.Body.String(), "TIDINGS_TRUSTED_PROXIES") == test.secure {
+				t.Errorf("approval page: %d, offers Allow %t, want %t", w.Code, offers, test.secure)
+			}
+		})
 	}
 }
 

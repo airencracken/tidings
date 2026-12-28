@@ -13,9 +13,14 @@ already use; the approval page says so first. If you need to sign in on the
 way, Tidings brings you back to the approval page. You can still create a
 token by hand.
 
-For the person who runs the server: the connection needs HTTPS, or both apps
+For the person who runs the server: connecting needs HTTPS, or both apps
 on the same machine. If a proxy limits which paths reach Tidings, let
 `/connect` and `/connect/` through.
+
+Reading tokens now work when the HTTPS proxy is on another machine or in front
+of a container. List the proxy's address in `TIDINGS_TRUSTED_PROXIES`, which
+the example `docker-compose.yml` now passes on, and have it set
+`X-Forwarded-Proto`. Before, Tidings refused every reading token there.
 
 ## 0.29.0
 

@@ -274,8 +274,8 @@ returns to the story’s position in that list.
 To show your Unread or Saved shelf in Overlook, press **Connect** in Overlook
 and allow it in Tidings with your current password. Nothing needs copying.
 You have one reading token, so connecting replaces any token you already use,
-and the approval page says so first. The connection needs HTTPS unless both
-apps run on the same machine. If a proxy limits which paths reach Tidings, let
+and the approval page says so first. Connecting needs a
+secure connection, as described below. If a proxy limits which paths reach Tidings, let
 `/connect` and `/connect/` through.
 
 To copy a token yourself, open **Account → Reading
@@ -292,6 +292,11 @@ token the endpoint answers 401 with `WWW-Authenticate: Bearer realm="Tidings
 reading shelf"`; a token Tidings does not recognize adds
 `error="invalid_token"`, and a token lacking a route's scope gets 403 with
 `error="insufficient_scope"` and the scope it needs.
+
+Tidings accepts a reading token only over a secure connection: HTTPS, a
+request from the same machine, or a proxy listed in `TIDINGS_TRUSTED_PROXIES`
+whose `X-Forwarded-Proto` header says `https`. The header is ignored from any
+other address, and refused if any value in it is not `https`.
 
 The read-only endpoint accepts a bearer token and returns JSON. Choose
 `shelf=unread`, `shelf=saved` or `shelf=shared` (From your people, where `read`

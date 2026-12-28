@@ -34,6 +34,7 @@ func (a *App) newConnect() (*connect.Provider, error) {
 		Prompt:  a.connectPrompt,
 		Confirm: a.connectConfirm,
 		Mint:    a.Store.connectReadingToken,
+		Stamp:   a.Store.readingTokenStamp,
 		End:     a.Store.endReadingToken,
 		SignIn:  "/login",
 		Cookie:  "tidings",
@@ -53,10 +54,10 @@ func (a *App) newConnect() (*connect.Provider, error) {
 
 // serveConnect runs the approval page and the two server-to-server routes.
 // Those carry a code or a reading token, so they keep the reading-shelf API's
-// rule: HTTPS, or this machine.
+// rule about secure connections.
 func (a *App) serveConnect(w http.ResponseWriter, r *http.Request) {
 	carriesToken := r.URL.Path == connect.TokenPath || r.URL.Path == connect.EndPath
-	if carriesToken && !canReadOverTransport(r) {
+	if carriesToken && !a.secureTransport(r) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		_ = json.NewEncoder(w).Encode(map[string]string{ // the client went away; nothing to do
@@ -94,6 +95,9 @@ func (a *App) connectPrompt(r *http.Request, m connect.Member) (connect.Prompt, 
 	if a.config.Demo {
 		return connect.Prompt{Blocked: "This demo cannot be connected to other apps."}, nil
 	}
+	if !a.secureTransport(r) {
+		return connect.Prompt{Blocked: "Tidings cannot tell that this connection is secure, so it cannot be connected. Whoever runs Tidings needs to serve it over HTTPS and list its proxy in TIDINGS_TRUSTED_PROXIES."}, nil
+	}
 	prompt := connect.Prompt{Password: true}
 	var active bool
 	err := a.Store.DB.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM reading_tokens WHERE user_id=?)", m.ID).Scan(&active)
@@ -124,6 +128,14 @@ func (s *Store) connectReadingToken(ctx context.Context, user int64, _ string) (
 	var username string
 	err = s.DB.QueryRowContext(ctx, "SELECT username FROM users WHERE id=?", user).Scan(&username)
 	return username, raw, err
+}
+
+// readingTokenStamp changes with the password and with suspension, the two
+// changes that revoke a member's reading token.
+func (s *Store) readingTokenStamp(ctx context.Context, user int64) (string, error) {
+	var credentials string
+	err := s.DB.QueryRowContext(ctx, "SELECT password||':'||suspended FROM users WHERE id=?", user).Scan(&credentials)
+	return token.Hash(credentials), err
 }
 
 // endReadingToken deletes the reading token it is given, if there is one.
