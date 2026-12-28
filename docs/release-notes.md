@@ -14,7 +14,9 @@ way, Tidings brings you back to the approval page. You can still create a
 token by hand.
 
 For the person who runs the server: connecting needs HTTPS, or both apps
-on the same machine. If a proxy limits which paths reach Tidings, let
+on the same machine. `TIDINGS_HOME_HTTP=true` also allows plain HTTP at private
+IP addresses, unencrypted, and can list names and other ranges; it is off by default. See
+[plain HTTP on a home network](deployment.md#plain-http-on-a-home-network). If a proxy limits which paths reach Tidings, let
 `/connect` and `/connect/` through.
 
 Reading tokens now work when the HTTPS proxy is on another machine or in front

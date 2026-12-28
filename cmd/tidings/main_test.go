@@ -69,6 +69,32 @@ func TestCommandsAndConfiguration(t *testing.T) {
 	}
 }
 
+// The bad proxy list stops the server just after the checks under test.
+func TestHomeHTTPLetsTidingsListen(t *testing.T) {
+	args := os.Args
+	t.Cleanup(func() { os.Args = args })
+	os.Args = []string{"tidings", "serve"}
+	t.Setenv("TIDINGS_ADDR", "0.0.0.0:8085")
+	t.Setenv("TIDINGS_SECURE_COOKIES", "")
+	t.Setenv("TIDINGS_TRUSTED_PROXIES", "stop here")
+	for _, test := range []struct{ home, base, says string }{
+		{"", "http://192.168.1.20:8085", "TIDINGS_BASE_URL"},
+		{"false", "http://192.168.1.20:8085", "TIDINGS_BASE_URL"},
+		{"yes", "http://192.168.1.20:8085", "TIDINGS_HOME_HTTP must be true or false"},
+		{"nas.local", "http://nas.local:8085", "stop here"},
+		{"true", "", "beyond loopback"},
+		{"true", "http://nas.local:8085", "TIDINGS_BASE_URL"},
+		{"true", "http://192.168.1.20:8085", "stop here"},
+	} {
+		t.Setenv("TIDINGS_DATA_DIR", filepath.Join(t.TempDir(), "data"))
+		t.Setenv("TIDINGS_HOME_HTTP", test.home)
+		t.Setenv("TIDINGS_BASE_URL", test.base)
+		if err := run(); err == nil || !strings.Contains(err.Error(), test.says) {
+			t.Errorf("%+v: %v", test, err)
+		}
+	}
+}
+
 func TestBackupRestoreAndProxyCommands(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("TIDINGS_DATA_DIR", filepath.Join(dir, "data"))

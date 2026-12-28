@@ -77,6 +77,8 @@ To show a shelf in Overlook, press Connect there and allow it in Tidings with yo
 You have one reading token, so connecting replaces any token you already use.
 If your proxy runs on another machine or in front of a container, list its address in TIDINGS_TRUSTED_PROXIES and have it set X-Forwarded-Proto to https.
 Otherwise Tidings cannot tell that the connection is secure and refuses reading tokens and connections.
+Set TIDINGS_HOME_HTTP to true to allow both over plain HTTP between private IP addresses on a home network, or list names and ranges to allow as well, such as nas.local,100.64.0.0/10.
+Nothing sent that way is encrypted.
 .PP
 To copy a token yourself, open Reading preferences in Account, then Connect your reading shelf to Overlook.
 Enter your current password to create a read-only token, and share it with your private Overlook configuration.

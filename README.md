@@ -296,7 +296,9 @@ reading shelf"`; a token Tidings does not recognize adds
 Tidings accepts a reading token only over a secure connection: HTTPS, a
 request from the same machine, or a proxy listed in `TIDINGS_TRUSTED_PROXIES`
 whose `X-Forwarded-Proto` header says `https`. The header is ignored from any
-other address, and refused if any value in it is not `https`.
+other address, and refused if any value in it is not `https`. With
+`TIDINGS_HOME_HTTP`, plain HTTP between addresses on your home network is
+accepted too.
 
 The read-only endpoint accepts a bearer token and returns JSON. Choose
 `shelf=unread`, `shelf=saved` or `shelf=shared` (From your people, where `read`
@@ -658,6 +660,7 @@ and [OPML News Feeds](https://github.com/ajdelaguila/opml-news-feeds).
 | `TIDINGS_BASE_URL` | unset | Public HTTPS address, used in invitation links |
 | `TIDINGS_SECURE_COOKIES` | on with an HTTPS base URL | Set `true` to require HTTPS cookies |
 | `TIDINGS_TRUSTED_PROXIES` | none | Proxy IPs or CIDRs whose forwarding headers to trust |
+| `TIDINGS_HOME_HTTP` | `false` | `true` allows Tidings and Overlook over plain HTTP at private IP addresses, and a list such as `nas.local,100.64.0.0/10` at those too. Nothing is encrypted; leave it `false` unless you trust every device on your network |
 | `TIDINGS_SEARXNG_URL` | unset | SearXNG search endpoint for finding feeds by interest |
 | `TIDINGS_SEARXNG_ENGINES` | unset | Comma-separated SearXNG engine names to offer as individual choices |
 | `TIDINGS_BRAVE_API_KEY` | unset | Brave Web Search API key for finding feeds by interest |

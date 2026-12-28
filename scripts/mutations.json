@@ -642,8 +642,8 @@
   {
     "name": "public invitations require HTTPS",
     "file": "internal/reader/invitations.go",
-    "before": "u.Scheme != \"http\" || ip == nil || !ip.IsLoopback()",
-    "after": "u.Scheme != \"http\" || ip == nil",
+    "before": "!plain.Allows(u.Host)",
+    "after": "false",
     "package": "./internal/reader",
     "run": "^TestPublicOriginAdversarialInputs$"
   },
@@ -6026,8 +6026,8 @@
   {
     "name": "the approval page is blocked on an insecure connection",
     "file": "internal/reader/connect.go",
-    "before": "if !a.secureTransport(r) {\n\t\treturn connect.Prompt",
-    "after": "if false {\n\t\treturn connect.Prompt",
+    "before": "if !a.secureTransport(r) {\n\t\tblocked",
+    "after": "if false {\n\t\tblocked",
     "package": "./internal/reader",
     "run": "^TestSecureTransportBelievesOnlyTrustedProxies$"
   },
@@ -6054,5 +6054,61 @@
     "after": "if",
     "package": "./internal/reader",
     "run": "^TestSecureTransportBelievesOnlyTrustedProxies$"
+  },
+  {
+    "name": "home HTTP needs the setting",
+    "file": "internal/reader/reading_token.go",
+    "before": "plain.AtHome() && plain.Allows(r.Host)",
+    "after": "(plain.AtHome() || true)",
+    "package": "./internal/reader",
+    "run": "^TestHomeTransport$"
+  },
+  {
+    "name": "home HTTP needs a home address",
+    "file": "internal/reader/reading_token.go",
+    "before": "plain.AtHome() && plain.Allows(r.Host) &&",
+    "after": "plain.AtHome() &&",
+    "package": "./internal/reader",
+    "run": "^TestHomeTransport$"
+  },
+  {
+    "name": "home HTTP needs a visitor at home",
+    "file": "internal/reader/reading_token.go",
+    "before": " && plain.AllowsIP(a.config.TrustedProxies.Client(r))",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestHomeTransport$"
+  },
+  {
+    "name": "connections follow the home HTTP setting",
+    "file": "internal/reader/connect.go",
+    "before": "a.config.PlainHTTP",
+    "after": "connect.HomeNetwork",
+    "package": "./internal/reader",
+    "run": "^TestConnectOnAHomeNetwork$"
+  },
+  {
+    "name": "the public address follows the home HTTP setting",
+    "file": "internal/reader/invitations.go",
+    "before": "!plain.Allows(u.Host)",
+    "after": "!connect.HomeNetwork.Allows(u.Host)",
+    "package": "./internal/reader",
+    "run": "^TestPublicOriginOnAHomeNetwork$"
+  },
+  {
+    "name": "listening at home still needs an address",
+    "file": "cmd/tidings/main.go",
+    "before": "(base == \"\" || !secure && !plain.AtHome())",
+    "after": "(!secure && !plain.AtHome())",
+    "package": "./cmd/tidings",
+    "run": "^TestHomeHTTPLetsTidingsListen$"
+  },
+  {
+    "name": "forms hide their origin over plain HTTP",
+    "file": "internal/reader/app.go",
+    "before": "\"Referrer-Policy\", \"same-origin\"",
+    "after": "\"Referrer-Policy\", \"no-referrer\"",
+    "package": "./internal/reader",
+    "run": "^TestConnectOnAHomeNetwork$"
   }
 ]

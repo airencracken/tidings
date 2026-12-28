@@ -17,6 +17,7 @@ import (
 
 	"github.com/airencracken/comfylib/autobackup"
 	"github.com/airencracken/comfylib/clientip"
+	"github.com/airencracken/comfylib/connect"
 	"github.com/airencracken/comfylib/password"
 	"github.com/airencracken/comfylib/privdrop"
 	"github.com/airencracken/comfylib/proxyconfig"
@@ -31,7 +32,7 @@ var version = "0.29.0"
 var instanceCommands = map[string]bool{"setup": true, "create-owner": true, "set-password": true, "backup": true, "restore": true}
 var serviceSettings = []string{
 	"TIDINGS_SSH_ADDR", "TIDINGS_SSH_KEYS_FILE", "TIDINGS_SSH_HOST_KEY",
-	"TIDINGS_BASE_URL", "TIDINGS_ADDR", "TIDINGS_SECURE_COOKIES", "TIDINGS_TRUSTED_PROXIES",
+	"TIDINGS_BASE_URL", "TIDINGS_ADDR", "TIDINGS_SECURE_COOKIES", "TIDINGS_TRUSTED_PROXIES", "TIDINGS_HOME_HTTP",
 	"TIDINGS_SEARXNG_URL", "TIDINGS_SEARXNG_ENGINES", "TIDINGS_BRAVE_API_KEY", "TIDINGS_KAGI_API_KEY",
 	"TIDINGS_BACKUP_INTERVAL", "TIDINGS_BACKUP_KEEP", "TIDINGS_BACKUP_MAX_BYTES", "TIDINGS_BACKUP_COPY_MAX_BYTES",
 }
@@ -73,6 +74,7 @@ Settings:
   TIDINGS_BASE_URL               Public HTTPS address, used in invitation links
   TIDINGS_SECURE_COOKIES         true to require HTTPS cookies
   TIDINGS_TRUSTED_PROXIES        Proxy IPs or CIDRs to trust
+  TIDINGS_HOME_HTTP              true allows unencrypted HTTP at home; or list names
   TIDINGS_SEARXNG_URL            Optional SearXNG search endpoint for interest discovery
   TIDINGS_SEARXNG_ENGINES        Optional comma-separated engines to offer separately
   TIDINGS_BRAVE_API_KEY          Optional Brave Search API key for interest discovery
@@ -196,8 +198,12 @@ func run() error {
 
 	base := lookup("TIDINGS_BASE_URL")
 	secure := lookup("TIDINGS_SECURE_COOKIES") == "true"
+	plain, err := connect.ParsePlainHTTP("tidings", lookup("TIDINGS_HOME_HTTP"))
+	if err != nil {
+		return err
+	}
 	if base != "" {
-		base, err = reader.PublicOrigin(base)
+		base, err = reader.PublicOrigin(base, plain)
 		if err != nil {
 			return fmt.Errorf("TIDINGS_BASE_URL: %w", err)
 		}
@@ -211,8 +217,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if ip := net.ParseIP(host); (ip == nil || !ip.IsLoopback()) && (!secure || base == "") {
-		return errors.New("listening beyond loopback requires TIDINGS_BASE_URL and secure cookies; put Tidings behind an HTTPS reverse proxy")
+	if ip := net.ParseIP(host); (ip == nil || !ip.IsLoopback()) && (base == "" || !secure && !plain.AtHome()) {
+		return errors.New("listening beyond loopback requires TIDINGS_BASE_URL and secure cookies; put Tidings behind an HTTPS reverse proxy, or set TIDINGS_HOME_HTTP=true to use it unencrypted on your home network")
 	}
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -235,7 +241,7 @@ func run() error {
 		return err
 	}
 	app, err := reader.NewApp(ctx, s, reader.Config{
-		Version: version, SecureCookies: secure, BaseURL: base,
+		Version: version, SecureCookies: secure, BaseURL: base, PlainHTTP: plain,
 		TrustedProxies: clientip.Resolver{Trusted: trusted}, Backups: backups,
 		SearXNGURL: lookup("TIDINGS_SEARXNG_URL"), SearXNGEngines: lookup("TIDINGS_SEARXNG_ENGINES"),
 		BraveAPIKey: lookup("TIDINGS_BRAVE_API_KEY"), KagiAPIKey: lookup("TIDINGS_KAGI_API_KEY"),

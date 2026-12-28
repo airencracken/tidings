@@ -137,10 +137,10 @@ func canReadOverTransport(r *http.Request) bool {
 
 // secureTransport reports whether nobody on the way could read a reading
 // token sent with r: HTTPS, this machine, or a trusted proxy that says the
-// visitor used HTTPS. A proxy's header counts only if every value in it is
+// visitor used HTTPS. With TIDINGS_HOME_HTTP it also allows the home network. A proxy's header counts only if every value in it is
 // https, so one a visitor sent along with the proxy's own is refused.
 func (a *App) secureTransport(r *http.Request) bool {
-	if canReadOverTransport(r) {
+	if canReadOverTransport(r) || a.homeTransport(r) {
 		return true
 	}
 	if !a.config.TrustedProxies.ForwardedHTTPS(r) {
@@ -152,6 +152,14 @@ func (a *App) secureTransport(r *http.Request) bool {
 		}
 	}
 	return true
+}
+
+// homeTransport reports whether r came over plain HTTP from the home network
+// and TIDINGS_HOME_HTTP allows that. Both ends must be at home, so a proxy
+// that brings in visitors from outside does not count.
+func (a *App) homeTransport(r *http.Request) bool {
+	plain := a.config.PlainHTTP
+	return plain.AtHome() && plain.Allows(r.Host) && plain.AllowsIP(a.config.TrustedProxies.Client(r))
 }
 
 func readingShelfParameters(raw string) (string, int, error) {

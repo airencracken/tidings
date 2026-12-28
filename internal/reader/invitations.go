@@ -2,24 +2,24 @@ package reader
 
 import (
 	"errors"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
 
+	"github.com/airencracken/comfylib/connect"
 	"github.com/airencracken/comfylib/invitation"
 )
 
-// PublicOrigin validates shareable origins. Plain HTTP is for local development.
-func PublicOrigin(raw string) (string, error) {
+// PublicOrigin validates shareable origins. Plain HTTP is for local development,
+// and for a home network when plain allows it.
+func PublicOrigin(raw string, plain connect.PlainHTTP) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u == nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
 		return "", errors.New("set this instance's public HTTPS address before creating invitations (TIDINGS_BASE_URL)")
 	}
 	if u.Scheme != "https" {
-		ip := net.ParseIP(u.Hostname())
-		if u.Scheme != "http" || ip == nil || !ip.IsLoopback() {
-			return "", errors.New("the public address must use HTTPS; HTTP is allowed only on a loopback IP")
+		if u.Scheme != "http" || strings.EqualFold(u.Hostname(), "localhost") || !plain.Allows(u.Host) {
+			return "", errors.New("the public address must use HTTPS; HTTP is allowed only on a loopback IP, or at home with TIDINGS_HOME_HTTP")
 		}
 	}
 	return strings.TrimRight(u.String(), "/"), nil

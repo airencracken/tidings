@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/airencracken/comfylib/connect"
 	"github.com/airencracken/comfylib/token"
 )
 
@@ -357,14 +358,45 @@ func TestInvitationPageAndConfiguredOriginContract(t *testing.T) {
 func TestPublicOriginAdversarialInputs(t *testing.T) {
 	t.Parallel()
 	for _, raw := range []string{"", "//evil.example", "http://example.org", "http://8.8.8.8", "https://user@example.org", "https://example.org/path", "https://example.org?", "https://example.org?q=x", "https://example.org#fragment", "https://example.org\n"} {
-		if _, err := PublicOrigin(raw); err == nil {
+		if _, err := PublicOrigin(raw, connect.ThisMachine); err == nil {
 			t.Fatal("bad origin accepted", raw)
 		}
 	}
 	for _, raw := range []string{"https://example.org", "https://example.org/", "http://127.0.0.1:8085", "http://[::1]:8085"} {
-		if got, err := PublicOrigin(raw); err != nil || got != strings.TrimRight(raw, "/") {
+		if got, err := PublicOrigin(raw, connect.ThisMachine); err != nil || got != strings.TrimRight(raw, "/") {
 			t.Fatal(got, err)
 		}
+	}
+}
+
+func TestPublicOriginOnAHomeNetwork(t *testing.T) {
+	t.Parallel()
+	for _, raw := range []string{"http://192.168.1.20:8085", "http://10.0.0.2", "http://172.20.0.3:80", "http://[fd12::1]:8085"} {
+		if got, err := PublicOrigin(raw, connect.HomeNetwork); err != nil || got != raw {
+			t.Errorf("%s: %q %v", raw, got, err)
+		}
+		if _, err := PublicOrigin(raw, connect.ThisMachine); err == nil {
+			t.Errorf("%s accepted without the setting", raw)
+		}
+	}
+	for _, raw := range []string{"http://nas.local", "http://localhost", "http://8.8.8.8", "http://172.32.0.1", "http://169.254.1.1", "http://[fe80::1]", "http://192.168.1.20/path", "ftp://192.168.1.20"} {
+		if _, err := PublicOrigin(raw, connect.HomeNetwork); err == nil {
+			t.Errorf("%s accepted", raw)
+		}
+	}
+}
+
+func TestPublicOriginAtAListedName(t *testing.T) {
+	t.Parallel()
+	plain, err := connect.ParsePlainHTTP("tidings", "nas.local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := PublicOrigin("http://nas.local:8085", plain); err != nil || got != "http://nas.local:8085" {
+		t.Errorf("%q %v", got, err)
+	}
+	if _, err := PublicOrigin("http://other.local:8085", plain); err == nil {
+		t.Error("an unlisted name was accepted")
 	}
 }
 

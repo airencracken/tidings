@@ -59,7 +59,7 @@ func (a *App) newShareLinks() (*sharelink.Links, error) {
 // palette, and nothing about the household.
 func (a *App) sharePage(ctx context.Context) sharelink.Page {
 	palette, _ := a.Store.SitePalette(ctx) // a missing palette falls back to the default colors
-	origin, err := PublicOrigin(a.config.BaseURL)
+	origin, err := PublicOrigin(a.config.BaseURL, a.config.PlainHTTP)
 	if err != nil {
 		origin = "" // without a public address there is no link preview
 	}
@@ -253,7 +253,7 @@ func (a *App) createShareLink(w http.ResponseWriter, r *http.Request) {
 	}
 	var base string
 	if err == nil {
-		if base, err = PublicOrigin(a.config.BaseURL); err != nil {
+		if base, err = PublicOrigin(a.config.BaseURL, a.config.PlainHTTP); err != nil {
 			err = errShareLinkBase
 		}
 	}

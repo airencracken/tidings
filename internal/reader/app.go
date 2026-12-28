@@ -49,6 +49,9 @@ type Config struct {
 	Backups        *autobackup.Runner
 	SecureCookies  bool
 	BaseURL        string
+	// PlainHTTP is TIDINGS_HOME_HTTP: whether the home network may use
+	// Tidings without HTTPS.
+	PlainHTTP      connect.PlainHTTP
 	SearXNGURL     string
 	SearXNGEngines string
 	BraveAPIKey    string
@@ -363,7 +366,9 @@ var baseCSP = csp.MustParse(basePolicy)
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", basePolicy)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// Forms need their origin: no-referrer hides it, and over plain HTTP the
+	// cross-origin check then has nothing to go by. Other sites still learn nothing.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
 	if a.config.SecureCookies {
@@ -1501,7 +1506,7 @@ func (a *App) invite(w http.ResponseWriter, r *http.Request) {
 		a.problem(w, r, http.StatusForbidden, "", nil)
 		return
 	}
-	base, err := PublicOrigin(a.config.BaseURL)
+	base, err := PublicOrigin(a.config.BaseURL, a.config.PlainHTTP)
 	if err != nil {
 		a.bad(w, r, err.Error())
 		return

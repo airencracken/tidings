@@ -527,3 +527,72 @@ func TestSecondFactorReturnsToTheApprovalPage(t *testing.T) {
 		t.Errorf("without a connection, sign-in finished at %q", got.location)
 	}
 }
+
+func TestConnectOnAHomeNetwork(t *testing.T) {
+	t.Parallel()
+	for mode, allowed := range map[connect.PlainHTTP]bool{connect.ThisMachine: false, connect.HomeNetwork: true} {
+		h := webHarness(t)
+		app, err := NewApp(t.Context(), h.store, Config{BaseURL: "https://tidings.example.test", PlainHTTP: mode})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(app.Wait)
+		h.app = app
+		b := newConnectBrowser(t, h, 2)
+		connecttest.CheckHome(t, connecttest.App{ID: "tidings", SignIn: "/login", URL: b.base, Member: b.client}, allowed)
+	}
+}
+
+// Both the visitor and the address they used must be on the home network.
+func TestHomeTransport(t *testing.T) {
+	t.Parallel()
+	trusted, err := clientip.ParseTrusted("172.18.0.1", "TIDINGS_TRUSTED_PROXIES")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := webHarness(t)
+	h.app.config.TrustedProxies = clientip.Resolver{Trusted: trusted}
+	raw, err := h.store.replaceReadingToken(t.Context(), 2, newReadingTokenGrant())
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := connect.ParsePlainHTTP("tidings", "nas.local,100.64.0.0/10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name, host, peer, forwarded string
+		home, listed                bool
+	}{
+		{"at home", "192.168.1.30:8085", "192.168.1.20:4000", "", true, true},
+		{"at home over IPv6", "[fd12::30]:8085", "[fd12::20]:4000", "", true, true},
+		{"through a proxy at home", "192.168.1.30:8085", "172.18.0.1:4000", "192.168.1.20", true, true},
+		{"a visitor from outside", "192.168.1.30:8085", "198.51.100.4:4000", "", false, false},
+		{"a proxied visitor from outside", "192.168.1.30:8085", "172.18.0.1:4000", "198.51.100.4", false, false},
+		{"an unlisted proxy at a public name", "tidings.example.test", "192.168.1.2:4000", "198.51.100.4", false, false},
+		{"a public address", "198.51.100.9", "192.168.1.20:4000", "", false, false},
+		{"a local name", "nas.local:8085", "192.168.1.20:4000", "", false, true},
+		{"a listed range", "100.64.0.3:8085", "100.64.0.9:4000", "", false, true},
+		{"a listed name from outside", "nas.local:8085", "198.51.100.4:4000", "", false, false},
+		{"no peer", "192.168.1.30:8085", "", "", false, false},
+	} {
+		for _, mode := range []connect.PlainHTTP{connect.ThisMachine, connect.HomeNetwork, listed} {
+			h.app.config.PlainHTTP = mode
+			r := httptest.NewRequest(http.MethodGet, shelfAPI+"?shelf=unread", nil)
+			r.Host, r.RemoteAddr = test.host, test.peer
+			if test.forwarded != "" {
+				r.Header.Set("X-Forwarded-For", test.forwarded)
+			}
+			r.Header.Set("Authorization", "Bearer "+raw)
+			w := httptest.NewRecorder()
+			h.app.ServeHTTP(w, r)
+			want := http.StatusForbidden
+			if test.home && mode == connect.HomeNetwork || test.listed && mode == listed {
+				want = http.StatusOK
+			}
+			if w.Code != want {
+				t.Errorf("%s, mode %v: %d, want %d", test.name, mode, w.Code, want)
+			}
+		}
+	}
+}

@@ -39,6 +39,29 @@ only if that address is in `TIDINGS_TRUSTED_PROXIES` and the proxy sets
 `X-Forwarded-Proto` to `https`, replacing any value the visitor sent. The
 example configurations do this.
 
+## Plain HTTP on a home network
+
+If you only use Tidings at home and have no HTTPS, `TIDINGS_HOME_HTTP=true` lets it
+connect to Overlook over plain HTTP at a private IP address, such as
+`http://192.168.1.20:8085`. Set `OVERLOOK_HOME_HTTP=true` on Overlook too.
+
+Nothing sent this way is encrypted: other devices on your network could read
+passwords and keys. Leave it off if you don't trust every device on the
+network, or if Tidings can be reached from the internet.
+
+To use a name, or an address outside the private ranges, list it instead of
+`true`: `TIDINGS_HOME_HTTP="nas.local,100.64.0.0/10"`. Private addresses still
+work. A name keeps working when your router gives the machine another number.
+
+Tidings normally refuses to listen beyond this machine without HTTPS. With this
+setting it may, once you set its address:
+
+```sh
+TIDINGS_ADDR="0.0.0.0:8085"
+TIDINGS_BASE_URL="http://192.168.1.20:8085"
+TIDINGS_HOME_HTTP="true"
+```
+
 ## Configuration files
 
 systemd reads `/etc/tidings/tidings.env`; OpenRC reads `/etc/conf.d/tidings`.

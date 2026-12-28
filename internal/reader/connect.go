@@ -31,14 +31,15 @@ func (a *App) newConnect() (*connect.Provider, error) {
 		CheckCSRF: func(r *http.Request) bool {
 			return token.Equal(r.PostFormValue("csrf"), formToken(a.sessionCookie(r)))
 		},
-		Prompt:  a.connectPrompt,
-		Confirm: a.connectConfirm,
-		Mint:    a.Store.connectReadingToken,
-		Stamp:   a.Store.readingTokenStamp,
-		End:     a.Store.endReadingToken,
-		SignIn:  "/login",
-		Cookie:  "tidings",
-		Secure:  func(*http.Request) bool { return a.config.SecureCookies },
+		Prompt:    a.connectPrompt,
+		Confirm:   a.connectConfirm,
+		Mint:      a.Store.connectReadingToken,
+		Stamp:     a.Store.readingTokenStamp,
+		End:       a.Store.endReadingToken,
+		SignIn:    "/login",
+		Cookie:    "tidings",
+		Secure:    func(*http.Request) bool { return a.config.SecureCookies },
+		PlainHTTP: a.config.PlainHTTP,
 		Page: connect.Page{
 			Stylesheets: []string{"/static/style.css", "/static/comfyware/palettes.css", "/static/comfyware/components.css"},
 			Palette: func(r *http.Request) ui.Palette {
@@ -96,7 +97,11 @@ func (a *App) connectPrompt(r *http.Request, m connect.Member) (connect.Prompt, 
 		return connect.Prompt{Blocked: "This demo cannot be connected to other apps."}, nil
 	}
 	if !a.secureTransport(r) {
-		return connect.Prompt{Blocked: "Tidings cannot tell that this connection is secure, so it cannot be connected. Whoever runs Tidings needs to serve it over HTTPS and list its proxy in TIDINGS_TRUSTED_PROXIES."}, nil
+		blocked := "Tidings cannot tell that this connection is secure, so it cannot be connected. Whoever runs Tidings needs to serve it over HTTPS and list its proxy in TIDINGS_TRUSTED_PROXIES."
+		if advice := connect.HomeAdvice("tidings", r.Host); advice != "" {
+			blocked += " On a home network, " + advice + " allows it without encryption."
+		}
+		return connect.Prompt{Blocked: blocked}, nil
 	}
 	prompt := connect.Prompt{Password: true}
 	var active bool
