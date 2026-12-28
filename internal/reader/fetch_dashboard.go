@@ -210,7 +210,7 @@ func fetchHealth(f fetchSource, gone bool, now time.Time) (int, []string) {
 	case sourceSendsOpenings:
 		worse(healthPartial, "Full stories arrive as openings only.")
 	case sourceRefusesFetch:
-		worse(healthPartial, "The publisher refused recent full-story fetches. Tidings tries again once a day.")
+		worse(healthPartial, "The publisher refused recent full-story fetches.")
 	}
 	if f.Checked == 0 && !gone {
 		worse(healthUnchecked, "Tidings has not checked this source yet.")

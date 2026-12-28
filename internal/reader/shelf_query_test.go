@@ -52,7 +52,7 @@ func referenceEntryWhere(uid int64, f Filter) (string, []any) {
 		where += " AND EXISTS(SELECT 1 FROM group_feeds g WHERE g.feed_id=e.feed_id)"
 	}
 	if f.View == storySearchView {
-		where, args = storyQueryWhere(where, args, f.Query)
+		where, args = storyQueryWhere(where, args, f.Query, uid)
 		where += storyStatusClause(f.SearchStatus)
 	} else if f.Query != "" {
 		where += " AND instr(lower(e.title || ' ' || e.body),lower(?))>0"

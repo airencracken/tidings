@@ -142,13 +142,13 @@ func FuzzStorySearchTerms(f *testing.F) {
 		if err != nil {
 			return
 		}
-		where, args := storyQueryWhere("base", nil, parsed.Query)
+		where, args := storyQueryWhere("base", nil, parsed.Query, 7)
 		terms := strings.Fields(parsed.Query)
-		if len(terms) > 16 || len(args) != 3*len(terms) || strings.Count(where, "?") != len(args) {
+		if len(terms) > 16 || len(args) != 4*len(terms) || strings.Count(where, "?") != len(args) {
 			t.Fatalf("unexpected search parameter count for %q", parsed.Query)
 		}
 		for i, term := range terms {
-			if args[3*i] != term || args[3*i+1] != term || args[3*i+2] != term {
+			if args[4*i] != term || args[4*i+1] != term || args[4*i+2] != int64(7) || args[4*i+3] != term {
 				t.Fatalf("search term was not passed as bound data %q", term)
 			}
 		}

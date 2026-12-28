@@ -45,7 +45,7 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return fetchedArticle{}, &publisherError{Status: res.StatusCode}
+		return fetchedArticle{}, &publisherError{Status: res.StatusCode, Retry: retryAfter(res.Header.Get("Retry-After"), time.Now())}
 	}
 	kind, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	if kind != "text/html" && kind != "application/xhtml+xml" {
@@ -180,6 +180,12 @@ func (a *App) readArticle(w http.ResponseWriter, r *http.Request) {
 	a.loadArticle(w, r, true)
 }
 
+// fetchesOnOpen reports whether opening e should bring in its full story: the
+// reader asked for that and has no copy yet.
+func (a *App) fetchesOnOpen(r *http.Request, e Entry) bool {
+	return current(r).User.AutoFetch && !e.FullStory && !a.config.Demo
+}
+
 func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 	id, err := pathID(r)
 	if err != nil {
@@ -196,33 +202,24 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 		return
 	}
 	location := storyLocation(id, "", storyReturn(r.URL.Query()))
-	if auto && (!current(r).User.AutoFetch || entry.FullStory || a.config.Demo) {
+	// Opening a story leaves a site alone for a while when it has refused or
+	// asked for a pause. Get full story always tries.
+	if auto && (!a.fetchesOnOpen(r, entry) || a.articleSites.waiting(entry.URL, time.Now())) {
 		http.Redirect(w, r, location, http.StatusSeeOther)
 		return
-	}
-	// Reading a story from a source that refuses fetches would only wait
-	// for the refusal, so Read here tries such a source once a day; Get
-	// full story always tries, in case it has changed.
-	if auto {
-		skip, err := a.Store.autoFetchSkipped(r.Context(), entry.FeedID, time.Now())
-		if err != nil {
-			a.fail(w, r, err)
-			return
-		}
-		if skip {
-			http.Redirect(w, r, location, http.StatusSeeOther)
-			return
-		}
 	}
 	if a.config.Demo {
 		a.render(w, r, page{Title: entry.Title, Kind: "story", Story: entry, Error: "Full-story fetching is available in your own instance."}, http.StatusOK)
 		return
 	}
-	wait := 30 * time.Second
+	parent, wait := r.Context(), 30*time.Second
 	if auto {
-		wait = 10 * time.Second
+		// The reader has the feed's copy meanwhile. If they move on, the copy
+		// is still saved for next time, and leaving is not held against the
+		// source as a failed fetch. Shutting down waits 15 seconds.
+		parent, wait = context.WithoutCancel(parent), 14*time.Second
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), wait)
+	ctx, cancel := context.WithTimeout(parent, wait)
 	defer cancel()
 	select {
 	case a.articleSlots <- struct{}{}:
@@ -236,6 +233,7 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 		return
 	}
 	article, err := a.Fetcher.fetchArticle(ctx, entry.URL)
+	a.articleSites.record(entry.URL, err, time.Now())
 	if recordErr := a.Store.recordArticleOutcome(context.WithoutCancel(ctx), entry.FeedID, fetchOutcome(article, err), time.Now()); recordErr != nil {
 		slog.Warn("could not record full-story outcome", "story_id", id, "error", recordErr)
 	}
@@ -252,6 +250,11 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 			return
 		}
 		a.render(w, r, page{Title: entry.Title, Kind: "story", Story: entry, Error: message}, http.StatusBadGateway)
+		return
+	}
+	if auto && wholeStory(entry) && article.Words*10 < storyWords(entry.Body)*9 {
+		// The feed sent more than the page gave, so its copy is the better one.
+		http.Redirect(w, r, location, http.StatusSeeOther)
 		return
 	}
 	if err = a.Store.saveArticleCopy(ctx, current(r).User.ID, id, article); errors.Is(err, sql.ErrNoRows) {

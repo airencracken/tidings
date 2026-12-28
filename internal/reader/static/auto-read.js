@@ -13,6 +13,8 @@
   let automatic = Boolean(story && end && 'IntersectionObserver' in window);
   let observer = null;
   let timer = 0;
+  let undone = false;
+  let retry = 0;
 
   // The state endpoint answers a form with a redirect; seeing the redirect is
   // enough to know the change was saved, without loading the next page.
@@ -32,6 +34,7 @@
   markUnread.addEventListener('submit', event => {
     event.preventDefault();
     // The reader chose unread: never mark it read again on this visit.
+    undone = true;
     stop();
     post(markUnread).then(saved => {
       if (!saved) {
@@ -58,11 +61,24 @@
       return;
     }
     stop();
+    save();
+  };
+  // A lost connection keeps the mark and saves it once there is one again.
+  const save = () => {
+    clearTimeout(retry);
+    window.removeEventListener('online', save);
+    if (undone) return;
     post(markRead).then(saved => {
-      if (!saved) return;
+      if (!saved || undone) return;
       show(true);
       status.textContent = 'Marked read.';
-    }).catch(() => {});
+    }).catch(() => {
+      if (undone) return;
+      status.textContent = 'No connection. This will be marked read when you are back online.';
+      // Some networks drop without the browser noticing, so try again anyway.
+      window.addEventListener('online', save);
+      retry = setTimeout(save, 15000);
+    });
   };
 
   observer = new IntersectionObserver(entries => {
@@ -71,7 +87,12 @@
     observer.disconnect();
     check();
   });
-  observer.observe(end);
+  // A summary's end is not the story's end while the full story is coming.
+  if (document.querySelector('[data-auto-fetch]')) {
+    document.addEventListener('tidings:story-settled', () => { if (automatic) observer.observe(end); }, { once: true });
+  } else {
+    observer.observe(end);
+  }
   // Only time the page spends on screen counts: a story left open in a
   // background tab is not being read.
   document.addEventListener('visibilitychange', () => {

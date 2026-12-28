@@ -239,9 +239,11 @@ audio player or other embed becomes a link to it, such as "Video on
 youtube.com". With feed images off, each picture leaves a link carrying its
 description instead. When a feed has only an excerpt, **Get
 full story** downloads the article and keeps a private copy for you.
-Under **Your account → Reading preferences**, you can also have **Read here**
-fetch a full story automatically. If the publisher cannot return a full story,
-the feed copy stays available.
+Under **Your account → Reading preferences**, you can also have Tidings
+fetch the full story whenever you open one. The feed’s copy shows at once and
+the full story replaces it when it arrives, or waits behind **Show the full
+story** if you have already started reading. If the publisher cannot return a
+full story, the feed copy stays.
 
 Tidings tells you when you have not got the whole story. Many publishers send
 readers who are not signed in only a story's opening; when the page itself
@@ -254,9 +256,10 @@ Subscription pitches ("Subscribe now") are left out of fetched text. A story
 the publisher splits into parts around ads is fetched as one story. When a
 source's recent full stories all arrived cut short or were refused, its
 stories carry an **Opening only** or **Summary only** label on the shelves and
-its source page explains why; one whole story clears the label. **Read here**
-skips fetches a source refused, but tries once a day so a publisher that
-recovers gets its label cleared. Tidings
+its source page explains why; one whole story clears the label. When a website
+refuses a second story, opening its stories stops asking for ten minutes, then
+longer if it keeps refusing, up to six hours. Its own `Retry-After` is honored,
+one success starts afresh, and **Get full story** always tries. Tidings
 records only how each fetch went for the source, not who fetched it.
 
 When you reach the end of a story and it has been on screen for a few

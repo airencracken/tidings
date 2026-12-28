@@ -509,12 +509,12 @@ db.commit()
   await act(page.getByRole('link', { name: 'Back to your reading table', exact: true }), 'click');
   assert.equal(await page.locator('#reading-position h2 a').getAttribute('href'), secondShelfStory);
   await page.goto(origin+'/account#reading-preferences');
-  const fullStoryPreference = page.getByRole('checkbox', { name:'Fetch the full story when I choose Read here' });
+  const fullStoryPreference = page.getByRole('checkbox', { name:'Fetch the full story when I open one' });
   assert.equal(await fullStoryPreference.isChecked(), false);
   await fullStoryPreference.check();
   await act(page.getByRole('button',{name:'Save full-story preference',exact:true}), 'click');
   await page.goto(origin+'/');
-  assert.ok(await page.getByRole('button',{name:'Read here',exact:true}).count()>0);
+  assert.ok(await page.getByRole('link',{name:'Read here',exact:true}).count()>0);
   await page.goto(origin+'/account#reading-preferences');
   await fullStoryPreference.uncheck();
   await act(page.getByRole('button',{name:'Save full-story preference',exact:true}), 'click');
@@ -702,6 +702,12 @@ db.commit()
   assert.equal(await page.locator(`.story-row a[href^="${selectedPath}?"]`).count(),0);
   await page.goto(origin+selectedStory);
   await Promise.all([page.waitForURL(url => url.pathname==='/' && url.hash==='#reading-position'),page.keyboard.press('m')]);
+  // On a read story, m marks it unread again.
+  await page.goto(origin+selectedStory);
+  await page.keyboard.press('m');
+  await page.locator('[data-read-status]').filter({hasText:'Marked unread.'}).waitFor();
+  await page.keyboard.press('m');
+  await page.waitForURL(url => url.pathname==='/' && url.hash==='#reading-position');
   await page.goto(origin+'/account');await page.getByLabel('Enable keyboard shortcuts',{exact:true}).uncheck();
   await act(page.getByRole('button',{name:'Save reading preferences',exact:true}), 'click');await page.goto(origin+'/');
   assert.equal(await page.locator('script[src="/static/keyboard.js"]').count(),0);
@@ -1163,6 +1169,19 @@ db.commit();print(ids[0],ids[1])
   await settle();
   assert.equal(await readStatus.innerText(),'Marked unread.','marked read again after Mark unread');
   assert.equal(await savedAsRead(),false);
+  // A lost connection says so and saves the mark once it is back.
+  await finish.goto(finishStory);
+  await finishContext.setOffline(true);
+  await finish.locator('footer[data-auto-read-end]').scrollIntoViewIfNeeded();
+  await finish.waitForTimeout(100);
+  await finish.clock.runFor(9000);
+  await readStatus.filter({hasText:'No connection.'}).waitFor();
+  assert.ok(await markReadButton.isVisible());
+  await finishContext.setOffline(false);
+  await readStatus.filter({hasText:'Marked read.'}).waitFor();
+  assert.equal(await savedAsRead(),true);
+  await act(markUnreadButton,'click');
+  await readStatus.filter({hasText:'Marked unread.'}).waitFor();
   // With the end in view from the start, the dwell time alone decides.
   await finish.setViewportSize({width:1200,height:2000});
   await finish.goto(finishStory);
@@ -1199,6 +1218,77 @@ db.commit();print(ids[0],ids[1])
   assert.equal(await readStatus.innerText(),'');
   assert.equal(await savedAsRead(),false);
   await finishContext.close();
+  // Opening a story with the setting on brings its full text in place. The
+  // publisher is simulated: the copy it would give is stored as the request
+  // passes, and the server answers as it does for a fetched story.
+  const openContext=await browser.newContext({storageState:await context.storageState(),viewport:{width:390,height:700}});
+  const opened=await openContext.newPage();opened.on('pageerror',error => errors.push(String(error)));
+  await setAutoRead(opened,true);
+  const setAutoFetch=async on => {
+    await opened.goto(origin+'/account#reading-preferences');
+    await opened.getByRole('checkbox',{name:'Fetch the full story when I open one'}).setChecked(on);
+    await act(opened.getByRole('button',{name:'Save full-story preference',exact:true}),'click');
+  };
+  await setAutoFetch(true);
+  const stored=(id,sql) => {
+    const done=spawnSync('python3',['-c',`
+import sqlite3,sys
+db=sqlite3.connect(sys.argv[1],timeout=10)
+db.execute("DELETE FROM article_copies WHERE entry_id=?",(sys.argv[2],))
+if sys.argv[3]=="copy":
+    text="The whole story at last. "*400
+    db.execute("INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched) SELECT id,?,?,?,1 FROM users",(sys.argv[2],text,"<h2>Fetched heading</h2><p>"+text+"</p>"))
+db.commit()
+`,path.join(env.TIDINGS_DATA_DIR,'reader.db'),String(id),sql],{encoding:'utf8'});
+    assert.equal(done.status,0,done.stderr);
+  };
+  let answer=()=>{}, asked=0;
+  await openContext.route('**/story/33/read*',async route => { asked++; await answer(route); });
+  const openedStory=origin+'/story/33', fetchedHeading=opened.getByRole('heading',{name:'Fetched heading',exact:true});
+  const fetchStatus=opened.locator('[data-auto-fetch-status]');
+  let release;
+  const held=()=>{ const gate=new Promise(resolve=>{release=resolve;}); answer=async route => { await gate; stored(33,'copy'); await route.continue(); }; };
+  held();
+  await opened.goto(openedStory);
+  await fetchStatus.filter({hasText:'Getting the full story'}).waitFor();
+  assert.ok((await opened.locator('.reader-body').innerText()).length>0,'the feed copy does not show at once');
+  release();
+  await fetchedHeading.waitFor();
+  assert.equal(await fetchStatus.innerText(),'Full story loaded.');
+  assert.equal(await opened.getByRole('button',{name:'Get full story',exact:true}).count(),0);
+  assert.equal(await opened.locator('.reader-body').count(),1);
+  assert.equal(await opened.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await opened.goto(openedStory);
+  await opened.waitForTimeout(300);
+  assert.equal(asked,1,'a stored full story was fetched again');
+  // Somebody already reading keeps their place until they ask.
+  stored(33,'none');
+  held();
+  await opened.goto(openedStory);
+  await opened.locator('footer[data-auto-read-end]').scrollIntoViewIfNeeded();
+  await opened.evaluate(()=>{ const range=document.createRange(); range.selectNodeContents(document.querySelector('.reader-body')); getSelection().addRange(range); });
+  release();
+  const showFull=opened.getByRole('button',{name:'Show the full story',exact:true});
+  await showFull.waitFor();
+  assert.equal(await fetchedHeading.count(),0,'the text changed under a reader');
+  await opened.waitForTimeout(9000);
+  assert.equal(await opened.locator('[data-read-status]').innerText(),'','the end of the summary marked the story read');
+  await showFull.click();
+  await fetchedHeading.waitFor();
+  assert.equal(await showFull.count(),0);
+  assert.ok(await opened.evaluate(()=>{ const top=document.querySelector('.reader-body').getBoundingClientRect().top; return top>-5 && top<200; }),'the full story opens away from its start');
+  // A failure says so and leaves the feed's copy and the button.
+  stored(33,'none');
+  answer=route => route.abort();
+  await opened.goto(openedStory);
+  await fetchStatus.filter({hasText:'The full story could not load.'}).waitFor();
+  assert.ok(await opened.getByRole('button',{name:'Get full story',exact:true}).first().isVisible());
+  await setAutoFetch(false);
+  asked=0;
+  await opened.goto(openedStory);
+  await opened.waitForTimeout(300);
+  assert.equal(asked,0,'fetched with the setting off');
+  await openContext.close();
   // Your reading draws its history as charts. Each mark shows its numbers in
   // a tooltip on hover and on keyboard focus, and every chart has a table.
   const chartsContext=await browser.newContext({storageState:await context.storageState(),viewport:{width:1200,height:900}});

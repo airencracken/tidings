@@ -134,8 +134,8 @@ func TestAutomaticArticleFetchIsOptIn(t *testing.T) {
 	if w := h.request(2, "POST", "/account/auto-fetch", url.Values{"enabled": {"true"}}); w.Code != 303 {
 		t.Fatal("could not enable full-story fetching", w.Code)
 	}
-	if w := h.request(2, "GET", "/", nil); !strings.Contains(w.Body.String(), path) {
-		t.Fatal("Read here did not use the configured action")
+	if w := h.request(2, "GET", strings.TrimSuffix(path, "/read"), nil); !strings.Contains(w.Body.String(), path) || !strings.Contains(w.Body.String(), "data-auto-fetch ") || calls != 0 {
+		t.Fatal("opening a story did not offer the configured fetch")
 	}
 	if w := h.request(2, "POST", path, url.Values{"csrf": {"wrong"}}); w.Code != 403 || calls != 0 {
 		t.Fatal("a forged form made a publisher request", w.Code, calls)

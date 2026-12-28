@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -912,8 +911,7 @@ func fetchOutcome(article fetchedArticle, err error) string {
 	}
 	var publisher *publisherError
 	if errors.As(err, &publisher) {
-		switch publisher.Status {
-		case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusUnavailableForLegalReasons:
+		if siteRefused(err) {
 			return outcomeFailed
 		}
 		return ""
@@ -932,24 +930,6 @@ func (s *Store) recordArticleOutcome(ctx context.Context, feedID int64, outcome 
 	}
 	_, err := s.DB.ExecContext(ctx, `UPDATE feeds SET article_results=substr(article_results||?,-?),article_tried=? WHERE id=?`, outcome, recentOutcomes, now.Unix(), feedID)
 	return err
-}
-
-// refusedRetry is how long Read here goes without trying a source that
-// refuses fetches. After that one reader's Read here tries again, so a
-// publisher that only refused for a while, such as during an outage, gets
-// its label cleared by the next whole story without anyone noticing.
-const refusedRetry = 24 * time.Hour
-
-// autoFetchSkipped reports whether Read here should show a story's feed
-// copy without trying: its source refuses fetches and was tried within
-// refusedRetry.
-func (s *Store) autoFetchSkipped(ctx context.Context, feedID int64, now time.Time) (bool, error) {
-	var results string
-	var tried int64
-	if err := s.DB.QueryRowContext(ctx, `SELECT article_results,article_tried FROM feeds WHERE id=?`, feedID).Scan(&results, &tried); err != nil {
-		return false, err
-	}
-	return sourceFetchLabel(results) == sourceRefusesFetch && now.Sub(time.Unix(tried, 0)) < refusedRetry, nil
 }
 
 // sourceFetchLabel reads a source's recent outcomes: with a few fetches
@@ -1020,6 +1000,12 @@ func excerptOnly(e Entry) bool {
 		return false
 	}
 	return e.SourceFetch == sourceRefusesFetch || looksCutOff(e.Body)
+}
+
+// wholeStory reports whether a share page may show e as the article: a copy
+// Tidings fetched, or a feed that sent the whole text itself.
+func wholeStory(e Entry) bool {
+	return e.FullStory || e.BodyHTML != "" && !e.PartialStory && storyWords(e.Body) >= excerptWords && !looksCutOff(e.Body)
 }
 
 // readMoreEndings are how feeds end a summary that links to the rest.

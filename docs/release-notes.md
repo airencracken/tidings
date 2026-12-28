@@ -19,6 +19,36 @@ IP addresses, unencrypted, and can list names and other ranges; it is off by def
 [plain HTTP on a home network](deployment.md#plain-http-on-a-home-network). If a proxy limits which paths reach Tidings, let
 `/connect` and `/connect/` through.
 
+Sharing a story by link shows the whole article when the feed already sent
+it, with its headings, tables and cached pictures. Before, only stories
+fetched with **Get full story** did, and a long article arrived as cut-off
+plain text. This applies to links you have already made.
+
+The setting to fetch full stories automatically now works however you open a
+story: from its headline, the keyboard, **Next story** or Overlook. Before,
+only **Read here** did it, and the shelf waited up to ten seconds first. The
+story now opens at once with the feed's copy and the full text takes its place
+when it arrives. If you have already started reading, it waits behind **Show
+the full story**. Leaving early still saves the copy. The setting stays off
+unless you turned it on, under **Reading preferences**.
+
+This also fixes a fault from 0.27.0. After two failed full stories, even PDFs
+or pages without text, Tidings silently stopped fetching everything in that
+feed for a day. It now goes by website instead of feed and counts only real
+refusals. The pause starts at ten minutes, grows to six hours at most while the
+site keeps refusing, follows the site's own `Retry-After`, and ends with the
+first success. The story page says when a site is being given a rest, and
+**Get full story** always tries.
+
+**Add a source** takes a site's address. Tidings follows its feed, asks which
+one when there are several, and says so when a page has none. It used to add
+the page itself, which then failed.
+
+Search finds words in a full story you fetched but never marked. When the
+connection drops at the end of a story, Tidings says so and marks it read once
+you are back online. The **m** key marks a read story unread. The header
+picture is 22 KiB instead of 1.3 MiB, so a first visit loads far less.
+
 Reading tokens now work when the HTTPS proxy is on another machine or in front
 of a container. List the proxy's address in `TIDINGS_TRUSTED_PROXIES`, which
 the example `docker-compose.yml` now passes on, and have it set

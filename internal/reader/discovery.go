@@ -12,6 +12,9 @@ import (
 	"golang.org/x/net/html"
 )
 
+// feedOrPage asks for a web page or a feed.
+const feedOrPage = "text/html, application/rss+xml, application/atom+xml, application/feed+json"
+
 type DiscoveredFeed struct{ URL, Title string }
 
 // Discover uses the fetcher's public-address-only transport, including redirects.
@@ -24,7 +27,7 @@ func (f *Fetcher) Discover(ctx context.Context, raw string) ([]DiscoveredFeed, e
 // When a search result already is a feed, reuse that response for the
 // preview. Return no article bodies from the public discovery API.
 func (f *Fetcher) discoverPage(ctx context.Context, raw string) ([]DiscoveredFeed, *ParsedFeed, error) {
-	b, base, err := f.readPage(ctx, raw, "text/html, application/rss+xml, application/atom+xml, application/feed+json")
+	b, base, err := f.readPage(ctx, raw, feedOrPage)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -190,6 +193,33 @@ func footerFeed(base *url.URL, origin, href string) string {
 		return ""
 	}
 	return address
+}
+
+// findFeed turns what a member typed under Add a source into a feed address.
+// A site with one feed gives that feed. With several it shows them and returns
+// "". An address that does not answer is kept as typed, so a feed whose site is
+// down can still be added.
+func (a *App) findFeed(w http.ResponseWriter, r *http.Request, typed, tags string, group bool) (string, error) {
+	address, err := WebURL(typed)
+	if err != nil {
+		return "", err
+	}
+	body, base, err := a.Fetcher.readPage(r.Context(), address, feedOrPage)
+	if err != nil {
+		return typed, nil
+	}
+	if _, err := ParseFeed(body, base.String(), time.Now()); err == nil {
+		return typed, nil
+	}
+	feeds, err := discoverLinks(string(body), base)
+	if err != nil {
+		return "", errors.New("that page is not a feed and does not link to one; try the site's home page, or the address of its feed")
+	}
+	if len(feeds) == 1 {
+		return feeds[0].URL, nil
+	}
+	a.render(w, r, page{Title: "Choose a feed", Kind: "discovery", Discovered: feeds, DiscoveredTags: tags, GroupScope: group}, 200)
+	return "", nil
 }
 
 func (a *App) discover(w http.ResponseWriter, r *http.Request) {

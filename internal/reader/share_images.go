@@ -128,8 +128,8 @@ func (a *App) shareImageData(ctx context.Context, token, key string) ([]byte, er
 	}
 	address := e.ImageURL
 	if key != "" {
-		// Only a full-story copy is shown with its images.
-		if !e.FullStory {
+		// Only a whole story is shown with its images.
+		if !wholeStory(e) {
 			return nil, errShareImageMissing
 		}
 		address = inlineImages(e.BodyHTML, e.URL)[key]

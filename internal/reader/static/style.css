@@ -296,6 +296,7 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
 .reading-paper footer [hidden] { display: none; }
 .reading-paper .read-state { color: var(--muted); font-size: 14px; margin: 0; }
 .reading-paper .read-state:empty { display: none; }
+.story-ready { margin-top: 20px; }
 .story-neighbors { display: flex; flex-wrap: wrap; gap: .5rem; }
 .reading-paper .button { font-size: 13px; }
 .breadcrumb { display: inline-block; font-size: 13px; margin-bottom: 34px; }

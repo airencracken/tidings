@@ -711,7 +711,7 @@ func entryWhere(uid int64, f Filter) (string, []any) {
 		where += " AND EXISTS(SELECT 1 FROM group_feeds g WHERE g.feed_id=e.feed_id)"
 	}
 	if f.View == storySearchView {
-		where, args = storyQueryWhere(where, args, f.Query)
+		where, args = storyQueryWhere(where, args, f.Query, uid)
 		where += storyStatusClause(f.SearchStatus)
 		if f.SearchStatus == "saved" || f.SearchStatus == "skipped" {
 			where += " AND e.id IN (" + storiesMarked(f.SearchStatus) + ")"

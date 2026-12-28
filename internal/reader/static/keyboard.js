@@ -31,7 +31,7 @@
     const fields = { m: 'read', s: 'saved', x: 'skipped' };
     if (fields[event.key]) {
       const field = fields[event.key];
-      const form = Array.from(story.querySelectorAll('form')).find(form => form.elements.field?.value === field);
+      const form = Array.from(story.querySelectorAll('form')).find(form => !form.hidden && form.elements.field?.value === field);
       if (form) action = () => form.requestSubmit();
     }
     if (event.key === '/') {

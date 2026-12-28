@@ -100,7 +100,7 @@ func (a *App) serveShareLink(w http.ResponseWriter, r *http.Request) {
 }
 
 // shareCard is what a visitor sees for a working link: the full story when
-// the sharer has a full-story copy, otherwise a preview, with the highlights
+// the sharer has one, fetched or sent whole by the feed, otherwise a preview, with the highlights
 // the sharer chose either way. When the owner has turned feed images on, the
 // page shows the story's images that Tidings already cached, through the
 // link's own image route; the page loads nothing from other sites and a
@@ -151,9 +151,9 @@ func (a *App) shareCard(ctx context.Context, link sharelink.Link, token string, 
 		card.Image = images.lead(e)
 	}
 	switch {
-	case e.FullStory && images != nil:
+	case wholeStory(e) && images != nil:
 		card.Body = images.article(e)
-	case e.FullStory:
+	case wholeStory(e):
 		card.Body = renderSharedArticle(e)
 	default:
 		card.Summary = withoutEndLinks(card.Summary)
@@ -293,7 +293,7 @@ func (a *App) shareLinkPanel(ctx context.Context, r *http.Request, e Entry, high
 	if err != nil {
 		return nil, err
 	}
-	view := &shareLinkView{Enabled: enabled, Summary: !e.FullStory}
+	view := &shareLinkView{Enabled: enabled, Summary: !wholeStory(e)}
 	form := sharelink.Form{Action: fmt.Sprintf("/story/%d/share-link", e.ID), CSRFField: "csrf", CSRF: current(r).CSRF,
 		OptionsLegend: "Highlights to include", Submit: "Make a link"}
 	for _, h := range highlights {

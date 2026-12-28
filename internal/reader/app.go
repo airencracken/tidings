@@ -66,6 +66,7 @@ type App struct {
 	Fetcher             *Fetcher
 	images              *imageCache
 	articleSlots        chan struct{}
+	articleSites        *articleBackoff
 	previewSlots        chan struct{}
 	interestSearch      *interestSearch
 	config              Config
@@ -209,6 +210,8 @@ type page struct {
 	InviteBrowse                                       invitation.Browse
 	OlderInvites                                       string
 	Discovered                                         []DiscoveredFeed
+	AutoFetchNow, AutoFetchPaused                      bool
+	DiscoveredTags                                     string
 	CatalogFilter                                      catalogFilter
 	CatalogCategories                                  []CatalogCategory
 	SuggestionsEnabled                                 bool
@@ -233,7 +236,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 2), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, ctx: ctx, mux: http.NewServeMux()}
+	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 4), articleSites: newArticleBackoff(), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, ctx: ctx, mux: http.NewServeMux()}
 	funcs := template.FuncMap{"calendarSize": calendarSize, "partialStoryNote": partialStoryNote, "excerptOnly": excerptOnly, "sourceFetchBadge": sourceFetchBadge, "sourceFetchHint": sourceFetchHint, "autoReadSeconds": func() int { return storyAutoReadSeconds }, "storyCoverage": storyCoverage, "versionsBeyond": versionsBeyond, "storyStackShown": func() int { return storyStackShown }, "readingSection": readingSectionView, "readingRow": readingRowView, "backLabel": backLabel, "episodeClock": clock, "speeds": func() []int { return listeningSpeeds }, "speedLabel": speedLabel, "speedValue": func(percent int) string { return strings.TrimSuffix(speedLabel(percent), "x") }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render,
 		"themePicker": func() template.HTML { return ui.ThemePicker(true) },
 		"palettes":    ui.Palettes,
@@ -1141,7 +1144,11 @@ func (a *App) renderStory(w http.ResponseWriter, r *http.Request, e Entry, statu
 	if !e.FullStory && (e.articleBlocked || r.URL.Query().Get("notice") == "article-blocked") {
 		p.Notice = articleBlockedNotice
 	} else if r.URL.Query().Get("notice") == "article-feed" && !e.FullStory {
-		p.Notice = "The full story could not load. You can read the feed’s copy or try Fetch full story."
+		p.Notice = "The full story could not load. You can read the feed’s copy or try Get full story."
+	}
+	if status == http.StatusOK && adjust == nil && p.Notice == "" {
+		wants, waiting := a.fetchesOnOpen(r, e), a.articleSites.waiting(e.URL, time.Now())
+		p.AutoFetchNow, p.AutoFetchPaused = wants && !waiting, wants && waiting
 	}
 	a.render(w, r, p, status)
 }
@@ -1282,6 +1289,15 @@ func (a *App) subscribe(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.bad(w, r, err.Error())
 		return
+	}
+	if r.PostForm.Get("find") == "1" {
+		if f.URL, err = a.findFeed(w, r, f.URL, r.PostFormValue("tags"), group); err != nil {
+			a.bad(w, r, err.Error())
+			return
+		}
+		if f.URL == "" {
+			return // the member is choosing one
+		}
 	}
 	if err := a.Store.Subscribe(r.Context(), u.ID, []Feed{f}, group); err != nil {
 		a.bad(w, r, err.Error())

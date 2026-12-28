@@ -162,8 +162,8 @@
   {
     "name": "automatic article fetch requires the reader's preference",
     "file": "internal/reader/articles.go",
-    "before": "!current(r).User.AutoFetch || entry.FullStory",
-    "after": "entry.FullStory",
+    "before": "current(r).User.AutoFetch && !e.FullStory",
+    "after": "!e.FullStory",
     "package": "./internal/reader",
     "run": "^TestAutomaticArticleFetchIsOptIn$"
   },
@@ -178,8 +178,8 @@
   {
     "name": "story search cannot read another member's cached article",
     "file": "internal/reader/story_search.go",
-    "before": "AND c.user_id=st.user_id AND instr",
-    "after": "AND instr",
+    "before": "c.user_id=? AND instr",
+    "after": "c.user_id>=?*0 AND instr",
     "package": "./internal/reader",
     "run": "^TestStorySearchReadsAcrossShelvesAndKeepsPrivateCopiesPrivate$"
   },
@@ -914,7 +914,7 @@
   {
     "name": "header uses the town crier",
     "file": "internal/reader/templates/pages.html",
-    "before": "<img class=\"brand-mark\" src=\"/static/town-crier.png\"",
+    "before": "<img class=\"brand-mark\" src=\"/static/town-crier-small.png\"",
     "after": "<img class=\"brand-mark\" src=\"/static/favicon-32.png\"",
     "package": "./internal/reader",
     "run": "^TestHeaderUsesTownCrier$"
@@ -2514,8 +2514,8 @@
   {
     "name": "visitors see the full story only from a cached copy",
     "file": "internal/reader/share_links_web.go",
-    "before": "\tcase e.FullStory:\n\t\tcard.Body = renderSharedArticle(e)",
-    "after": "\tcase !e.FullStory:\n\t\tcard.Body = renderSharedArticle(e)",
+    "before": "\tcase wholeStory(e):\n\t\tcard.Body = renderSharedArticle(e)",
+    "after": "\tcase !wholeStory(e):\n\t\tcard.Body = renderSharedArticle(e)",
     "package": "./internal/reader",
     "run": "^TestShareLinkVisitorSeesFullStoryWhenCached$"
   },
@@ -3010,7 +3010,7 @@
   {
     "name": "share preview serves feed inline images",
     "file": "internal/reader/share_images.go",
-    "before": "\t\tif !e.FullStory {\n\t\t\treturn nil, errShareImageMissing",
+    "before": "\t\tif !wholeStory(e) {\n\t\t\treturn nil, errShareImageMissing",
     "after": "\t\tif false {\n\t\t\treturn nil, errShareImageMissing",
     "package": "./internal/reader",
     "run": "^TestShareLinkPreviewShowsOnlyTheLeadImage$"
@@ -3026,8 +3026,8 @@
   {
     "name": "share card leaves out images",
     "file": "internal/reader/share_links_web.go",
-    "before": "case e.FullStory && images != nil:\n\t\tcard.Body = images.article(e)",
-    "after": "case e.FullStory && images != nil:\n\t\tcard.Body = renderArticle(e, false)",
+    "before": "case wholeStory(e) && images != nil:\n\t\tcard.Body = images.article(e)",
+    "after": "case wholeStory(e) && images != nil:\n\t\tcard.Body = renderArticle(e, false)",
     "package": "./internal/reader",
     "run": "^TestShareLinkShowsImagesTidingsAlreadyCached$"
   },
@@ -3873,7 +3873,7 @@
   },
   {
     "name": "a missing story says nothing about its publisher",
-    "file": "internal/reader/article_partial.go",
+    "file": "internal/reader/article_backoff.go",
     "before": "\t\tcase http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusUnavailableForLegalReasons:",
     "after": "\t\tcase http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusUnavailableForLegalReasons, http.StatusNotFound:",
     "package": "./internal/reader",
@@ -4056,34 +4056,10 @@
     "run": "^TestFetchHealth$"
   },
   {
-    "name": "Read here retries a refusing source after a day",
-    "file": "internal/reader/article_partial.go",
-    "before": "now.Sub(time.Unix(tried, 0)) < refusedRetry, nil",
-    "after": "true, nil",
-    "package": "./internal/reader",
-    "run": "^TestAutoFetchSkipped$"
-  },
-  {
-    "name": "Read here skips only sources that refuse",
-    "file": "internal/reader/article_partial.go",
-    "before": "return sourceFetchLabel(results) == sourceRefusesFetch && now",
-    "after": "return sourceFetchLabel(results) != \"\" && now",
-    "package": "./internal/reader",
-    "run": "^TestAutoFetchSkipped$"
-  },
-  {
     "name": "each full-story try records when it happened",
     "file": "internal/reader/article_partial.go",
     "before": "substr(article_results||?,-?),article_tried=? WHERE id=?`, outcome, recentOutcomes, now.Unix(), feedID)",
     "after": "substr(article_results||?,-?),article_tried=article_tried+0*? WHERE id=?`, outcome, recentOutcomes, now.Unix(), feedID)",
-    "package": "./internal/reader",
-    "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
-  },
-  {
-    "name": "Read here waits for a day before retrying",
-    "file": "internal/reader/articles.go",
-    "before": "\t\tif skip {\n\t\t\thttp.Redirect(w, r, location, http.StatusSeeOther)",
-    "after": "\t\tif false && skip {\n\t\t\thttp.Redirect(w, r, location, http.StatusSeeOther)",
     "package": "./internal/reader",
     "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
   },
@@ -5826,8 +5802,8 @@
   {
     "name": "the share panel says when only a summary is shared",
     "file": "internal/reader/share_links_web.go",
-    "before": "Summary: !e.FullStory}",
-    "after": "Summary: e.FullStory}",
+    "before": "Summary: !wholeStory(e)}",
+    "after": "Summary: wholeStory(e)}",
     "package": "./internal/reader",
     "run": "^TestSharePageReadsLikeTheStoryAndPreviews$"
   },
@@ -6110,5 +6086,141 @@
     "after": "\"Referrer-Policy\", \"no-referrer\"",
     "package": "./internal/reader",
     "run": "^TestConnectOnAHomeNetwork$"
+  },
+  {
+    "name": "search reads fetched stories nobody marked",
+    "file": "internal/reader/story_search.go",
+    "before": "c.user_id=? AND instr",
+    "after": "c.user_id=(SELECT user_id FROM states WHERE entry_id=e.id AND user_id=?) AND instr",
+    "package": "./internal/reader",
+    "run": "^TestSearchFindsAFetchedStoryNeverMarked$"
+  },
+  {
+    "name": "a cut-off story is not shared as whole",
+    "file": "internal/reader/article_partial.go",
+    "before": ">= excerptWords && !looksCutOff(e.Body)\n}",
+    "after": ">= excerptWords\n}",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkShowsAStoryTheFeedSentWhole$"
+  },
+  {
+    "name": "a story the feed sent whole is shared whole",
+    "file": "internal/reader/article_partial.go",
+    "before": "return e.FullStory || e.BodyHTML",
+    "after": "return e.FullStory || false && e.BodyHTML",
+    "package": "./internal/reader",
+    "run": "^TestShareLinkShowsAStoryTheFeedSentWhole$"
+  },
+  {
+    "name": "a site gives its feed, not itself",
+    "file": "internal/reader/discovery.go",
+    "before": "\tif len(feeds) == 1 {\n\t\treturn feeds[0].URL, nil",
+    "after": "\tif len(feeds) == 1 {\n\t\treturn typed, nil",
+    "package": "./internal/reader",
+    "run": "^TestAddSourceFindsTheFeedOfASite$"
+  },
+  {
+    "name": "several feeds are offered",
+    "file": "internal/reader/discovery.go",
+    "before": "if len(feeds) == 1 {\n\t\treturn feeds[0]",
+    "after": "if len(feeds) > 0 {\n\t\treturn feeds[0]",
+    "package": "./internal/reader",
+    "run": "^TestAddSourceFindsTheFeedOfASite$"
+  },
+  {
+    "name": "one refused story does not pause a site",
+    "file": "internal/reader/article_backoff.go",
+    "before": "if site.refusals < 2 {",
+    "after": "if site.refusals < 1 {",
+    "package": "./internal/reader",
+    "run": "^TestArticleBackoffGrowsOnlyWithRefusals$"
+  },
+  {
+    "name": "reopening a refused story counts once",
+    "file": "internal/reader/article_backoff.go",
+    "before": "if site.story != address {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestArticleBackoffGrowsOnlyWithRefusals$"
+  },
+  {
+    "name": "the pause grows",
+    "file": "internal/reader/article_backoff.go",
+    "before": "wait *= 3",
+    "after": "wait *= 1",
+    "package": "./internal/reader",
+    "run": "^TestArticleBackoffGrowsOnlyWithRefusals$"
+  },
+  {
+    "name": "the pause is capped",
+    "file": "internal/reader/article_backoff.go",
+    "before": "now.Add(min(wait, maxBackoff))",
+    "after": "now.Add(wait)",
+    "package": "./internal/reader",
+    "run": "^TestArticleBackoffGrowsOnlyWithRefusals$"
+  },
+  {
+    "name": "a success ends the pause",
+    "file": "internal/reader/article_backoff.go",
+    "before": "\t\tdelete(b.sites, name)\n\t\treturn",
+    "after": "\t\treturn",
+    "package": "./internal/reader",
+    "run": "^TestArticleBackoffGrowsOnlyWithRefusals$"
+  },
+  {
+    "name": "a site's Retry-After is honored",
+    "file": "internal/reader/article_backoff.go",
+    "before": "site.until = publisher.Retry",
+    "after": "site.until = now",
+    "package": "./internal/reader",
+    "run": "^TestArticleBackoffGrowsOnlyWithRefusals$"
+  },
+  {
+    "name": "remembered sites are bounded",
+    "file": "internal/reader/article_backoff.go",
+    "before": "\t\tb.forget()\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestArticleBackoffIsBounded$"
+  },
+  {
+    "name": "opening a story leaves a resting site alone",
+    "file": "internal/reader/articles.go",
+    "before": " || a.articleSites.waiting(entry.URL, time.Now()))",
+    "after": ")",
+    "package": "./internal/reader",
+    "run": "^TestOpeningStoriesBacksOffBySite$"
+  },
+  {
+    "name": "a paused fetch is said on the story",
+    "file": "internal/reader/app.go",
+    "before": "wants && !waiting, wants && waiting",
+    "after": "wants && !waiting, false",
+    "package": "./internal/reader",
+    "run": "^TestOpeningStoriesBacksOffBySite$"
+  },
+  {
+    "name": "the story page starts the fetch",
+    "file": "internal/reader/app.go",
+    "before": "wants && !waiting, wants && waiting",
+    "after": "false, wants && waiting",
+    "package": "./internal/reader",
+    "run": "^TestOpeningStoriesBacksOffBySite$"
+  },
+  {
+    "name": "leaving early still saves the copy",
+    "file": "internal/reader/articles.go",
+    "before": "context.WithoutCancel(parent), 14",
+    "after": "parent, 14",
+    "package": "./internal/reader",
+    "run": "^TestLeavingEarlyStillSavesTheFullStory$"
+  },
+  {
+    "name": "a fuller feed copy is kept",
+    "file": "internal/reader/articles.go",
+    "before": "article.Words*10 < storyWords(entry.Body)*9",
+    "after": "false",
+    "package": "./internal/reader",
+    "run": "^TestOpeningKeepsAFullerFeedCopy$"
   }
 ]
