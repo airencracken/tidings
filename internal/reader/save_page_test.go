@@ -983,3 +983,20 @@ DROP INDEX entries_saved_pages; DROP INDEX entries_dropped_pages; ALTER TABLE en
 		}
 	}
 }
+
+// Overlook finds a page its reader saved, under the site's name, and never
+// one another member saved.
+func TestSearchAPIFindsOnlyOwnSavedPages(t *testing.T) {
+	t.Parallel()
+	h, _ := gardenHarness(t)
+	id := savePageAs(t, h, 2, pageURL, "page-saved")
+	mine := decodeSearch(t, askSearch(h, forYouToken(t, h, 2), "q=quincewood"))
+	if len(mine.Items) != 1 || mine.Items[0].ID != id || mine.Items[0].From != "garden.example.org" || mine.Items[0].About != "Pruning a pear tree" {
+		t.Errorf("own search: %+v", mine)
+	}
+	for _, query := range []string{"q=quincewood", "q=garden.example.org", "q=saved+pages"} {
+		if other := decodeSearch(t, askSearch(h, forYouToken(t, h, 1), query)); len(other.Items) != 0 {
+			t.Errorf("another member's %s: %+v", query, other)
+		}
+	}
+}

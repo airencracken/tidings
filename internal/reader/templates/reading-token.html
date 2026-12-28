@@ -18,7 +18,7 @@
   <ul class="token-scopes" aria-labelledby="reading-token-scopes">
     {{range .ReadingTokenScopes}}<li data-scope="{{.Name}}"><strong>{{.Label}}</strong>: {{.Description}}</li>{{end}}
   </ul>
-  {{if .ReadingTokenOlder}}<p class="field-help">A new token can also show Overlook who sent you a story, with their note. To allow that, connect again from Overlook or replace this token.</p>{{end}}
+  {{if .ReadingTokenOlder}}<p class="field-help">A new token can also show Overlook who sent you a story, with their note, and search your stories. To allow both, connect again from Overlook or replace this token.</p>{{end}}
   {{else if .ReadingTokenActive}}
   <p class="field-help">This version of Tidings cannot read this token's permissions, so it is refused. Replace it to reconnect.</p>
   {{end}}
