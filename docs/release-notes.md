@@ -15,9 +15,14 @@ token by hand.
 
 Overlook's Today page can now show stories your household sent you, with who
 sent each one and their note. A story leaves Today when you open it or dismiss
-it. Looking at Today marks nothing. An existing reading token was not approved
-for senders and notes, so it keeps reading only your shelves: to see them on
-Today, connect again from Overlook or create a new token.
+it. Looking at Today marks nothing.
+
+Overlook can also search your stories along with your other apps. It finds what
+your story search finds, and Tidings keeps no record of what you search for.
+
+An existing reading token was not approved for senders, notes or searching, so
+it keeps reading only your shelves. To allow both, connect again from Overlook
+or create a new token.
 
 For the person who runs the server: this release upgrades the database to
 schema 31, which records what each reading token was approved for. Back up the

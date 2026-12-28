@@ -27,8 +27,8 @@ const (
 	forYouText    = 280
 )
 
-// Reading tokens issued before senders and notes could be read were approved
-// for titles, sources and dates only. reading_tokens.terms keeps which wording
+// Reading tokens issued before senders and notes could be read, and stories
+// searched, were approved for titles, sources and dates only. reading_tokens.terms keeps which wording
 // a member approved, so those tokens go on reading what they did and nothing
 // more until the member connects again or makes a new one.
 const (
@@ -112,6 +112,26 @@ func forYouLimit(raw string) (int, error) {
 	return limit, nil
 }
 
+// approvedTerms refuses a token whose owner approved only the shelves.
+func (a *App) approvedTerms(w http.ResponseWriter, r *http.Request, user int64) bool {
+	// A member has one token, so theirs is the one this request presented.
+	var terms int
+	if err := a.Store.DB.QueryRowContext(r.Context(), "SELECT terms FROM reading_tokens WHERE user_id=?", user).Scan(&terms); err != nil {
+		http.Error(w, "Reading shelf unavailable.", http.StatusServiceUnavailable)
+		return false
+	}
+	if terms < tokenTerms {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_ = json.NewEncoder(w).Encode(map[string]string{ // the client went away; nothing to do
+			"error":   "approval_needed",
+			"message": "This reading token was made before it could show who sent you a story or search. Connect again, or create a new token, to allow that.",
+		})
+		return false
+	}
+	return true
+}
+
 // apiForYou serves a reading token holding the read scope whose owner
 // approved the wording that covers senders and notes.
 func (a *App) apiForYou(w http.ResponseWriter, r *http.Request) {
@@ -126,19 +146,7 @@ func (a *App) apiForYou(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	// A member has one token, so theirs is the one this request presented.
-	var terms int
-	if err := a.Store.DB.QueryRowContext(r.Context(), "SELECT terms FROM reading_tokens WHERE user_id=?", user).Scan(&terms); err != nil {
-		http.Error(w, "Reading shelf unavailable.", http.StatusServiceUnavailable)
-		return
-	}
-	if terms < tokenTerms {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusForbidden)
-		_ = json.NewEncoder(w).Encode(map[string]string{ // the client went away; nothing to do
-			"error":   "approval_needed",
-			"message": "This reading token was made before it could show who sent you a story. Connect again, or create a new token, to allow that.",
-		})
+	if !a.approvedTerms(w, r, user) {
 		return
 	}
 	page, err := a.Store.forYou(r.Context(), user, limit, time.Now())

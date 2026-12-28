@@ -232,7 +232,7 @@ func TestOlderReadingTokensAreNotWidened(t *testing.T) {
 	if page := decodeForYou(t, askForYou(h, raw, "")); len(page.Items) != 1 || page.Items[0].Text != "a private note" {
 		t.Fatalf("after approving again: %+v", page)
 	}
-	for _, words := range []string{"who sent you a story", "their note", "opened"} {
+	for _, words := range []string{"who sent you a story", "their note", "opened", "Search every story you can open"} {
 		if !strings.Contains(current.Description, words) {
 			t.Errorf("the approval does not mention %q", words)
 		}

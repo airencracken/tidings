@@ -6318,5 +6318,69 @@
     "after": "noteText(note, 2*forYouText)",
     "package": "./internal/reader",
     "run": "^TestForYouContract$"
+  },
+  {
+    "name": "an older token cannot search",
+    "file": "internal/reader/token_search.go",
+    "before": "if !a.approvedTerms(w, r, user) {",
+    "after": "if !a.approvedTerms(w, r, user) && limit < 0 {",
+    "package": "./internal/reader",
+    "run": "^TestSearchAPIKeepsItsPromises$"
+  },
+  {
+    "name": "a found story shows the words around the match",
+    "file": "internal/reader/token_search.go",
+    "before": "start <= 0",
+    "after": "start <= 1<<30",
+    "package": "./internal/reader",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "a story search says when there is more",
+    "file": "internal/reader/token_search.go",
+    "before": " || len(entries) > limit",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "the search route takes q once",
+    "file": "internal/reader/token_search.go",
+    "before": "len(values[\"q\"]) != 1",
+    "after": "len(values[\"q\"]) < 1",
+    "package": "./internal/reader",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "the search route needs something to look for",
+    "file": "internal/reader/token_search.go",
+    "before": "query == \"\" || len",
+    "after": "len",
+    "package": "./internal/reader",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "the search route takes nothing but a limit",
+    "file": "internal/reader/token_search.go",
+    "before": "forYouLimit(values.Encode())",
+    "after": "forYouLimit(url.Values{\"limit\": values[\"limit\"]}.Encode())",
+    "package": "./internal/reader",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "the search route keeps the page's word limit",
+    "file": "internal/reader/token_search.go",
+    "before": "limit, validateStoryQuery(query)",
+    "after": "limit, nil",
+    "package": "./internal/reader",
+    "run": "^TestSearchAPIContract$"
+  },
+  {
+    "name": "a search reads only the token owner's stories",
+    "file": "internal/reader/token_search.go",
+    "before": "a.Store.Entries(r.Context(), user,",
+    "after": "a.Store.Entries(r.Context(), 2,",
+    "package": "./internal/reader",
+    "run": "^TestSearchAPIKeepsItsPromises$"
   }
 ]

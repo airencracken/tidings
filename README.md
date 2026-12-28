@@ -337,6 +337,15 @@ plain text on one line. Reading the list marks nothing as opened. After 14 days
 a story waits only on From your people. A token made before senders and notes
 could be read gets 403 with `"error": "approval_needed"`.
 
+`GET /api/v1/search?q=TEXT` finds what the story search page finds, newest
+first: every story you can open that has all the words, whether read, saved,
+skipped or muted. `q` is at most 16 words and 300 bytes, and `limit` works as
+above. The reply has the same shape; `from` is the source, `about` the title and
+`text` up to 280 characters around the first word that matched. Searching marks
+nothing, and an older token gets the same 403. Tidings does not log or keep
+what you search for. A reverse proxy may write addresses, `q` included, to its
+access log; see that proxy's settings.
+
 Keyboard shortcuts are off by default. Turn them on under **Your account →
 Reading preferences**, where the shortcut guide lives: `j` and `k` move between
 stories, Enter opens one, `m` marks it read, `s` saves it for later, `x` skips
