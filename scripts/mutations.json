@@ -6630,5 +6630,77 @@
     "after": "a.Store.Entries(r.Context(), 2,",
     "package": "./internal/reader",
     "run": "^TestSearchAPIKeepsItsPromises$"
+  },
+  {
+    "name": "the paper's window is at most a week or so",
+    "file": "internal/reader/token_shared.go",
+    "before": " && until.Sub(from) <= sharedSpan",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSharedWindow$"
+  },
+  {
+    "name": "a window runs forward",
+    "file": "internal/reader/token_shared.go",
+    "before": "until.After(from) &&",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSharedWindow$"
+  },
+  {
+    "name": "a window takes nothing else",
+    "file": "internal/reader/token_shared.go",
+    "before": "len(values) == 0 && from.Year()",
+    "after": "from.Year()",
+    "package": "./internal/reader",
+    "run": "^TestSharedWindow$"
+  },
+  {
+    "name": "stories between two others stay between them",
+    "file": "internal/reader/token_shared.go",
+    "before": "ss.sender_id=st_reader.id OR (ss.recipient_id=st_reader.id AND",
+    "after": "(ss.sender_id>0 AND",
+    "package": "./internal/reader",
+    "run": "^TestSharedAPIPrivacy$"
+  },
+  {
+    "name": "a dismissed story stays dismissed",
+    "file": "internal/reader/token_shared.go",
+    "before": " AND ss.dismissed=0",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSharedAPIPrivacy$"
+  },
+  {
+    "name": "a suspended sender is left out",
+    "file": "internal/reader/token_shared.go",
+    "before": " AND sender.suspended=0",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSharedAPIPrivacy$"
+  },
+  {
+    "name": "only stories the reader can open are listed",
+    "file": "internal/reader/token_shared.go",
+    "before": " AND `+readableStory+`",
+    "after": " AND (1=1 OR `+readableStory+`)",
+    "package": "./internal/reader",
+    "run": "^TestSharedAPIPrivacy$"
+  },
+  {
+    "name": "a recipient does not learn who else was sent a story",
+    "file": "internal/reader/token_shared.go",
+    "before": "if mine {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestSharedAPIContract$"
+  },
+  {
+    "name": "a story list needs the new approval",
+    "file": "internal/reader/token_shared.go",
+    "before": "\tif !a.approvedTerms(w, r, user) {\n\t\treturn\n\t}\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSharedAPIPrivacy$"
   }
 ]

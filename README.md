@@ -346,6 +346,17 @@ nothing, and an older token gets the same 403. Tidings does not log or keep
 what you search for. A reverse proxy may write addresses, `q` included, to its
 access log; see that proxy's settings.
 
+`GET /api/v1/shared` lists the stories you sent or were sent between two times,
+newest first. Overlook's Sunday paper asks for one week. `from` and `until` are times with a UTC offset, such as
+`2026-12-20T08:00:00Z`, at most 8 days apart; `until` itself is not included.
+`limit` is 1 to 20, 20 without it. Anything else answers 400.
+
+The reply has the shape of `for-you`. `group` is the source and `excerpt` how
+the story begins, up to 400 characters. For a story you sent, `from` is you and
+`to` names the people. It never says who opened, read, saved or dismissed
+anything, or who else was sent a story sent to you. Reading the list marks
+nothing, and an older token gets the same 403.
+
 Keyboard shortcuts are off by default. Turn them on under **Your account →
 Reading preferences**, where the shortcut guide lives: `j` and `k` move between
 stories, Enter opens one, `m` marks it read, `s` saves it for later, `x` skips

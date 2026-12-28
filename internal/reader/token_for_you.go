@@ -125,7 +125,7 @@ func (a *App) approvedTerms(w http.ResponseWriter, r *http.Request, user int64) 
 		w.WriteHeader(http.StatusForbidden)
 		_ = json.NewEncoder(w).Encode(map[string]string{ // the client went away; nothing to do
 			"error":   "approval_needed",
-			"message": "This reading token was made before it could show who sent you a story or search. Connect again, or create a new token, to allow that.",
+			"message": "This reading token was made before it could show the stories people send each other, or search. Connect again, or create a new token, to allow that.",
 		})
 		return false
 	}

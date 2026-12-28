@@ -20,8 +20,11 @@ it. Looking at Today marks nothing.
 Overlook can also search your stories along with your other apps. It finds what
 your story search finds, and Tidings keeps no record of what you search for.
 
+Overlook's Sunday paper can show the stories you and your household sent each
+other during the week, with the notes. It never says who opened or read them.
+
 An existing reading token was not approved for senders, notes or searching, so
-it keeps reading only your shelves. To allow both, connect again from Overlook
+it keeps reading only your shelves. To allow all of it, connect again from Overlook
 or create a new token.
 
 Save any web page. **Save a web page**, next to your Saved shelf, takes an

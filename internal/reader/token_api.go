@@ -17,8 +17,9 @@ import (
 )
 
 // ScopeRead covers the titles, sources, dates and read markers on a member's
-// Unread, Saved and From your people shelves, and who sent them a story and
-// the note with it, and searching the stories they can open, for a token approved under tokenTerms.
+// Unread, Saved and From your people shelves, and,
+// for a token approved under tokenTerms, who sent them a story and the note
+// with it, what they sent, and searching the stories they can open.
 // Every reading token issued so far holds exactly this scope.
 const ScopeRead = "read"
 
@@ -27,7 +28,7 @@ const ScopeRead = "read"
 // shelf, so only reading is declared; the stored list leaves room for more.
 var TokenScopes = apiscope.MustDeclare(
 	apiscope.Scope{Name: ScopeRead, Label: "Read shelves",
-		Description: "See the titles, sources and dates on your Unread, Saved and From your people shelves, which stories you have opened, and who sent you a story with their note. Search every story you can open, saved, skipped and read ones too, and see its title, source, date and the words around the match. Cannot change anything."},
+		Description: "See the titles, sources and dates on your Unread, Saved and From your people shelves, which stories you have opened, who sent you a story with their note, and the stories you sent, to whom and with what note. Search every story you can open, saved, skipped and read ones too, and see its title, source, date and the words around the match, and see how a story you sent or were sent begins. Cannot change anything."},
 )
 
 // readingTokenPrefix starts every reading token, followed by 64 hex digits.
@@ -72,6 +73,7 @@ func (a *App) apiRoutes() *apiscope.Router {
 	api.HandleFunc("GET /api/v1/reading-shelf", ScopeRead, a.apiReadingShelf)
 	api.HandleFunc("GET /api/v1/for-you", ScopeRead, a.apiForYou)
 	api.HandleFunc("GET /api/v1/search", ScopeRead, a.apiSearch)
+	api.HandleFunc("GET /api/v1/shared", ScopeRead, a.apiShared)
 	// tokenPaths answers whether a request belongs to the token API at all,
 	// whatever its method, so a wrong method still gets the router's 405.
 	a.tokenPaths = http.NewServeMux()
