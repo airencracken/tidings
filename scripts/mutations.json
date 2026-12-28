@@ -898,8 +898,8 @@
   {
     "name": "article diagnostic logs exclude signed URL values",
     "file": "internal/reader/articles.go",
-    "before": "\"publisher\", publisher.Hostname()",
-    "after": "\"publisher\", publisher.String()",
+    "before": "site := publisher.Hostname()",
+    "after": "site := publisher.String()",
     "package": "./internal/reader",
     "run": "^TestFullArticleFailuresAreSpecificAndPrivate$"
   },
@@ -3914,8 +3914,8 @@
   {
     "name": "only short feed copies are called summaries",
     "file": "internal/reader/article_partial.go",
-    "before": "if e.FullStory || storyWords(e.Body) >= excerptWords {",
-    "after": "if e.FullStory || storyWords(e.Body) >= 0 {",
+    "before": "if e.FullStory || e.SavedPage || storyWords(e.Body) >= excerptWords {",
+    "after": "if e.FullStory || e.SavedPage || storyWords(e.Body) >= 0 {",
     "package": "./internal/reader",
     "run": "^TestFeedSummaryNoticeOnlyForShortCopies$"
   },
@@ -4058,8 +4058,8 @@
   {
     "name": "each full-story try records when it happened",
     "file": "internal/reader/article_partial.go",
-    "before": "substr(article_results||?,-?),article_tried=? WHERE id=?`, outcome, recentOutcomes, now.Unix(), feedID)",
-    "after": "substr(article_results||?,-?),article_tried=article_tried+0*? WHERE id=?`, outcome, recentOutcomes, now.Unix(), feedID)",
+    "before": "article_tried=? WHERE id=? AND url<>?`",
+    "after": "article_tried=article_tried+0*? WHERE id=? AND url<>?`",
     "package": "./internal/reader",
     "run": "^TestPartialStoriesOnTheStoryPageAndShelves$"
   },
@@ -4474,8 +4474,8 @@
   {
     "name": "Tidings' element limit is not a publisher failure",
     "file": "internal/reader/articles.go",
-    "before": "return \"\", errArticleComplex",
-    "after": "return \"\", fmt.Errorf(\"%w: too many elements\", errArticleParse)",
+    "before": "return \"\", readability.Article{}, errArticleComplex",
+    "after": "return \"\", readability.Article{}, fmt.Errorf(\"%w: too many elements\", errArticleParse)",
     "package": "./internal/reader",
     "run": "^TestElementLimitIsTidingsOwn$"
   },
@@ -4490,8 +4490,8 @@
   {
     "name": "feed summary words count the plain body, not re-parsed markup",
     "file": "internal/reader/article_partial.go",
-    "before": "if e.FullStory || storyWords(e.Body) >= excerptWords {",
-    "after": "if e.FullStory || storyWords(readerText(e.Body, 8000)) >= excerptWords {",
+    "before": "if e.FullStory || e.SavedPage || storyWords(e.Body) >= excerptWords {",
+    "after": "if e.FullStory || e.SavedPage || storyWords(readerText(e.Body, 8000)) >= excerptWords {",
     "package": "./internal/reader",
     "run": "^TestExcerptOnlyNeedsASummarySignal$"
   },
@@ -5802,8 +5802,8 @@
   {
     "name": "the share panel says when only a summary is shared",
     "file": "internal/reader/share_links_web.go",
-    "before": "Summary: !wholeStory(e)}",
-    "after": "Summary: wholeStory(e)}",
+    "before": "Summary: !wholeStory(e), LinkOnly",
+    "after": "Summary: wholeStory(e), LinkOnly",
     "package": "./internal/reader",
     "run": "^TestSharePageReadsLikeTheStoryAndPreviews$"
   },
@@ -5962,8 +5962,8 @@
   {
     "name": "a second factor returns to the approval page",
     "file": "internal/reader/connect.go",
-    "before": "http.Redirect(w, r, a.connect.AfterSignIn(r, \"/\"), http.StatusSeeOther)",
-    "after": "http.Redirect(w, r, \"/\", http.StatusSeeOther)",
+    "before": "target := a.connect.AfterSignIn(r, \"\")",
+    "after": "target := \"\"",
     "package": "./internal/reader",
     "run": "^TestSecondFactorReturnsToTheApprovalPage$"
   },
@@ -6106,8 +6106,8 @@
   {
     "name": "a story the feed sent whole is shared whole",
     "file": "internal/reader/article_partial.go",
-    "before": "return e.FullStory || e.BodyHTML",
-    "after": "return e.FullStory || false && e.BodyHTML",
+    "before": "e.SavedPage && e.BodyHTML != \"\" || e.BodyHTML != \"\"",
+    "after": "e.SavedPage && e.BodyHTML != \"\" || false && e.BodyHTML != \"\"",
     "package": "./internal/reader",
     "run": "^TestShareLinkShowsAStoryTheFeedSentWhole$"
   },
@@ -6318,5 +6318,253 @@
     "after": "noteText(note, 2*forYouText)",
     "package": "./internal/reader",
     "run": "^TestForYouContract$"
+  },
+  {
+    "name": "a private address cannot be saved",
+    "file": "internal/reader/save_page.go",
+    "before": "return WebURL(CleanArticleURL(raw))",
+    "after": "return CleanArticleURL(raw), nil",
+    "package": "./internal/reader",
+    "run": "^TestSavePageRejectsAdversarialInput$"
+  },
+  {
+    "name": "a saved page is private to its member",
+    "file": "internal/reader/save_page.go",
+    "before": "AND `+readableStory+`\n ORDER BY",
+    "after": "AND (1 OR `+readableStory+`)\n ORDER BY",
+    "package": "./internal/reader",
+    "run": "^TestSavedPageIsPrivate$"
+  },
+  {
+    "name": "the page saved is the address asked for",
+    "file": "internal/reader/save_page.go",
+    "before": "err == nil && clean == address",
+    "after": "err == nil && clean != \"\"",
+    "package": "./internal/reader",
+    "run": "^TestSavePageTwiceOpensTheSameOne$"
+  },
+  {
+    "name": "saved pages are limited",
+    "file": "internal/reader/save_page.go",
+    "before": "count >= maxSavedPages",
+    "after": "count > maxSavedPages",
+    "package": "./internal/reader",
+    "run": "^TestSavedPagesAreLimited$"
+  },
+  {
+    "name": "the site is left out of the log",
+    "file": "internal/reader/articles.go",
+    "before": "site, message = \"\", pageNotices",
+    "after": "_, message = \"\", pageNotices",
+    "package": "./internal/reader",
+    "run": "^TestSavedPageLeavesNoSiteInTheLog$"
+  },
+  {
+    "name": "a saved page's failure is not shared",
+    "file": "internal/reader/articles.go",
+    "before": "\tif !entry.SavedPage {\n\t\ta.articleSites",
+    "after": "\tif entry.SavedPage || !entry.SavedPage {\n\t\ta.articleSites",
+    "package": "./internal/reader",
+    "run": "^TestSavePageKeepsTheLinkWhenThePageCannotBeRead$"
+  },
+  {
+    "name": "the internal source records no outcome",
+    "file": "internal/reader/article_partial.go",
+    "before": "WHERE id=? AND url<>?`",
+    "after": "WHERE id=? AND url<>?||'x'`",
+    "package": "./internal/reader",
+    "run": "^TestSavePageKeepsTheLinkWhenThePageCannotBeRead$"
+  },
+  {
+    "name": "the internal source opens for nobody",
+    "file": "internal/reader/source_details.go",
+    "before": "f.url<>'` + savedPagesURL + `' AND",
+    "after": "f.url<>'' AND",
+    "package": "./internal/reader",
+    "run": "^TestSavedPageIsPrivate$"
+  },
+  {
+    "name": "owner totals leave saved pages out",
+    "file": "internal/reader/metrics.go",
+    "before": "FROM entries WHERE site=''\"",
+    "after": "FROM entries WHERE 1\"",
+    "package": "./internal/reader",
+    "run": "^TestSavedPageIsPrivate$"
+  },
+  {
+    "name": "removing a page starts its deletion",
+    "file": "internal/reader/store.go",
+    "before": "\t\tdropped := now.Unix()\n\t\tif value {",
+    "after": "\t\tdropped := int64(0)\n\t\tif value {",
+    "package": "./internal/reader",
+    "run": "^TestRemovingASavedPage$"
+  },
+  {
+    "name": "saving again stops the deletion",
+    "file": "internal/reader/store.go",
+    "before": "\t\t\tdropped = 0\n",
+    "after": "\t\t\tdropped = 1\n",
+    "package": "./internal/reader",
+    "run": "^TestRemovingASavedPage$"
+  },
+  {
+    "name": "a removed page can be put back for a day",
+    "file": "internal/reader/save_page.go",
+    "before": "now.Add(-droppedPageKept).Unix()",
+    "after": "now.Unix()",
+    "package": "./internal/reader",
+    "run": "^TestRemovingASavedPage$"
+  },
+  {
+    "name": "a highlighted page is not deleted",
+    "file": "internal/reader/save_page.go",
+    "before": "h.entry_id=entries.id)",
+    "after": "h.entry_id=-entries.id)",
+    "package": "./internal/reader",
+    "run": "^TestRemovingASavedPage$"
+  },
+  {
+    "name": "a page someone kept is not deleted",
+    "file": "internal/reader/save_page.go",
+    "before": "st.entry_id=entries.id AND st.saved=1)\n AND NOT EXISTS(SELECT 1 FROM highlights",
+    "after": "st.entry_id=entries.id AND st.saved=2)\n AND NOT EXISTS(SELECT 1 FROM highlights",
+    "package": "./internal/reader",
+    "run": "^TestRemovingASavedPage$"
+  },
+  {
+    "name": "a page with a working link is not deleted",
+    "file": "internal/reader/save_page.go",
+    "before": "l.revoked_at IS NULL AND l.expires_at>?",
+    "after": "l.revoked_at IS NOT NULL AND l.expires_at>?",
+    "package": "./internal/reader",
+    "run": "^TestRemovingASavedPage$"
+  },
+  {
+    "name": "a sent page is not deleted",
+    "file": "internal/reader/save_page.go",
+    "before": "ss.dismissed=0)`",
+    "after": "ss.dismissed=2)`",
+    "package": "./internal/reader",
+    "run": "^TestRemovingASavedPage$"
+  },
+  {
+    "name": "a kept page outlives its sender",
+    "file": "internal/reader/manage.go",
+    "before": "handOverPages(ctx, tx, target)",
+    "after": "handOverPages(ctx, tx, 0)",
+    "package": "./internal/reader",
+    "run": "^TestSavedPageOutlivesItsSendersAccount$"
+  },
+  {
+    "name": "only a member's own page takes fetched text",
+    "file": "internal/reader/save_page.go",
+    "before": "WHERE id=?5 AND import_owner=?6 AND",
+    "after": "WHERE id=?5 AND ?6>0 AND",
+    "package": "./internal/reader",
+    "run": "^TestSavedPageWorksLikeAnyStory$"
+  },
+  {
+    "name": "a shared title belongs to its address",
+    "file": "internal/reader/save_page.go",
+    "before": "r.PostFormValue(\"title_for\") == address",
+    "after": "r.PostFormValue(\"title_for\") != \"\"",
+    "package": "./internal/reader",
+    "run": "^TestSavePageIgnoresTheTitleOfAnotherAddress$"
+  },
+  {
+    "name": "one page is saved at a time",
+    "file": "internal/reader/save_page.go",
+    "before": "len(r.PostForm[field]) > 1",
+    "after": "len(r.PostForm[field]) > 2",
+    "package": "./internal/reader",
+    "run": "^TestSavePageRejectsAdversarialInput$"
+  },
+  {
+    "name": "leaving does not lose the page",
+    "file": "internal/reader/save_page.go",
+    "before": "context.WithTimeout(context.WithoutCancel(r.Context()), savedPageWait)",
+    "after": "context.WithTimeout(r.Context(), savedPageWait)",
+    "package": "./internal/reader",
+    "run": "^TestSavingAPageFinishesAfterLeaving$"
+  },
+  {
+    "name": "the demo fetches no page",
+    "file": "internal/reader/save_page.go",
+    "before": "\tif a.config.Demo {",
+    "after": "\tif false {",
+    "package": "./internal/reader",
+    "run": "^TestDemoSavesOnlyTheLink$"
+  },
+  {
+    "name": "sign-in returns to the save page once",
+    "file": "internal/reader/save_page.go",
+    "before": "a.cookie(w, a.saveCookieName(), \"\", -1)",
+    "after": "a.cookie(w, a.saveCookieName(), c.Value, 600)",
+    "package": "./internal/reader",
+    "run": "^TestSignInReturnsToTheSavePage$"
+  },
+  {
+    "name": "a closing bracket is not part of an address",
+    "file": "internal/reader/save_page.go",
+    "before": "case last == ')' && strings.Count(address, \")\") > strings.Count(address, \"(\"):",
+    "after": "case last == ')':",
+    "package": "./internal/reader",
+    "run": "^TestSharedAddress$"
+  },
+  {
+    "name": "shared text is searched to a limit",
+    "file": "internal/reader/save_page.go",
+    "before": "len(field) > maxSharedText",
+    "after": "len(field) > 100*maxSharedText",
+    "package": "./internal/reader",
+    "run": "^TestSharedAddress$"
+  },
+  {
+    "name": "an import cannot follow the internal source",
+    "file": "internal/reader/restore.go",
+    "before": "f.URL == savedPagesURL && i == 2",
+    "after": "f.URL == savedPagesURL && i >= 0",
+    "package": "./internal/reader",
+    "run": "^TestSavedPageImportIsValidated$"
+  },
+  {
+    "name": "an imported page's markup is cleaned",
+    "file": "internal/reader/save_page.go",
+    "before": "\te.BodyHTML = articleHTML(e.BodyHTML, address, func(link string) string { return link })\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSavedPageImportIsValidated$"
+  },
+  {
+    "name": "a page is one story in an export",
+    "file": "internal/reader/store.go",
+    "before": "\t\t\tif i, seen := pages[e.Key]; seen {",
+    "after": "\t\t\tif i, seen := pages[e.Key]; seen && i < 0 {",
+    "package": "./internal/reader",
+    "run": "^TestSavedPagesSurviveExportAndRestore$"
+  },
+  {
+    "name": "a share page does not date a saved page",
+    "file": "internal/reader/share_links_web.go",
+    "before": "e.Published > 0 && !e.SavedPage",
+    "after": "e.Published > 0",
+    "package": "./internal/reader",
+    "run": "^TestSavedPageWorksLikeAnyStory$"
+  },
+  {
+    "name": "a member keeps their page open after removing it",
+    "file": "internal/reader/save_page.go",
+    "before": "e.import_owner=st.user_id)`",
+    "after": "e.import_owner=-st.user_id)`",
+    "package": "./internal/reader",
+    "run": "^TestRemovingASavedPage$"
+  },
+  {
+    "name": "the manifest is allowed by the policy",
+    "file": "internal/reader/app.go",
+    "before": "; manifest-src 'self'",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestInstallManifest$"
   }
 ]

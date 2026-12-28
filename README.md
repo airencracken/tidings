@@ -468,6 +468,40 @@ anyone else reads, and no more than one per source until each has had a turn.
 The edition is made when you open it and stays the same all day; if you skip a
 few days, the next one covers them, up to a week. Nothing is emailed.
 
+## Saving any web page
+
+**Save a web page**, next to your Saved shelf, takes the address of any public
+page. Tidings fetches it once, keeps the readable text on your Saved shelf and
+opens it. You can highlight, search, send, share, export and mark it read like
+any other story. Its source is the site's name, and its date is when you saved
+it.
+
+If Tidings cannot read the page, because the site refuses, asks for a sign-in
+or sends a file, it saves the link and says why. **Get full story** tries again.
+Saving a page you already have, or a story from a source you follow, opens the
+one you have. A page is private to you: other members, and the owner's
+dashboards, are not told that you saved it or from which site, and the server
+log leaves the site out.
+
+**Remove from saved** takes a page off your shelf. You can put it back from its
+own page for a day; then Tidings deletes it. It stays longer if you highlighted
+it, follow its story, have a working share link to it, or sent it to someone
+who has not dismissed it or has saved it. You can keep up to 5,000 pages.
+
+### From your phone's Share menu
+
+On Android, open Tidings in Chrome and install it from the browser menu (**Add
+to Home screen**, then **Install**). Tidings then appears in the Share menu of
+other apps. Sharing a page opens **Save a web page** with the address filled in;
+nothing is fetched or saved until you press **Save**. If you are signed out, it
+comes back after you sign in. This needs Tidings on an HTTPS address: browsers
+do not install apps from plain HTTP.
+
+iPhones and iPads do not offer installed web apps in their Share menu. The
+address `/save?url=` followed by a percent-encoded page address opens the same
+form, so a shortcut in Apple's Shortcuts app that accepts a shared URL, encodes
+it and opens that address should do the same job. We have not tested one.
+
 ## Searching what you saved
 
 The search box on **Saved for later** looks through the titles of stories you

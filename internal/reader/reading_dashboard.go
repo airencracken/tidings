@@ -255,9 +255,9 @@ FROM reading_events WHERE user_id=? AND at>=? AND at<?`, uid, from, until).Scan(
 		return d, nil
 	}
 	const counts = `sum(r.kind='read'),sum(r.kind='saved'),sum(r.kind='skipped'),sum(r.kind='opened')`
-	sources, err := readingRows(ctx, s.DB, `SELECT f.title,f.id,'',`+counts+` FROM reading_events r
+	sources, err := readingRows(ctx, s.DB, `SELECT f.title,CASE WHEN f.url=? THEN 0 ELSE f.id END,'',`+counts+` FROM reading_events r
 JOIN entries e ON e.id=r.entry_id JOIN feeds f ON f.id=e.feed_id
-WHERE r.user_id=? AND r.at>=? AND r.at<? GROUP BY f.id`, uid, from, until)
+WHERE r.user_id=? AND r.at>=? AND r.at<? GROUP BY f.id`, savedPagesURL, uid, from, until)
 	if err != nil {
 		return d, err
 	}

@@ -1349,9 +1349,37 @@ db.commit()
   assert.ok(await charts.locator('.reading-calendar').evaluate(node => node.classList.contains('calendar-tiny')));
   if(screenshotDir) await charts.screenshot({path:path.join(screenshotDir,'reading-375.png'),fullPage:true});
   await chartsContext.close();
+  // Saving a page: a shared address fills the form and nothing else happens
+  // until Save. A story already on the shelves opens without a second copy; a
+  // page that cannot be read keeps its link. No host has that name.
+  const saveContext=await browser.newContext({viewport:{width:390,height:844}});
+  saveContext.on('request',request => observed.add(request.url()));
+  const saving=await saveContext.newPage();saving.on('pageerror',error => errors.push(String(error)));
+  await signIn(saving,origin);
+  await saving.goto(origin+'/save?title=Tools&text='+encodeURIComponent('Worth a read: https://example.org/story/3?utm_source=chat'));
+  const address=saving.getByLabel('Web address',{exact:true});
+  assert.equal(await address.inputValue(),'https://example.org/story/3');
+  assert.ok(await saving.evaluate(() => document.documentElement.scrollWidth<=innerWidth),'Save a web page overflows on a phone');
+  if(screenshotDir) await saving.screenshot({path:path.join(screenshotDir,'save-page-390.png'),fullPage:true});
+  await act(saving.getByRole('button',{name:'Save',exact:true}),'click');
+  await saving.getByText('You already had this story').waitFor();
+  assert.match(await saving.locator('h1').innerText(),/Test story 03/);
+  await saving.goto(origin+'/?view=saved');
+  await saving.locator('.saved-search').getByRole('link',{name:'Save a web page'}).click();
+  await address.fill('https://nowhere.example.org/story');
+  await address.press('Enter');
+  await saving.getByRole('heading',{name:'Only the link is saved'}).waitFor();
+  assert.equal(await saving.locator('h1').innerText(),'nowhere.example.org/story');
+  assert.equal(await saving.getByRole('button',{name:'Get full story'}).count()>0,true);
+  assert.ok(await saving.evaluate(() => document.documentElement.scrollWidth<=innerWidth),'a saved link overflows on a phone');
+  await saving.getByRole('button',{name:'Remove from saved'}).click();
+  await saving.getByText('This page is off your Saved shelf.').waitFor();
+  const devtools=await saveContext.newCDPSession(saving);
+  assert.deepEqual((await devtools.send('Page.getAppManifest')).errors,[],'the browser rejects the app manifest');
+  await saveContext.close();
   assert.deepEqual(errors,[]);
   assert.ok([...observed].every(address => address.startsWith(origin+'/')),'browser contacted a third party');
-  console.log('Browser checks passed: page width, story spacing, stacked story groups, marking a finished story read after the dwell time with Mark unread, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch and a confirmed revoke-all, requests to join with the owner switch, limits, approval and decline, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, Your reading charts with tooltips on hover and focus and table views, both themes, and thirteen routes at four widths.');
+  console.log('Browser checks passed: page width, story spacing, stacked story groups, marking a finished story read after the dwell time with Mark unread, source details, reading position after history, back links, and story actions, story versions, optional keyboard shortcuts, rich articles, tracking cleanup, cached inline images, live fetch status, cached feed images, accounts, invitation, isolated state, household opt-in, feed groups, exports, pagination, JavaScript-free forms, owner-only administration, household sharing, share links signed in and out with the owner switch and a confirmed revoke-all, requests to join with the owner switch, limits, approval and decline, highlights by pointer, touch, keyboard and without JavaScript, podcast playback with resume and speed, Your reading charts with tooltips on hover and focus and table views, saving a web page and its app manifest, both themes, and thirteen routes at four widths.');
 } finally {
   if(browser) await browser.close();
   await stopProcess(server);

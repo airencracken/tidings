@@ -35,6 +35,8 @@ type shareLinkView struct {
 	List    template.HTML
 	// Summary says the visitor would get only the feed's summary.
 	Summary bool
+	// LinkOnly says there is no text to show, only a saved page's address.
+	LinkOnly bool
 }
 
 // newShareLinks connects comfylib's sharelink package to the store.
@@ -133,7 +135,9 @@ func (a *App) shareCard(ctx context.Context, link sharelink.Link, token string, 
 		Title: e.Title, Source: e.Source, Summary: summary, Quotes: quotes, Sharer: sharer,
 		Action: sharelink.Action{Label: "Read the original article", URL: e.URL, External: true},
 	}
-	if e.Published > 0 {
+	// A saved page's date is when it was saved, which is not the visitor's
+	// business and would read as when it was written.
+	if e.Published > 0 && !e.SavedPage {
 		card.Date = time.Unix(e.Published, 0)
 	}
 	if text {
@@ -293,7 +297,7 @@ func (a *App) shareLinkPanel(ctx context.Context, r *http.Request, e Entry, high
 	if err != nil {
 		return nil, err
 	}
-	view := &shareLinkView{Enabled: enabled, Summary: !wholeStory(e)}
+	view := &shareLinkView{Enabled: enabled, Summary: !wholeStory(e), LinkOnly: e.SavedPage && e.Body == ""}
 	form := sharelink.Form{Action: fmt.Sprintf("/story/%d/share-link", e.ID), CSRFField: "csrf", CSRF: current(r).CSRF,
 		OptionsLegend: "Highlights to include", Submit: "Make a link"}
 	for _, h := range highlights {

@@ -1,0 +1,6 @@
+{{define "save-page"}}<section class="paper narrow save-page"><h1>Save a web page</h1>
+<p>Tidings fetches the page and keeps its text on your <a href="/?view=saved">Saved shelf</a>. Other members cannot see it unless you send it to them.</p>
+{{if .Error}}<p class="error comfy-notice comfy-notice-error" role="alert" id="save-page-error">{{.Error}}</p>{{end}}
+<form method="post" action="/save"><input type="hidden" name="csrf" value="{{.CSRF}}">{{if .SavePage.Title}}<input type="hidden" name="title" value="{{.SavePage.Title}}"><input type="hidden" name="title_for" value="{{.SavePage.Address}}">{{end}}
+<label for="save-url">Web address</label><input type="text" inputmode="url" id="save-url" name="url" value="{{.SavePage.Address}}" maxlength="2048" required autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="https://example.org/story"{{if .Error}} aria-invalid="true" aria-describedby="save-page-error"{{end}}>
+<button class="button" type="submit">Save</button></form></section>{{end}}

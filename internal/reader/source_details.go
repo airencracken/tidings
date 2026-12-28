@@ -23,7 +23,10 @@ type sourceDetail struct {
 
 const sourceFollowing = `EXISTS(SELECT 1 FROM subscriptions s WHERE s.user_id=viewer.id AND s.feed_id=f.id)`
 const sourceHousehold = `EXISTS(SELECT 1 FROM group_feeds h WHERE h.feed_id=f.id)`
-const visibleSource = `(` + sourceFollowing + ` OR ` + sourceHousehold + ` OR EXISTS(
+
+// visibleSource leaves out the internal source of saved pages, which would
+// otherwise open to everyone who saved one.
+const visibleSource = `f.url<>'` + savedPagesURL + `' AND (` + sourceFollowing + ` OR ` + sourceHousehold + ` OR EXISTS(
  SELECT 1 FROM entries e JOIN states st ON st.entry_id=e.id
  WHERE e.feed_id=f.id AND st.user_id=viewer.id AND st.saved=1) OR EXISTS(
  SELECT 1 FROM source_trials t WHERE t.user_id=viewer.id AND t.feed_id=f.id AND t.ended=1))`

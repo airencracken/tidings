@@ -60,6 +60,9 @@ type Entry struct {
 	// ViaShare marks a story the reader can open only because another
 	// member sent it to them.
 	ViaShare bool `json:"-"`
+	// SavedPage marks a web page a member saved by its address, not a story
+	// from a feed.
+	SavedPage bool `json:"-"`
 	// AudioURL, AudioType and AudioDuration describe a podcast episode the
 	// feed attached. Members' browsers play it from the publisher.
 	AudioURL      string `json:"-"`

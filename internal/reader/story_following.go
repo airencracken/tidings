@@ -30,7 +30,7 @@ type followedArticle struct {
 // A saved story remains accessible through the same exception as the normal
 // story view. Every automatic match is checked against the reader's current
 // access again when displayed.
-const followedStoryAccess = "(" + visible + " OR coalesce(st.saved,0)=1)"
+const followedStoryAccess = "(" + visible + " OR coalesce(st.saved,0)=1 OR " + ownPage + ")"
 
 func (s *Store) followStory(ctx context.Context, uid, id int64, now time.Time) (int64, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -118,7 +118,7 @@ SELECT f.id, f.seed_id, CASE WHEN f.available THEN f.title ELSE 'Story unavailab
 }
 
 func (s *Store) followedArticles(ctx context.Context, uid, id int64) ([]followedArticle, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT e.id,e.title,feeds.title,e.published,coalesce(st.read,0),
+	rows, err := s.DB.QueryContext(ctx, `SELECT e.id,e.title,coalesce(nullif(e.site,''),feeds.title),e.published,coalesce(st.read,0),
   coalesce(a.kind,'seed'),coalesce(a.kind='update' AND coalesce(st.read,0)=0,0)
  FROM followed_stories f JOIN entries seed ON seed.id=f.seed_id
  LEFT JOIN states seed_state ON seed_state.entry_id=seed.id AND seed_state.user_id=f.user_id

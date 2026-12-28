@@ -110,6 +110,7 @@ type page struct {
 	EndedTrials      []Feed
 	EndingTrials     []Feed
 	SourceSite       string
+	SavePage         savePageView
 	Radar            radarView
 	FollowingNew     int64
 	StoryFollowing   int64
@@ -362,7 +363,7 @@ func (a *App) cookie(w http.ResponseWriter, name, value string, age int) {
 
 // basePolicy is the Content-Security-Policy for every response. Story pages
 // with a podcast episode extend it with media-src; see storyPolicy.
-const basePolicy = "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+const basePolicy = "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; manifest-src 'self'"
 
 // baseCSP is basePolicy parsed, for pages that widen one directive.
 var baseCSP = csp.MustParse(basePolicy)
@@ -438,6 +439,9 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if a.joinPages.RedirectPending(w, r) {
 			return
 		}
+		if r.URL.Path == savePath && r.Method == http.MethodGet {
+			a.keepForSignIn(w, r)
+		}
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
@@ -512,6 +516,8 @@ func (a *App) routes() {
 	a.mux.Handle("GET /static/", http.StripPrefix("/static/", ui.Static(static)))
 	a.mux.HandleFunc("GET /{$}", a.home)
 	a.mux.HandleFunc("GET /story/{id}", a.story)
+	a.mux.HandleFunc("GET "+savePath, a.savePageForm)
+	a.mux.HandleFunc("POST "+savePath, a.savePage)
 	a.mux.HandleFunc("POST /story/{id}/follow", a.follow)
 	a.mux.HandleFunc("GET /following", a.followingIndex)
 	a.mux.HandleFunc("GET /following/{id}", a.followingDetail)
@@ -1141,6 +1147,10 @@ func (a *App) renderStory(w http.ResponseWriter, r *http.Request, e Entry, statu
 		p.Notice = "Sent. It will wait on their From your people shelf."
 	case "link-revoked":
 		p.Notice = linkRevokedNotice
+	default:
+		if e.SavedPage || r.URL.Query().Get("notice") == "page-known" {
+			p.Notice = pageNotices[r.URL.Query().Get("notice")]
+		}
 	}
 	if !e.FullStory && (e.articleBlocked || r.URL.Query().Get("notice") == "article-blocked") {
 		p.Notice = articleBlockedNotice
@@ -1781,6 +1791,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 	a.refreshNextCheck = time.Now().Add(interval)
 	a.refreshMu.Unlock()
 	a.endTrials(ctx, time.Now())
+	a.deleteDroppedPages(ctx, time.Now())
 	a.StartRefresh(0, true)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -1793,6 +1804,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 			a.refreshNextCheck = now.Add(interval)
 			a.refreshMu.Unlock()
 			a.endTrials(ctx, now)
+			a.deleteDroppedPages(ctx, now)
 			a.StartRefresh(0, true)
 			a.StartProfileRefresh(now)
 			a.expireJoinRequests(ctx)

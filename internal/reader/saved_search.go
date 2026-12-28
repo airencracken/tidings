@@ -225,7 +225,7 @@ func (s *Store) searchSaved(ctx context.Context, uid int64, query string, page i
  FROM saved_search JOIN saved_search_items i ON i.id=saved_search.rowid
  WHERE saved_search MATCH ? AND i.user_id=?),
 best AS (SELECT entry_id,sum(score) AS score FROM hits GROUP BY entry_id)
-SELECT b.entry_id,e.title,f.title,e.published,
+SELECT b.entry_id,e.title,`+storySource+`,e.published,
  coalesce((SELECT saved FROM states WHERE user_id=? AND entry_id=b.entry_id),0)
 FROM best b JOIN entries e ON e.id=b.entry_id JOIN feeds f ON f.id=e.feed_id
 WHERE 1`+every.String()+`

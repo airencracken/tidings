@@ -97,7 +97,10 @@ var migrationV29 string
 //go:embed migration_v30.sql
 var migrationV30 string
 
-const currentSchema = 31
+//go:embed migration_v32.sql
+var migrationV32 string
+
+const currentSchema = 32
 
 type addedColumn struct{ name, definition string }
 
@@ -191,6 +194,13 @@ var articleCopyColumns = []addedColumn{
 var feedArticleColumns = []addedColumn{
 	{"article_tried", "INTEGER NOT NULL DEFAULT 0 CHECK(article_tried>=0)"},
 	{"article_results", "TEXT NOT NULL DEFAULT '' CHECK(length(article_results)<=5 AND replace(replace(replace(article_results,'w',''),'p',''),'x','')='')"},
+}
+
+// savedPageColumns are the entries columns schema 32 adds for web pages
+// members save; see migration_v32.sql.
+var savedPageColumns = []addedColumn{
+	{"site", "TEXT NOT NULL DEFAULT '' CHECK(length(site)<=253)"},
+	{"dropped", "INTEGER NOT NULL DEFAULT 0 CHECK(dropped>=0)"},
 }
 
 var joinOptionColumns = []addedColumn{
@@ -483,6 +493,13 @@ END;`)
 	if err == nil && version < 31 {
 		err = addMissingColumns(tx, "reading_tokens", readingTokenTermsColumns)
 	}
+	// Schema 32 adds web pages members save.
+	if err == nil && version < 32 {
+		err = addMissingColumns(tx, "entries", savedPageColumns)
+	}
+	if err == nil && version < 32 {
+		_, err = tx.Exec(migrationV32)
+	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
 	}
@@ -548,7 +565,7 @@ func (s *Store) Subscribe(ctx context.Context, uid int64, feeds []Feed, group bo
 		}
 	}
 	var count int
-	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM feeds").Scan(&count); err != nil {
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM feeds WHERE url<>?", savedPagesURL).Scan(&count); err != nil {
 		return err
 	}
 	newURLs := map[string]bool{}
@@ -789,7 +806,7 @@ func (s *Store) Entries(ctx context.Context, uid int64, f Filter) ([]Entry, bool
 	for rows.Next() {
 		var e Entry
 		var versions string
-		if err = rows.Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &e.Category, &versions); err != nil {
+		if err = rows.Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &e.Category, &versions, &e.SavedPage); err != nil {
 			return nil, false, err
 		}
 		if err = decodeStoryVersions(&e, versions); err != nil {
@@ -842,8 +859,8 @@ func entriesQuery(uid int64, f Filter) (string, []any) {
 		read = `(` + read + ` OR ` + storyVersionHasState("marker.read=1") + `)`
 		params = append(params, uid, uid, uid)
 	}
-	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,` + read + `,coalesce(st.saved,0),coalesce(st.skipped,0),f.title,coalesce((SELECT t.tag FROM subscription_tags t WHERE t.user_id=? AND t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),(SELECT t.tag FROM household_tags t WHERE t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),''),
-	  ` + versions + ` FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?` + versionJoin + ` WHERE ` + where + ` ORDER BY e.published ` + order + `,e.id ` + order + ` LIMIT 31 OFFSET ?`
+	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,` + read + `,coalesce(st.saved,0),coalesce(st.skipped,0),` + storySource + `,coalesce((SELECT t.tag FROM subscription_tags t WHERE t.user_id=? AND t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),(SELECT t.tag FROM household_tags t WHERE t.feed_id=e.feed_id ORDER BY t.position,t.tag LIMIT 1),''),
+	  ` + versions + `,e.site<>'' FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?` + versionJoin + ` WHERE ` + where + ` ORDER BY e.published ` + order + `,e.id ` + order + ` LIMIT 31 OFFSET ?`
 	// Placeholders run: read, first tag, other versions, states join, filters.
 	params = append(params, uid)
 	params = append(params, versionArgs...)
@@ -866,8 +883,8 @@ func readEntry(ctx context.Context, db entryQueryer, uid, id int64) (Entry, erro
 	var topics string
 	// A story sent by another member is readable on its own; ViaShare tells
 	// the story page not to offer controls that reach the rest of its source.
-	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),f.title, ` + entryTopics + `,NOT (` + visible + ` OR coalesce(st.saved,0)=1),e.audio_url,e.audio_type,e.audio_duration FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND ` + readableStory
-	err := db.QueryRowContext(ctx, q, uid, uid, uid, id, uid, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics, &e.ViaShare, &e.AudioURL, &e.AudioType, &e.AudioDuration)
+	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),` + storySource + `, ` + entryTopics + `,NOT (` + visible + ` OR coalesce(st.saved,0)=1 OR coalesce(` + ownPage + `,0)),e.audio_url,e.audio_type,e.audio_duration,e.site<>'' FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND ` + readableStory
+	err := db.QueryRowContext(ctx, q, uid, uid, uid, id, uid, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics, &e.ViaShare, &e.AudioURL, &e.AudioType, &e.AudioDuration, &e.SavedPage)
 	if err == nil {
 		e.Topics = decodeTopics(topics)
 		var body, rich string
@@ -932,6 +949,16 @@ func (s *Store) SetState(ctx context.Context, uid, id int64, field string, value
 	now := time.Now()
 	if err := recordReading(ctx, tx, uid, id, field, value, now); err != nil {
 		return err
+	}
+	if field == "saved" {
+		// A saved page is deleted a while after it leaves the shelf.
+		dropped := now.Unix()
+		if value {
+			dropped = 0
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE entries SET dropped=? WHERE id=? AND import_owner=? AND site<>''`, dropped, id, uid); err != nil {
+			return err
+		}
 	}
 	if field == "saved" && value {
 		// Saving brought a skipped story back.
@@ -1404,15 +1431,30 @@ func (s *Store) Export(ctx context.Context, u User) (Export, error) {
 		return out, err
 	}
 	// The export includes only personally marked stories and subscribed sources.
-	rows, err := tx.QueryContext(ctx, `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,coalesce(c.body,e.body),coalesce(c.body_html,e.body_html),e.image_url,e.published,st.read,st.saved,st.skipped,f.title,c.entry_id IS NOT NULL,coalesce(c.partial,0),coalesce(c.declared_words,0) FROM states st JOIN entries e ON e.id=st.entry_id JOIN feeds f ON f.id=e.feed_id LEFT JOIN article_copies c ON c.entry_id=e.id AND c.user_id=st.user_id WHERE st.user_id=? ORDER BY e.id`, u.ID)
+	rows, err := tx.QueryContext(ctx, `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,coalesce(c.body,e.body),coalesce(c.body_html,e.body_html),e.image_url,e.published,st.read,st.saved,st.skipped,`+storySource+`,c.entry_id IS NOT NULL,coalesce(c.partial,0),coalesce(c.declared_words,0),e.site<>'' FROM states st JOIN entries e ON e.id=st.entry_id JOIN feeds f ON f.id=e.feed_id LEFT JOIN article_copies c ON c.entry_id=e.id AND c.user_id=st.user_id WHERE st.user_id=? ORDER BY e.id`, u.ID)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close()
+	pages := map[string]int{}
 	for rows.Next() {
 		var e Entry
-		if err = rows.Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &e.FullStory, &e.PartialStory, &e.DeclaredWords); err != nil {
+		if err = rows.Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &e.FullStory, &e.PartialStory, &e.DeclaredWords, &e.SavedPage); err != nil {
 			return out, err
+		}
+		if e.SavedPage {
+			// A member can hold their own copy of a page and one sent to them.
+			// In their export it is one story.
+			if i, seen := pages[e.Key]; seen {
+				kept := &out.Stories[i]
+				kept.Read, kept.Saved = kept.Read || e.Read, kept.Saved || e.Saved
+				kept.Skipped = kept.Skipped && !kept.Saved
+				if !kept.FullStory && (e.FullStory || kept.Body == "") {
+					kept.Body, kept.BodyHTML, kept.FullStory, kept.PartialStory, kept.DeclaredWords = e.Body, e.BodyHTML, e.FullStory, e.PartialStory, e.DeclaredWords
+				}
+				continue
+			}
+			pages[e.Key] = len(out.Stories)
 		}
 		out.Stories = append(out.Stories, e)
 	}

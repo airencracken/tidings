@@ -70,7 +70,11 @@ func (a *App) serveConnect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) signedIn(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, a.connect.AfterSignIn(r, "/"), http.StatusSeeOther)
+	target := a.connect.AfterSignIn(r, "")
+	if target == "" {
+		target = a.afterSignIn(w, r)
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 func (a *App) sessionCookie(r *http.Request) string {

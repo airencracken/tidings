@@ -206,7 +206,7 @@ func writeReadingPack(dst io.Writer, entries []Entry, highlights map[int64][]hig
 		paragraphs, notes := packHighlights(packParagraphs(body), highlights[entry.ID])
 		book.Chapters = append(book.Chapters, packChapter{
 			Number: i + 1, Title: title, Source: packText(entry.Source, 2048), URL: address,
-			Paragraphs: paragraphs, FullStory: entry.FullStory, Notes: notes,
+			Paragraphs: paragraphs, FullStory: entry.FullStory || entry.SavedPage, Notes: notes,
 		})
 	}
 	z := zip.NewWriter(dst)

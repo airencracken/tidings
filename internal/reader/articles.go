@@ -69,25 +69,29 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	if err != nil {
 		return fetchedArticle{}, err
 	}
-	rich, err := readArticle(page, res.Request.URL)
+	out := fetchedArticle{Title: pageTitle(page)}
+	rich, about, err := readArticle(page, res.Request.URL)
 	if err != nil {
-		return fetchedArticle{}, err
+		return out, err
+	}
+	if about.Title() != "" {
+		out.Title = about.Title()
 	}
 	// A story split into blocks around ads comes back as its first block
 	// only; join the blocks and keep the longer reading.
 	if joined, ok := joinSplitBody(page, rich); ok {
-		if whole, err := readArticle(joined, res.Request.URL); err == nil && storyWords(readerText(whole, maxStoryText)) > storyWords(readerText(rich, maxStoryText)) {
+		if whole, _, err := readArticle(joined, res.Request.URL); err == nil && storyWords(readerText(whole, maxStoryText)) > storyWords(readerText(rich, maxStoryText)) {
 			rich = whole
 		}
 	}
 	if len(rich) > maxArticleHTML {
-		return fetchedArticle{}, errArticleTooLarge
+		return out, errArticleTooLarge
 	}
 	markup := articleHTML(rich, res.Request.URL.String(), func(address string) string { return address })
 	markup, _ = dropSubscriptionPitch(markup, res.Request.URL.String())
 	text := readerText(markup, maxStoryText)
 	if strings.TrimSpace(text) == "" {
-		return fetchedArticle{}, errArticleEmpty
+		return out, errArticleEmpty
 	}
 	declared := readDeclaredLength(data, res.Request.URL.String())
 	declared.measureParts(page)
@@ -96,7 +100,29 @@ func (f *Fetcher) fetchArticle(ctx context.Context, raw string) (fetchedArticle,
 	if declared.Words == 0 {
 		declared.Words = declared.BodyWords
 	}
-	return fetchedArticle{Text: text, HTML: markup, Words: words, DeclaredWords: declared.Words, Partial: partial}, nil
+	out.Text, out.HTML, out.Words, out.DeclaredWords, out.Partial = text, markup, words, declared.Words, partial
+	if image, err := WebURL(about.ImageURL()); err == nil {
+		out.ImageURL = image
+	}
+	if final, err := pageAddress(res.Request.URL.String()); err == nil {
+		out.Address = final
+	}
+	return out, nil
+}
+
+// pageTitle is the text of a page's first title element.
+func pageTitle(page []byte) string {
+	z := html.NewTokenizer(bytes.NewReader(page))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return ""
+		case html.StartTagToken:
+			if name, _ := z.TagName(); string(name) == "title" && z.Next() == html.TextToken {
+				return strings.TrimSpace(html.UnescapeString(string(z.Raw())))
+			}
+		}
+	}
 }
 
 // maxStoryText is the most of a story's plain text Tidings keeps, in runes,
@@ -110,25 +136,29 @@ const maxStoryText = maxArticleHTML
 // page past it says nothing about the source.
 const maxArticleElements = 60000
 
-// readArticle extracts the story from a decoded page as HTML.
-func readArticle(page []byte, base *url.URL) (string, error) {
+// readArticle extracts the story from a decoded page as HTML, with what the
+// page says about it.
+func readArticle(page []byte, base *url.URL) (string, readability.Article, error) {
 	doc, err := html.Parse(bytes.NewReader(page))
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", errArticleParse, err)
+		return "", readability.Article{}, fmt.Errorf("%w: %w", errArticleParse, err)
 	}
 	if countElements(doc, maxArticleElements+1) > maxArticleElements {
-		return "", errArticleComplex
+		return "", readability.Article{}, errArticleComplex
 	}
 	parser := readability.NewParser()
 	article, err := parser.ParseAndMutate(doc, base)
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", errArticleParse, err)
+		return "", readability.Article{}, fmt.Errorf("%w: %w", errArticleParse, err)
+	}
+	if article.Node == nil {
+		return "", readability.Article{}, errArticleEmpty
 	}
 	var rich bytes.Buffer
 	if err = article.RenderHTML(&rich); err != nil {
-		return "", err
+		return "", readability.Article{}, err
 	}
-	return rich.String(), nil
+	return rich.String(), article, nil
 }
 
 // countElements counts the elements under n, stopping at limit.
@@ -158,7 +188,12 @@ func (s *Store) saveArticleCopy(ctx context.Context, uid, id int64, a fetchedArt
 	if a.Partial {
 		declared = a.DeclaredWords
 	}
-	result, err := s.DB.ExecContext(ctx, `INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched,partial,declared_words)
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	result, err := tx.ExecContext(ctx, `INSERT INTO article_copies(user_id,entry_id,body,body_html,fetched,partial,declared_words)
  SELECT ?,e.id,?,?,?,?,? FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND `+readableStory+`
  ON CONFLICT(user_id,entry_id) DO UPDATE SET body=excluded.body,body_html=excluded.body_html,fetched=excluded.fetched,partial=excluded.partial,declared_words=excluded.declared_words`,
 		uid, a.Text, a.HTML, time.Now().Unix(), a.Partial, declared, uid, id, uid, uid, uid)
@@ -166,10 +201,16 @@ func (s *Store) saveArticleCopy(ctx context.Context, uid, id int64, a fetchedArt
 		return err
 	}
 	n, err := result.RowsAffected()
-	if err == nil && n != 1 {
+	if err != nil {
+		return err
+	}
+	if n != 1 {
 		return sql.ErrNoRows
 	}
-	return err
+	if err := updatePage(ctx, tx, uid, id, a); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (a *App) fetchArticle(w http.ResponseWriter, r *http.Request) {
@@ -181,9 +222,10 @@ func (a *App) readArticle(w http.ResponseWriter, r *http.Request) {
 }
 
 // fetchesOnOpen reports whether opening e should bring in its full story: the
-// reader asked for that and has no copy yet.
+// reader asked for that and has no copy yet. A saved page was fetched when it
+// was saved.
 func (a *App) fetchesOnOpen(r *http.Request, e Entry) bool {
-	return current(r).User.AutoFetch && !e.FullStory && !a.config.Demo
+	return current(r).User.AutoFetch && !e.FullStory && !e.SavedPage && !a.config.Demo
 }
 
 func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
@@ -233,14 +275,24 @@ func (a *App) loadArticle(w http.ResponseWriter, r *http.Request, auto bool) {
 		return
 	}
 	article, err := a.Fetcher.fetchArticle(ctx, entry.URL)
-	a.articleSites.record(entry.URL, err, time.Now())
+	if !entry.SavedPage {
+		a.articleSites.record(entry.URL, err, time.Now())
+	}
 	if recordErr := a.Store.recordArticleOutcome(context.WithoutCancel(ctx), entry.FeedID, fetchOutcome(article, err), time.Now()); recordErr != nil {
 		slog.Warn("could not record full-story outcome", "story_id", id, "error", recordErr)
 	}
 	if err != nil {
 		message, reason, upstreamStatus := articleFailure(err)
 		publisher, _ := url.Parse(entry.URL)
-		slog.Warn("full-story fetch failed", "story_id", id, "publisher", publisher.Hostname(), "reason", reason, "upstream_status", upstreamStatus)
+		site := publisher.Hostname()
+		if entry.SavedPage {
+			// Which sites a member saves from is theirs alone.
+			site, message = "", pageNotices[pageProblem(reason, upstreamStatus)]
+			if entry.Body != "" {
+				message = "Tidings could not fetch the page again, so this is the copy you have."
+			}
+		}
+		slog.Warn("full-story fetch failed", "story_id", id, "publisher", site, "reason", reason, "upstream_status", upstreamStatus)
 		if auto {
 			notice := "article-feed"
 			if reason == "publisher-blocked" || upstreamStatus == http.StatusForbidden {

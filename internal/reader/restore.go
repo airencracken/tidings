@@ -51,9 +51,13 @@ func validateExport(data Export) error {
 	}
 	sources := map[int64]string{}
 	urls := map[string]int64{}
-	for _, list := range [][]Feed{data.Feeds, data.GroupFeeds, data.StorySources} {
+	for i, list := range [][]Feed{data.Feeds, data.GroupFeeds, data.StorySources} {
 		for _, f := range list {
 			address, err := WebURL(f.URL)
+			if f.URL == savedPagesURL && i == 2 {
+				// Only stories come from the internal source of saved pages.
+				address, err = f.URL, nil
+			}
 			if err != nil {
 				return err
 			}
@@ -148,13 +152,20 @@ func (s *Store) RestorePersonal(ctx context.Context, u User, data Export) error 
 	defer tx.Rollback()
 	ids := map[int64]int64{}
 	subscribed := map[int64]bool{}
+	var pages int64 // the export's ID for the source of saved pages
 	for _, list := range [][]Feed{data.Feeds, data.GroupFeeds, data.StorySources} {
 		for _, f := range list {
 			if ids[f.ID] != 0 {
 				continue
 			}
-			address, _ := WebURL(f.URL)
-			if _, err = tx.ExecContext(ctx, "INSERT INTO feeds(url,title) VALUES(?,?) ON CONFLICT(url) DO NOTHING", address, plainText(f.Title, 200)); err != nil {
+			address, title := f.URL, savedPagesTitle
+			if f.URL == savedPagesURL {
+				pages = f.ID
+			} else {
+				address, _ = WebURL(f.URL)
+				title = plainText(f.Title, 200)
+			}
+			if _, err = tx.ExecContext(ctx, "INSERT INTO feeds(url,title) VALUES(?,?) ON CONFLICT(url) DO NOTHING", address, title); err != nil {
 				return err
 			}
 			var id int64
@@ -165,7 +176,7 @@ func (s *Store) RestorePersonal(ctx context.Context, u User, data Export) error 
 		}
 	}
 	var n int
-	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM feeds").Scan(&n); err != nil {
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM feeds WHERE url<>?", savedPagesURL).Scan(&n); err != nil {
 		return err
 	}
 	if n > 2000 {
@@ -199,6 +210,12 @@ func (s *Store) RestorePersonal(ctx context.Context, u User, data Export) error 
 		subscribed[id] = true
 	}
 	for _, e := range data.Stories {
+		if e.FeedID == pages {
+			if err = restorePage(ctx, tx, u.ID, e, time.Now()); err != nil {
+				return err
+			}
+			continue
+		}
 		fid := ids[e.FeedID]
 		var id int64
 		err = tx.QueryRowContext(ctx, "SELECT id FROM entries WHERE feed_id=? AND key=? AND url=? AND import_owner IS NULL", fid, e.Key, e.URL).Scan(&id)

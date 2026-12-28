@@ -31,9 +31,13 @@ import (
 // story the publisher sent only part of; Words and DeclaredWords say how
 // much arrived and how long the publisher says the story is, when it does.
 type fetchedArticle struct {
-	Text, HTML           string
-	Partial              bool
-	Words, DeclaredWords int
+	Text, HTML string
+	// Title, ImageURL and Address, where the page was after redirects, are
+	// for a page saved by its address. Title is set even when no story was
+	// found on the page.
+	Title, ImageURL, Address string
+	Partial                  bool
+	Words, DeclaredWords     int
 }
 
 // partialShare is how much of the publisher's own word count must arrive
@@ -928,7 +932,7 @@ func (s *Store) recordArticleOutcome(ctx context.Context, feedID int64, outcome 
 	if outcome == "" {
 		return nil
 	}
-	_, err := s.DB.ExecContext(ctx, `UPDATE feeds SET article_results=substr(article_results||?,-?),article_tried=? WHERE id=?`, outcome, recentOutcomes, now.Unix(), feedID)
+	_, err := s.DB.ExecContext(ctx, `UPDATE feeds SET article_results=substr(article_results||?,-?),article_tried=? WHERE id=? AND url<>?`, outcome, recentOutcomes, now.Unix(), feedID, savedPagesURL)
 	return err
 }
 
@@ -996,7 +1000,7 @@ const excerptWords = 150
 // link, or come from a source that refuses fetches, where the note says
 // the feed copy is all Tidings has.
 func excerptOnly(e Entry) bool {
-	if e.FullStory || storyWords(e.Body) >= excerptWords {
+	if e.FullStory || e.SavedPage || storyWords(e.Body) >= excerptWords {
 		return false
 	}
 	return e.SourceFetch == sourceRefusesFetch || looksCutOff(e.Body)
@@ -1005,7 +1009,7 @@ func excerptOnly(e Entry) bool {
 // wholeStory reports whether a share page may show e as the article: a copy
 // Tidings fetched, or a feed that sent the whole text itself.
 func wholeStory(e Entry) bool {
-	return e.FullStory || e.BodyHTML != "" && !e.PartialStory && storyWords(e.Body) >= excerptWords && !looksCutOff(e.Body)
+	return e.FullStory || e.SavedPage && e.BodyHTML != "" || e.BodyHTML != "" && !e.PartialStory && storyWords(e.Body) >= excerptWords && !looksCutOff(e.Body)
 }
 
 // readMoreEndings are how feeds end a summary that links to the rest.

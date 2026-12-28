@@ -128,6 +128,9 @@ func (s *Store) ManageMember(ctx context.Context, actor, target int64, action, c
 		if err := displaytime.ForgetMember(ctx, tx, target); err != nil {
 			return err
 		}
+		if err := handOverPages(ctx, tx, target); err != nil {
+			return err
+		}
 		_, err = tx.ExecContext(ctx, "DELETE FROM users WHERE id=?", target)
 	} else {
 		_, err = tx.ExecContext(ctx, "UPDATE users SET suspended=? WHERE id=?", action == "suspend", target)

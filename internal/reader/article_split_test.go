@@ -75,7 +75,7 @@ func TestSplitStoryIsFetchedWhole(t *testing.T) {
 func TestJoinSplitBodyLeavesOtherPagesAlone(t *testing.T) {
 	t.Parallel()
 	whole := splitPage([]int{6}, "")
-	rich, err := readArticle([]byte(whole), &url.URL{Scheme: "https", Host: "example.org"})
+	rich, _, err := readArticle([]byte(whole), &url.URL{Scheme: "https", Host: "example.org"})
 	if err != nil {
 		t.Fatal(err)
 	}

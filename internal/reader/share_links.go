@@ -333,7 +333,7 @@ type shareLinkExport struct {
 const maxExportedShareLinks = 10000
 
 func exportShareLinks(ctx context.Context, tx *sql.Tx, uid int64) ([]shareLinkExport, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT e.title,e.url,f.title,l.note,l.include,l.created_at,l.expires_at,coalesce(l.revoked_at,0)
+	rows, err := tx.QueryContext(ctx, `SELECT e.title,e.url,`+storySource+`,l.note,l.include,l.created_at,l.expires_at,coalesce(l.revoked_at,0)
  FROM share_links l JOIN entries e ON e.id=l.entry_id JOIN feeds f ON f.id=e.feed_id
  WHERE l.user_id=? ORDER BY l.created_at,l.id LIMIT ?`, uid, maxExportedShareLinks)
 	if err != nil {

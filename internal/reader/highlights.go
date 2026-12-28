@@ -174,7 +174,7 @@ func (s *Store) highlightStories(ctx context.Context, uid int64, page int) ([]hi
 	if page < 0 || page > 10000 {
 		return nil, false, errors.New("invalid page")
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT h.entry_id,e.title,f.title FROM highlights h
+	rows, err := s.DB.QueryContext(ctx, `SELECT h.entry_id,e.title,`+storySource+` FROM highlights h
  JOIN entries e ON e.id=h.entry_id JOIN feeds f ON f.id=e.feed_id
  WHERE h.user_id=? GROUP BY h.entry_id ORDER BY max(h.updated) DESC,h.entry_id DESC LIMIT ? OFFSET ?`,
 		uid, highlightStoriesOnPage+1, page*highlightStoriesOnPage)

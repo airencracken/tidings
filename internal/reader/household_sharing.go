@@ -31,9 +31,10 @@ const sharedWithReader = `EXISTS(SELECT 1 FROM shared_stories ss JOIN users send
  WHERE ss.recipient_id=? AND ss.entry_id=e.id AND ss.dismissed=0 AND sender.suspended=0 AND sender.join_nonce IS NULL)`
 
 // readableStory is the single rule for opening a story: a followed or
-// household source, the reader's own saved shelf, or a story sent to them.
+// household source, the reader's own saved shelf, a page they saved, or a
+// story sent to them.
 // It takes the reader's ID three times.
-const readableStory = "(" + visible + " OR coalesce(st.saved,0)=1 OR " + sharedWithReader + ")"
+const readableStory = "(" + visible + " OR coalesce(st.saved,0)=1 OR " + ownPage + " OR " + sharedWithReader + ")"
 
 var (
 	errShareRecipients = errors.New("choose at least one person to send this story to")
@@ -162,7 +163,7 @@ func (s *Store) ShareStory(ctx context.Context, sender, entry int64, recipients 
 
 // sharedWithMe lists a page of stories sent to the reader by active members.
 func (s *Store) sharedWithMe(ctx context.Context, uid int64, page int) ([]sharedStory, bool, error) {
-	return s.shareList(ctx, `SELECT ss.id,ss.entry_id,e.title,f.title,sender.username,ss.note,ss.sent,e.published,ss.opened IS NOT NULL
+	return s.shareList(ctx, `SELECT ss.id,ss.entry_id,e.title,`+storySource+`,sender.username,ss.note,ss.sent,e.published,ss.opened IS NOT NULL
  FROM shared_stories ss JOIN entries e ON e.id=ss.entry_id JOIN feeds f ON f.id=e.feed_id
  JOIN users sender ON sender.id=ss.sender_id
  WHERE ss.recipient_id=? AND ss.dismissed=0 AND sender.suspended=0 AND sender.join_nonce IS NULL
@@ -172,7 +173,7 @@ func (s *Store) sharedWithMe(ctx context.Context, uid int64, page int) ([]shared
 // sentByMe lists a page of the reader's own sends. Dismissals stay private
 // to the recipient; the sender only learns whether a story was opened.
 func (s *Store) sentByMe(ctx context.Context, uid int64, page int) ([]sharedStory, bool, error) {
-	return s.shareList(ctx, `SELECT ss.id,ss.entry_id,e.title,f.title,recipient.username,ss.note,ss.sent,e.published,ss.opened IS NOT NULL
+	return s.shareList(ctx, `SELECT ss.id,ss.entry_id,e.title,`+storySource+`,recipient.username,ss.note,ss.sent,e.published,ss.opened IS NOT NULL
  FROM shared_stories ss JOIN entries e ON e.id=ss.entry_id JOIN feeds f ON f.id=e.feed_id
  JOIN users recipient ON recipient.id=ss.recipient_id
  WHERE ss.sender_id=?
@@ -340,13 +341,13 @@ func exportShares(ctx context.Context, tx *sql.Tx, uid int64) (received, sent []
 		}
 		return out, rows.Err()
 	}
-	received, err = read(`SELECT u.username,e.title,e.url,f.title,ss.note,ss.sent,ss.opened IS NOT NULL FROM shared_stories ss
+	received, err = read(`SELECT u.username,e.title,e.url,` + storySource + `,ss.note,ss.sent,ss.opened IS NOT NULL FROM shared_stories ss
  JOIN users u ON u.id=ss.sender_id JOIN entries e ON e.id=ss.entry_id JOIN feeds f ON f.id=e.feed_id
  WHERE ss.recipient_id=? AND ss.dismissed=0 ORDER BY ss.sent,ss.id LIMIT ?`)
 	if err != nil {
 		return nil, nil, err
 	}
-	sent, err = read(`SELECT u.username,e.title,e.url,f.title,ss.note,ss.sent,ss.opened IS NOT NULL FROM shared_stories ss
+	sent, err = read(`SELECT u.username,e.title,e.url,` + storySource + `,ss.note,ss.sent,ss.opened IS NOT NULL FROM shared_stories ss
  JOIN users u ON u.id=ss.recipient_id JOIN entries e ON e.id=ss.entry_id JOIN feeds f ON f.id=e.feed_id
  WHERE ss.sender_id=? ORDER BY ss.sent,ss.id LIMIT ?`)
 	return received, sent, err

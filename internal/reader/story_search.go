@@ -46,7 +46,7 @@ func validateStoryQuery(query string) error {
 // this member fetched, whether or not they have marked it.
 func storyQueryWhere(where string, args []any, query string, member int64) (string, []any) {
 	for _, term := range strings.Fields(query) {
-		where += ` AND (instr(lower(e.title || ' ' || e.body || ' ' || f.title),lower(?))>0 OR EXISTS(
+		where += ` AND (instr(lower(e.title || ' ' || e.body || ' ' || ` + storySource + `),lower(?))>0 OR EXISTS(
  SELECT 1 FROM json_each(` + entryTopics + `) WHERE type='text' AND instr(lower(value),lower(?))>0
 ) OR EXISTS(
  SELECT 1 FROM article_copies c WHERE c.entry_id=e.id AND c.user_id=? AND instr(lower(c.body),lower(?))>0))`
