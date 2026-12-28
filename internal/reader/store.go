@@ -97,7 +97,7 @@ var migrationV29 string
 //go:embed migration_v30.sql
 var migrationV30 string
 
-const currentSchema = 30
+const currentSchema = 31
 
 type addedColumn struct{ name, definition string }
 
@@ -113,6 +113,12 @@ var episodeColumns = []addedColumn{
 // else, so existing rows hold the read scope.
 var readingTokenColumns = []addedColumn{
 	{"scopes", "TEXT NOT NULL DEFAULT 'read' CHECK(length(scopes) BETWEEN 1 AND 512)"},
+}
+
+// readingTokenTermsColumns are the reading_tokens columns schema 31 adds.
+// Tokens already issued keep the first wording their owners approved.
+var readingTokenTermsColumns = []addedColumn{
+	{"terms", "INTEGER NOT NULL DEFAULT 1 CHECK(terms>=1)"},
 }
 
 // feedFetchColumns are the feeds columns schema 23 adds for polite
@@ -472,6 +478,10 @@ END;`)
 	// Schema 30 adds trial follows.
 	if err == nil && version < 30 {
 		_, err = tx.Exec(migrationV30)
+	}
+	// Schema 31 keeps which wording each reading token was approved under.
+	if err == nil && version < 31 {
+		err = addMissingColumns(tx, "reading_tokens", readingTokenTermsColumns)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

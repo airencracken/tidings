@@ -13,7 +13,15 @@ already use; the approval page says so first. If you need to sign in on the
 way, Tidings brings you back to the approval page. You can still create a
 token by hand.
 
-For the person who runs the server: connecting needs HTTPS, or both apps
+Overlook's Today page can now show stories your household sent you, with who
+sent each one and their note. A story leaves Today when you open it or dismiss
+it. Looking at Today marks nothing. An existing reading token was not approved
+for senders and notes, so it keeps reading only your shelves: to see them on
+Today, connect again from Overlook or create a new token.
+
+For the person who runs the server: this release upgrades the database to
+schema 31, which records what each reading token was approved for. Back up the
+data directory first; older versions cannot open it afterward. Connecting needs HTTPS, or both apps
 on the same machine. `TIDINGS_HOME_HTTP=true` also allows plain HTTP at private
 IP addresses, unencrypted, and can list names and other ranges; it is off by default. See
 [plain HTTP on a home network](deployment.md#plain-http-on-a-home-network). If a proxy limits which paths reach Tidings, let

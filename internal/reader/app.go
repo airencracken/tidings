@@ -176,6 +176,7 @@ type page struct {
 	ReadingToken                                       string
 	ReadingTokenActive                                 bool
 	ReadingTokenScopes                                 []apiscope.Scope
+	ReadingTokenOlder                                  bool
 	MuteSource                                         Feed
 	MutePhrases                                        string
 	KeepPhrases                                        string

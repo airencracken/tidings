@@ -6222,5 +6222,101 @@
     "after": "false",
     "package": "./internal/reader",
     "run": "^TestOpeningKeepsAFullerFeedCopy$"
+  },
+  {
+    "name": "an opened story no longer waits",
+    "file": "internal/reader/token_for_you.go",
+    "before": " AND ss.opened IS NULL AND ss.sent>=?",
+    "after": " AND ss.sent>=?",
+    "package": "./internal/reader",
+    "run": "^TestForYouLeavesOnlyWhenDealtWith$"
+  },
+  {
+    "name": "a dismissed story no longer waits",
+    "file": "internal/reader/token_for_you.go",
+    "before": "ss.recipient_id=? AND ss.dismissed=0 AND",
+    "after": "ss.recipient_id=? AND",
+    "package": "./internal/reader",
+    "run": "^TestForYouLeavesOnlyWhenDealtWith$"
+  },
+  {
+    "name": "a waiting story grows old",
+    "file": "internal/reader/token_for_you.go",
+    "before": "ss.sent>=?",
+    "after": "ss.sent>=0*?",
+    "package": "./internal/reader",
+    "run": "^TestForYouLeavesOnlyWhenDealtWith$"
+  },
+  {
+    "name": "a suspended member's story does not wait",
+    "file": "internal/reader/token_for_you.go",
+    "before": " AND sender.suspended=0 AND sender.join_nonce IS NULL\n ORDER",
+    "after": " AND sender.join_nonce IS NULL\n ORDER",
+    "package": "./internal/reader",
+    "run": "^TestForYouLeavesOnlyWhenDealtWith$"
+  },
+  {
+    "name": "waiting stories are only the token owner's",
+    "file": "internal/reader/token_for_you.go",
+    "before": "WHERE ss.recipient_id=?",
+    "after": "WHERE ss.recipient_id<>-?",
+    "package": "./internal/reader",
+    "run": "^TestForYouProperty$"
+  },
+  {
+    "name": "an older token does not read senders and notes",
+    "file": "internal/reader/token_for_you.go",
+    "before": "if terms < tokenTerms {\n\t\tw.Header()",
+    "after": "if false && terms < tokenTerms {\n\t\tw.Header()",
+    "package": "./internal/reader",
+    "run": "^TestOlderReadingTokensAreNotWidened$"
+  },
+  {
+    "name": "the connection page keeps an older token's wording",
+    "file": "internal/reader/token_for_you.go",
+    "before": "scopes[i].Name == ScopeRead && terms < tokenTerms",
+    "after": "scopes[i].Name == ScopeRead && terms < 0",
+    "package": "./internal/reader",
+    "run": "^TestOlderReadingTokensAreNotWidened$"
+  },
+  {
+    "name": "a replaced token takes the new wording",
+    "file": "internal/reader/reading_token.go",
+    "before": ",terms=excluded.terms",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestOlderReadingTokensAreNotWidened$"
+  },
+  {
+    "name": "tokens already issued keep the first wording",
+    "file": "internal/reader/store.go",
+    "before": "NOT NULL DEFAULT 1 CHECK(terms>=1)",
+    "after": "NOT NULL DEFAULT 2 CHECK(terms>=1)",
+    "package": "./internal/reader",
+    "run": "^TestReadingTokenTermsMigration$"
+  },
+  {
+    "name": "waiting stories say when there are more",
+    "file": "internal/reader/token_for_you.go",
+    "before": "len(page.Items) > limit;",
+    "after": "len(page.Items) >= limit;",
+    "package": "./internal/reader",
+    "run": "^TestForYouContract$"
+  },
+  {
+    "name": "the for-you route takes only a limit",
+    "file": "internal/reader/token_for_you.go",
+    "before": "len(query) > 1 || (len(query) == 1 && len(query[\"limit\"]) != 1)",
+    "after": "false",
+    "package": "./internal/reader",
+    "run": "^TestForYouContract$"
+  },
+  {
+    "name": "a sent note is cut to an excerpt",
+    "file": "internal/reader/token_for_you.go",
+    "before": "noteText(note, forYouText)",
+    "after": "noteText(note, 2*forYouText)",
+    "package": "./internal/reader",
+    "run": "^TestForYouContract$"
   }
 ]

@@ -135,7 +135,7 @@ func TestEveryTokenRouteDeclaresAScope(t *testing.T) {
 func TestTokenRouteScopes(t *testing.T) {
 	t.Parallel()
 	h := webHarness(t)
-	want := map[string]string{"GET /api/v1/reading-shelf": "read"}
+	want := map[string]string{"GET /api/v1/reading-shelf": "read", "GET /api/v1/for-you": "read"}
 	got := map[string]string{}
 	for _, route := range h.app.api.Routes() {
 		got[route.Pattern()] = route.Scope

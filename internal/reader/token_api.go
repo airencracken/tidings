@@ -16,8 +16,9 @@ import (
 	"github.com/airencracken/comfylib/token"
 )
 
-// ScopeRead covers the reading-shelf API: the titles, sources, dates and
-// read markers on a member's Unread, Saved and From your people shelves.
+// ScopeRead covers the titles, sources, dates and read markers on a member's
+// Unread, Saved and From your people shelves, and who sent them a story and
+// the note with it, for a token approved under tokenTerms.
 // Every reading token issued so far holds exactly this scope.
 const ScopeRead = "read"
 
@@ -26,7 +27,7 @@ const ScopeRead = "read"
 // shelf, so only reading is declared; the stored list leaves room for more.
 var TokenScopes = apiscope.MustDeclare(
 	apiscope.Scope{Name: ScopeRead, Label: "Read shelves",
-		Description: "See the titles, sources and dates on your Unread, Saved and From your people shelves. Cannot change anything."},
+		Description: "See the titles, sources and dates on your Unread, Saved and From your people shelves, which stories you have opened, and who sent you a story with their note. Cannot change anything."},
 )
 
 // readingTokenPrefix starts every reading token, followed by 64 hex digits.
@@ -69,6 +70,7 @@ func (a *App) apiRoutes() *apiscope.Router {
 		Refuse: refuseReadingToken,
 	}
 	api.HandleFunc("GET /api/v1/reading-shelf", ScopeRead, a.apiReadingShelf)
+	api.HandleFunc("GET /api/v1/for-you", ScopeRead, a.apiForYou)
 	// tokenPaths answers whether a request belongs to the token API at all,
 	// whatever its method, so a wrong method still gets the router's 405.
 	a.tokenPaths = http.NewServeMux()

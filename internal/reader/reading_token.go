@@ -27,9 +27,9 @@ func (s *Store) replaceReadingToken(ctx context.Context, user int64, grant apisc
 	}
 	raw, _ := token.New()
 	raw = readingTokenPrefix + raw
-	report, err := s.DB.ExecContext(ctx, `INSERT INTO reading_tokens(user_id,digest,scopes)
- SELECT id,?,? FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL
- ON CONFLICT(user_id) DO UPDATE SET digest=excluded.digest,scopes=excluded.scopes`, token.Hash(raw), grant.String(), user)
+	report, err := s.DB.ExecContext(ctx, `INSERT INTO reading_tokens(user_id,digest,scopes,terms)
+ SELECT id,?,?,? FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL
+ ON CONFLICT(user_id) DO UPDATE SET digest=excluded.digest,scopes=excluded.scopes,terms=excluded.terms`, token.Hash(raw), grant.String(), tokenTerms, user)
 	if err != nil {
 		return "", err
 	}
@@ -87,7 +87,8 @@ func (a *App) readingTokenSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var scopes string
-	err := a.Store.DB.QueryRowContext(r.Context(), "SELECT scopes FROM reading_tokens WHERE user_id=?", user).Scan(&scopes)
+	var terms int
+	err := a.Store.DB.QueryRowContext(r.Context(), "SELECT scopes,terms FROM reading_tokens WHERE user_id=?", user).Scan(&scopes, &terms)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		a.fail(w, r, err)
 		return
@@ -98,7 +99,8 @@ func (a *App) readingTokenSettings(w http.ResponseWriter, r *http.Request) {
 		// Without a token, the page says what a new one will be able to do.
 		p.ReadingTokenScopes = newReadingTokenGrant().Scopes()
 	case parseErr == nil:
-		p.ReadingTokenScopes = grant.Scopes()
+		p.ReadingTokenScopes = approvedScopes(grant, terms)
+		p.ReadingTokenOlder = terms < tokenTerms
 	}
 	// Otherwise the stored list names a scope this release does not know:
 	// the page shows no permissions and the token is refused until replaced.

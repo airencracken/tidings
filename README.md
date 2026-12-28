@@ -290,7 +290,11 @@ account suspension also revokes it.
 
 A reading token holds permissions, called scopes, and the connection page
 lists them. Today there is one, **Read shelves** (`read`), and every reading
-token holds it, including tokens created before scopes existed. Without a
+token holds it, including tokens created before scopes existed. It covers the
+titles, sources and dates on your shelves, which stories you have opened, and
+who sent you a story with their note. A token made before Tidings asked about
+senders and notes was not approved for them, so it goes on reading only the
+shelves until you connect again or create a new one. Without a
 token the endpoint answers 401 with `WWW-Authenticate: Bearer realm="Tidings
 reading shelf"`; a token Tidings does not recognize adds
 `error="invalid_token"`, and a token lacking a route's scope gets 403 with
@@ -305,13 +309,33 @@ accepted too.
 
 The read-only endpoint accepts a bearer token and returns JSON. Choose
 `shelf=unread`, `shelf=saved` or `shelf=shared` (From your people, where `read`
-means you have opened the story; notes and senders are not included). Save an
+means you have opened the story; `for-you` below adds notes and senders). Save an
 `Authorization: Bearer tds_…` line in a private file before using curl.
 
 ```sh
 curl -fsS -H @"$HOME/.config/tidings/reading-headers" \
   'https://tidings.example.org/api/v1/reading-shelf?shelf=saved&limit=8'
 ```
+
+`GET /api/v1/for-you` lists stories others in your household sent you that you
+have not opened or dismissed, newest first, for Overlook's Today page. Its one
+parameter is `limit`, from 1 to 20 (10 without it):
+
+```json
+{
+  "items": [
+    {"kind": "story", "id": 7, "page_id": 1204, "from": "sam",
+     "text": "You would like this one.", "about": "The quiet work of repairing a radio",
+     "at": "2026-12-28T10:15:00Z"}
+  ],
+  "more": false
+}
+```
+
+The story is at `/story/PAGE_ID`. `text` is the note, at most 280 characters of
+plain text on one line. Reading the list marks nothing as opened. After 14 days
+a story waits only on From your people. A token made before senders and notes
+could be read gets 403 with `"error": "approval_needed"`.
 
 Keyboard shortcuts are off by default. Turn them on under **Your account →
 Reading preferences**, where the shortcut guide lives: `j` and `k` move between
