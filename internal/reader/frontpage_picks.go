@@ -27,6 +27,9 @@ const (
 	// a story must share two, or fit much better than that.
 	pickFit      = 3.5
 	pickFitAlone = 5.0
+	// pickFitChosen is enough for a front page whose editors choose a few
+	// stories a day, where one shared word is seldom chance.
+	pickFitChosen = 1.5
 )
 
 // frontPick is one story chosen for a member, as stored.
@@ -41,7 +44,7 @@ type frontPick struct {
 type pickedStory struct {
 	frontStory
 	Reason string
-	// Also is the same story on the other front page.
+	// Also is the same story on another front page with comments.
 	Also *frontStory
 }
 
@@ -74,7 +77,20 @@ type pickReader struct {
 	// has are the addresses of stories they can already read, and follows
 	// the sites of their sources.
 	has, follows map[string]bool
-	muted        func(frontStory) bool
+	// whole are the front pages they follow and can read in full.
+	whole map[string]bool
+	muted func(frontStory) bool
+}
+
+// fitNeeded is how close a story sharing some words must be to count.
+func fitNeeded(source string, shared int) float64 {
+	switch {
+	case slices.ContainsFunc(frontFeeds, func(feed frontFeed) bool { return feed.Few && feed.Source == source }):
+		return pickFitChosen
+	case shared > 1:
+		return pickFit
+	}
+	return pickFitAlone
 }
 
 // choosePicks picks a day's stories for a member, for them first.
@@ -87,7 +103,7 @@ func choosePicks(stories []frontStory, reader pickReader) []frontPick {
 	var close, rest []rated
 	seen := map[string]bool{}
 	for _, f := range stories {
-		if seen[f.URL] || reader.has[f.URL] || reader.follows[f.Site] && !sharedSites[f.Site] || reader.muted(f) {
+		if seen[f.URL] || reader.whole[f.Source] || reader.has[f.URL] || reader.follows[f.Site] && !sharedSites[f.Site] || reader.muted(f) {
 			continue
 		}
 		seen[f.URL] = true
@@ -97,7 +113,10 @@ func choosePicks(stories []frontStory, reader pickReader) []frontPick {
 		}
 		words := reader.space.weigh(storiesVector([]string{f.Title}))
 		fit := tasteScore(reader.taste, reader.avoid, words)
-		if shared := reader.space.sharedWords(reader.taste, words, 3); fit >= pickFit && len(shared) > 0 && (len(shared) > 1 || fit >= pickFitAlone) {
+		// Name shared words as the headline spells them.
+		named := reader.space
+		named.words = topicTerms(f.Title)
+		if shared := named.sharedWords(reader.taste, words, 3); len(shared) > 0 && fit >= fitNeeded(f.Source, len(shared)) {
 			if fit > r.score {
 				r.reason = "Close to what you follow: " + listWords(shared)
 				if reader.fromReading {
@@ -199,9 +218,14 @@ func (a *App) pickReader(ctx context.Context, uid int64, now time.Time) (pickRea
 		return p, err
 	}
 	var addresses []string
+	p.whole = map[string]bool{}
 	for _, f := range feeds {
-		// Following a front page's own feed must not empty the shelf.
-		if !frontPageSites[siteOf(f.URL)] {
+		site := siteOf(f.URL)
+		if source := fewFrom(site); source != "" {
+			p.whole[source] = true
+		}
+		// Following a busy front page's own feed must not empty the shelf.
+		if !busyFrontPage(site) {
 			addresses = append(addresses, f.URL)
 		}
 	}
@@ -214,7 +238,7 @@ func (a *App) pickReader(ctx context.Context, uid int64, now time.Time) (pickRea
 }
 
 // storyAddresses are the links of recent stories from the member's sources,
-// other than the front pages' own feeds, and of pages they saved.
+// other than the busy front pages' own feeds, and of pages they saved.
 func (s *Store) storyAddresses(ctx context.Context, uid int64, now time.Time) (map[string]bool, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT e.url,f.url FROM entries e JOIN feeds f ON f.id=e.feed_id
  WHERE e.published>=? AND e.url<>'' AND (e.import_owner=? OR e.import_owner IS NULL AND EXISTS(SELECT 1 FROM subscriptions s WHERE s.feed_id=e.feed_id AND s.user_id=?))`,
@@ -229,7 +253,7 @@ func (s *Store) storyAddresses(ctx context.Context, uid int64, now time.Time) (m
 		if err := rows.Scan(&address, &feed); err != nil {
 			return nil, err
 		}
-		if !frontPageSites[siteOf(feed)] {
+		if !busyFrontPage(siteOf(feed)) {
 			has[CleanArticleURL(address)] = true
 		}
 	}
@@ -340,7 +364,7 @@ func layOutDay(day string, stories []frontStory, picks []frontPick, muted func(f
 			continue
 		}
 		story := pickedStory{frontStory: stories[i], Reason: pick.Reason}
-		if j := slices.IndexFunc(stories, func(f frontStory) bool { return f.URL == story.URL && f.Source != story.Source }); j >= 0 {
+		if j := slices.IndexFunc(stories, func(f frontStory) bool { return f.URL == story.URL && f.Source != story.Source && f.Discussion() != "" }); j >= 0 {
 			story.Also = &stories[j]
 		}
 		if strings.TrimSpace(pick.Reason) == "" {

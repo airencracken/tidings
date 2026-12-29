@@ -294,3 +294,25 @@ func TestPicksAreNotKeptForLong(t *testing.T) {
 		t.Error("turning reading history off kept what it was used for")
 	}
 }
+
+// One shared word is enough from editors who choose a few stories a day,
+// and not from a busy front page.
+func TestChosenFrontPagesNeedLess(t *testing.T) {
+	t.Parallel()
+	reader := plainReader()
+	reader.taste = reader.space.weigh(termVector{"neanderth": .1, "neanderthal": .1, "bread": .5, "oven": .5, "restaurant": .5, "poet": .4, "garden": .4, "cheese": .4})
+	story := func(source string) []frontStory {
+		f, ok := newFrontStory(source, "aa", "Most of the stories we tell about Neanderthals are confessions about ourselves", "https://essay-example.org/", 0, frontNow)
+		if !ok {
+			t.Fatal("not a story")
+		}
+		return []frontStory{f}
+	}
+	got := choosePicks(story("aldaily"), reader)
+	if len(got) != 1 || !strings.HasSuffix(got[0].Reason, ": neanderthals") {
+		t.Errorf("an edited page's story was not picked: %+v", got)
+	}
+	if got := choosePicks(story("pinboard"), reader); len(got) != 0 {
+		t.Errorf("a busy page's story was picked on one word: %+v", got)
+	}
+}

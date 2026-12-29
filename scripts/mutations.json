@@ -6986,8 +6986,8 @@
   {
     "name": "stories the member has are left out",
     "file": "internal/reader/frontpage_picks.go",
-    "before": "if seen[f.URL] || reader.has[f.URL] ||",
-    "after": "if seen[f.URL] ||",
+    "before": "reader.whole[f.Source] || reader.has[f.URL] ||",
+    "after": "reader.whole[f.Source] ||",
     "package": "./internal/reader",
     "run": "^TestChoosePicks$"
   },
@@ -7002,7 +7002,7 @@
   {
     "name": "one stray word is not a match",
     "file": "internal/reader/frontpage_picks.go",
-    "before": "fit >= pickFit && len(shared) > 0 && (len(shared) > 1 || fit >= pickFitAlone)",
+    "before": "len(shared) > 0 && fit >= fitNeeded(f.Source, len(shared))",
     "after": "len(shared) > 0",
     "package": "./internal/reader",
     "run": "^TestChoosePicksNeedsMoreThanAStrayWord$"
@@ -7026,7 +7026,7 @@
   {
     "name": "the front pages' own feeds do not empty the shelf",
     "file": "internal/reader/frontpage_picks.go",
-    "before": "\t\tif !frontPageSites[siteOf(feed)] {",
+    "before": "\t\tif !busyFrontPage(siteOf(feed)) {",
     "after": "\t\tif true || feed != \"\" {",
     "package": "./internal/reader",
     "run": "^TestStoriesFromYourSourcesAreLeftOut$"
@@ -7054,5 +7054,69 @@
     "after": "Recurring: v}",
     "package": "./internal/reader",
     "run": "^TestRecurringPageAndTurningASiteDown$"
+  },
+  {
+    "name": "tildes stories need votes",
+    "file": "internal/reader/frontpage_feeds.go",
+    "before": "err != nil || votes < tildesVotes",
+    "after": "err != nil",
+    "package": "./internal/reader",
+    "run": "^TestTildesStories$"
+  },
+  {
+    "name": "longreads lists are not stories",
+    "file": "internal/reader/frontpage_feeds.go",
+    "before": "if err != nil || u.Query().Get(\"src\") != \"longreads\" {",
+    "after": "if err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestLongreadsStoriesLinkToTheOriginal$"
+  },
+  {
+    "name": "a renamed story keeps its key",
+    "file": "internal/reader/frontpage_feeds.go",
+    "before": "[]byte(CleanArticleURL(address))",
+    "after": "[]byte(address)",
+    "package": "./internal/reader",
+    "run": "^TestLinkedStories$"
+  },
+  {
+    "name": "front page feeds are read every six hours",
+    "file": "internal/reader/frontpage_feeds.go",
+    "before": " || state.Failures == 0 && now.Sub(time.Unix(state.Checked, 0)) < frontFeedEvery {",
+    "after": " {",
+    "package": "./internal/reader",
+    "run": "^TestFrontFeedsTakeTurns$"
+  },
+  {
+    "name": "a followed short front page is left out",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": " || reader.whole[f.Source]",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestFollowingAFrontPageItself$"
+  },
+  {
+    "name": "stories from unknown front pages are refused",
+    "file": "internal/reader/frontpages.go",
+    "before": " && frontName(source) != \"\"",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestFrontFeedsAreWellFormed$"
+  },
+  {
+    "name": "only edited front pages need less",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "return feed.Few && feed.Source == source })",
+    "after": "return feed.Source == source })",
+    "package": "./internal/reader",
+    "run": "^TestChosenFrontPagesNeedLess$"
+  },
+  {
+    "name": "reasons use the headline's spelling",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "named.words = topicTerms(f.Title)",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestChosenFrontPagesNeedLess$"
   }
 ]

@@ -144,11 +144,11 @@ func TestLobstersStories(t *testing.T) {
 <item><title>Tiny FPGA</title><link>https://boards-example.org/fpga</link><guid>https://lobste.rs/s/my0gqz</guid><pubDate>Mon, 28 Dec 2026 19:08:58 -0600</pubDate><description>&lt;p&gt;&lt;a href="https://lobste.rs/s/my0gqz/tiny_fpga"&gt;Comments&lt;/a&gt;&lt;/p&gt;</description></item>
 <item><title>A question</title><link>https://lobste.rs/s/abc123/a_question</link><guid>https://lobste.rs/s/abc123</guid><description>&lt;a href="https://lobste.rs/s/abc123/a_question"&gt;Comments&lt;/a&gt;</description></item>
 <item><title>No comments link</title><link>https://boards-example.org/none</link><guid>x</guid><description>&lt;a href="https://evil-example.org/s/abc"&gt;Comments&lt;/a&gt;</description></item>
-</channel></rss>`), lobstersFeed, frontNow)
+</channel></rss>`), frontFeeds[0].URL, frontNow)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := lobstersStories(feed.Entries, frontNow)
+	got := frontFeeds[0].stories(feed.Entries, frontNow)
 	if len(got) != 1 || got[0].Key != "my0gqz" || got[0].Site != "boards-example.org" || got[0].Day != "2026-12-29" || got[0].Discussion() != "https://lobste.rs/s/my0gqz" {
 		t.Fatalf("read %+v", got)
 	}
@@ -263,7 +263,7 @@ func TestFrontPageFailuresBackOffAndKeepWhatWasRead(t *testing.T) {
 	h, server := frontHarness(t)
 	frontAdd(t, h.store, frontHN, "1", frontNow.AddDate(0, 0, -9), "Kept", "https://kept-example.org/", 200)
 	server.fails = true
-	if h.app.readHN(t.Context(), frontNow) == nil || h.app.readLobsters(t.Context(), frontNow) == nil {
+	if h.app.readHN(t.Context(), frontNow) == nil || h.app.readNextFeed(t.Context(), frontNow) == nil {
 		t.Fatal("a failure was not reported")
 	}
 	for minute := range 9 {
@@ -271,9 +271,8 @@ func TestFrontPageFailuresBackOffAndKeepWhatWasRead(t *testing.T) {
 		if err := h.app.readHN(t.Context(), at); err != nil {
 			t.Fatal(err)
 		}
-		if err := h.app.readLobsters(t.Context(), at); err != nil {
-			t.Fatal(err)
-		}
+		// Each minute tries the next feed, so these fail too.
+		_ = h.app.readNextFeed(t.Context(), at)
 	}
 	if hn, lobsters := server.count("hn.algolia.com"), server.count("lobste.rs"); hn != 1 || lobsters != 1 {
 		t.Fatalf("asked %d and %d times within ten minutes of failing", hn, lobsters)
@@ -379,7 +378,7 @@ func TestFrontPageSchemaRejectsBadRows(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	for _, statement := range []string{
-		"INSERT INTO frontpage_stories VALUES('reddit','1','2026-01-01','t','https://a-example.org','a-example.org',1)",
+		"INSERT INTO frontpage_stories VALUES('Not a name','1','2026-01-01','t','https://a-example.org','a-example.org',1)",
 		"INSERT INTO frontpage_stories VALUES('hn','../1','2026-01-01','t','https://a-example.org','a-example.org',1)",
 		"INSERT INTO frontpage_stories VALUES('hn','1','yesterday','t','https://a-example.org','a-example.org',1)",
 		"INSERT INTO frontpage_stories VALUES('hn','1','2026-01-01','','https://a-example.org','a-example.org',1)",

@@ -30,9 +30,6 @@ const (
 	sitesListed    = 48
 )
 
-// frontPageSites are the front pages themselves.
-var frontPageSites = map[string]bool{"news.ycombinator.com": true, "ycombinator.com": true, "lobste.rs": true, "hnrss.org": true}
-
 // sharedSites hold many people's work under one name, so coming back says
 // nothing about any one of them.
 var sharedSites = map[string]bool{
@@ -69,7 +66,8 @@ func notReading(site string) bool {
 type recurringSite struct {
 	Site, Story, Address string
 	Months, Stories      int
-	Sources              []string
+	// Sources are the names of the front pages it reached.
+	Sources []string
 	// Of is how many months the count is out of, fewer than twelve while
 	// this server's history is short.
 	Of int
@@ -81,11 +79,7 @@ type recurringSite struct {
 
 // Evidence says how often the site came back, in a sentence.
 func (r recurringSite) Evidence() string {
-	var names []string
-	for _, source := range r.Sources {
-		names = append(names, frontName(source))
-	}
-	return fmt.Sprintf("On %s in %d of the last %d months", strings.Join(names, " or "), r.Months, r.Of)
+	return fmt.Sprintf("On %s in %d of the last %d months", joinNames(r.Sources, "or"), r.Months, r.Of)
 }
 
 // recurringSites are the sites that came back in enough different months,
@@ -98,10 +92,10 @@ WITH recent AS (
  SELECT site,source,title,url,points,CAST((julianday(?)-julianday(day))/30 AS INTEGER) AS month
  FROM frontpage_stories WHERE day>? AND day<=?
 ), counted AS (
- SELECT site,count(DISTINCT month) AS months,count(DISTINCT url) AS stories,max(source='hn') AS hn,max(source='lobsters') AS lobsters
+ SELECT site,count(DISTINCT month) AS months,count(DISTINCT url) AS stories,group_concat(DISTINCT source) AS sources
  FROM recent GROUP BY site HAVING months>=? AND stories<=?
 )
-SELECT c.site,c.months,c.stories,c.hn,c.lobsters,
+SELECT c.site,c.months,c.stories,c.sources,
  (SELECT r.title FROM recent r WHERE r.site=c.site ORDER BY r.points DESC,r.url LIMIT 1),
  (SELECT r.url FROM recent r WHERE r.site=c.site ORDER BY r.points DESC,r.url LIMIT 1),
  (SELECT min(12,max(1,CAST((julianday(?)-julianday(min(day)))/30 AS INTEGER)+1)) FROM frontpage_stories WHERE day>?),
@@ -115,19 +109,21 @@ ORDER BY c.months DESC,c.stories DESC,c.site`, today, since, today, siteMonths, 
 	var sites []recurringSite
 	for rows.Next() {
 		var r recurringSite
-		var hn, lobsters bool
-		var profile string
-		if err := rows.Scan(&r.Site, &r.Months, &r.Stories, &hn, &lobsters, &r.Story, &r.Address, &r.Of, &r.Feed, &r.Title, &profile, &r.Checked); err != nil {
+		var sources, profile string
+		if err := rows.Scan(&r.Site, &r.Months, &r.Stories, &sources, &r.Story, &r.Address, &r.Of, &r.Feed, &r.Title, &profile, &r.Checked); err != nil {
 			return nil, err
 		}
 		if notReading(r.Site) {
 			continue
 		}
-		if hn {
-			r.Sources = append(r.Sources, frontHN)
+		found := strings.Split(sources, ",")
+		if slices.Contains(found, frontHN) {
+			r.Sources = append(r.Sources, frontName(frontHN))
 		}
-		if lobsters {
-			r.Sources = append(r.Sources, frontLobsters)
+		for _, feed := range frontFeeds {
+			if slices.Contains(found, feed.Source) {
+				r.Sources = append(r.Sources, feed.Name)
+			}
 		}
 		if profile != "" && json.Unmarshal([]byte(profile), &r.Profile) == nil {
 			for i := range r.Profile.Terms {

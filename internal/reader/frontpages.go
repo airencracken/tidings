@@ -14,16 +14,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"golang.org/x/net/html"
 )
 
-// Hacker News and Lobsters are useful in two ways: a few of a day's stories
+// Hacker News, Lobsters and the like are useful in two ways: a few of a day's stories
 // are worth reading, and a site that keeps reaching the front page is worth
 // following. Neither needs the pages themselves, which reshuffle all day.
 // This server asks once a day which stories did well on Hacker News the day
-// before, and a few times a day which are in Lobsters' feed, and keeps the
-// answers for a year. Members' picks and suggestions are worked out here;
+// before, and a few times a day which are in the others' feeds, and keeps
+// the answers for a year. Members' picks and suggestions are worked out here;
 // what they read is never sent anywhere.
 
 const (
@@ -33,9 +31,6 @@ const (
 	// hnSearch is Hacker News' own search, which needs no account. It is the
 	// only way to ask about a finished day in one request.
 	hnSearch = "https://hn.algolia.com/api/v1/search_by_date"
-	// lobstersFeed is the front page's public feed. Lobsters asks programs
-	// not to crawl its pages, so its history starts when a server does.
-	lobstersFeed = "https://lobste.rs/rss"
 
 	// frontPoints is how many points a Hacker News story needs to count;
 	// about 45 stories a day reach it.
@@ -47,10 +42,9 @@ const (
 	frontHistory = 360
 	// frontSpan is how many days one request about the past covers, few
 	// enough to fit the 1,000 stories a request can return.
-	frontSpan     = 7
-	frontAnswers  = 1000
-	lobstersEvery = 6 * time.Hour
-	dayLayout     = "2006-01-02"
+	frontSpan    = 7
+	frontAnswers = 1000
+	dayLayout    = "2006-01-02"
 )
 
 // frontStory is a story that reached a front page.
@@ -59,23 +53,21 @@ type frontStory struct {
 	Points                             int
 }
 
-// Discussion is the story's comments page.
+// Discussion is the story's comments page, or "" where there are none.
 func (f frontStory) Discussion() string {
-	if f.Source == frontLobsters {
+	switch f.Source {
+	case frontHN:
+		return "https://news.ycombinator.com/item?id=" + f.Key
+	case frontLobsters:
 		return "https://lobste.rs/s/" + f.Key
+	case "tildes":
+		return "https://tild.es/" + f.Key
 	}
-	return "https://news.ycombinator.com/item?id=" + f.Key
+	return ""
 }
 
 // SourceName is the front page as a reader knows it.
 func (f frontStory) SourceName() string { return frontName(f.Source) }
-
-func frontName(source string) string {
-	if source == frontLobsters {
-		return "Lobsters"
-	}
-	return "Hacker News"
-}
 
 // FrontPagesEnabled is the owner's switch for reading the front pages.
 func (s *Store) FrontPagesEnabled(ctx context.Context) (bool, error) {
@@ -156,38 +148,6 @@ func (f *Fetcher) hnDays(ctx context.Context, first, last time.Time) (stories []
 		}
 	}
 	return stories, len(*answer.Hits) < frontAnswers, nil
-}
-
-// lobstersStories reads the stories in a fetched Lobsters feed. Each links
-// to its comments, whose address holds its id.
-func lobstersStories(entries []Entry, now time.Time) []frontStory {
-	var stories []frontStory
-	for _, e := range entries {
-		if story, ok := newFrontStory(frontLobsters, lobstersKey(e.BodyHTML), e.Title, e.URL, 0, now); ok {
-			stories = append(stories, story)
-		}
-	}
-	return stories
-}
-
-func lobstersKey(body string) string {
-	z := html.NewTokenizer(strings.NewReader(body))
-	for {
-		switch z.Next() {
-		case html.ErrorToken:
-			return ""
-		case html.StartTagToken:
-			for _, attr := range z.Token().Attr {
-				if attr.Key != "href" {
-					continue
-				}
-				if rest, ok := strings.CutPrefix(attr.Val, "https://lobste.rs/s/"); ok {
-					key, _, _ := strings.Cut(rest, "/")
-					return key
-				}
-			}
-		}
-	}
 }
 
 // saveFrontStories stores one answer and, when it covers whole days, notes
@@ -315,15 +275,15 @@ func (a *App) StartFrontPages(now time.Time) {
 	})
 }
 
-// readFrontPages makes at most one request to each front page and looks at
-// one recurring site. The year before a server started arrives a week at a
+// readFrontPages asks Hacker News and at most one feed, and looks at one
+// recurring site. The year before a server started arrives a week at a
 // time, over about an hour.
 func (a *App) readFrontPages(ctx context.Context, now time.Time) error {
 	on, err := a.Store.FrontPagesEnabled(ctx)
 	if err != nil || !on {
 		return err
 	}
-	return errors.Join(a.readHN(ctx, now), a.readLobsters(ctx, now), a.checkFrontSite(ctx, now))
+	return errors.Join(a.readHN(ctx, now), a.readNextFeed(ctx, now), a.checkFrontSite(ctx, now))
 }
 
 func (a *App) readHN(ctx context.Context, now time.Time) error {
@@ -360,27 +320,6 @@ func (a *App) readHN(ctx context.Context, now time.Time) error {
 	return a.Store.saveFrontStories(ctx, frontHN, stories, days, "", "", now)
 }
 
-func (a *App) readLobsters(ctx context.Context, now time.Time) error {
-	state, err := a.Store.frontSource(ctx, frontLobsters)
-	if err != nil || state.waits(now) || state.Failures == 0 && now.Sub(time.Unix(state.Checked, 0)) < lobstersEvery {
-		return err
-	}
-	fetchCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
-	defer cancel()
-	result, err := a.Fetcher.Fetch(fetchCtx, lobstersFeed, state.ETag, state.Modified)
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return errors.Join(fmt.Errorf("read Lobsters: %w", err), a.Store.frontSourceFailed(ctx, frontLobsters, now))
-	}
-	today := []string{now.UTC().Format(dayLayout)}
-	if result.Unchanged {
-		return a.Store.saveFrontStories(ctx, frontLobsters, nil, today, state.ETag, state.Modified, now)
-	}
-	return a.Store.saveFrontStories(ctx, frontLobsters, lobstersStories(result.Feed.Entries, now), today, result.ETag, result.Modified, now)
-}
-
 // frontStatus is what the owner sees about the checks.
 type frontStatus struct {
 	Enabled     bool
@@ -390,17 +329,25 @@ type frontStatus struct {
 
 func (s *Store) frontStatus(ctx context.Context) (frontStatus, error) {
 	var st frontStatus
-	var hn, lobsters bool
-	err := s.DB.QueryRowContext(ctx, `SELECT frontpages,(SELECT count(*) FROM frontpage_days WHERE source='hn'),(SELECT count(*) FROM frontpage_sites WHERE feed<>''),
- EXISTS(SELECT 1 FROM frontpage_sources WHERE source='hn' AND failures>2),EXISTS(SELECT 1 FROM frontpage_sources WHERE source='lobsters' AND failures>2)
- FROM instance_options WHERE id=1`).Scan(&st.Enabled, &st.Days, &st.Sites, &hn, &lobsters)
-	if hn {
-		st.Failing = append(st.Failing, frontName(frontHN))
+	if err := s.DB.QueryRowContext(ctx, `SELECT frontpages,(SELECT count(*) FROM frontpage_days WHERE source='hn'),(SELECT count(*) FROM frontpage_sites WHERE feed<>'')
+ FROM instance_options WHERE id=1`).Scan(&st.Enabled, &st.Days, &st.Sites); err != nil {
+		return st, err
 	}
-	if lobsters {
-		st.Failing = append(st.Failing, frontName(frontLobsters))
+	rows, err := s.DB.QueryContext(ctx, "SELECT source FROM frontpage_sources WHERE failures>2 ORDER BY source")
+	if err != nil {
+		return st, err
 	}
-	return st, err
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var source string
+		if err := rows.Scan(&source); err != nil {
+			return st, err
+		}
+		if name := frontName(source); name != "" {
+			st.Failing = append(st.Failing, name)
+		}
+	}
+	return st, rows.Err()
 }
 
 // saveFrontPages serves POST /admin/front-pages, the owner's switch.

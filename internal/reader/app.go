@@ -267,10 +267,10 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		"catalogCard": func(p page, source catalogSource) catalogCardView {
 			return catalogCardView{catalogSource: source, CSRF: p.CSRF, GroupScope: p.GroupScope, Filter: p.CatalogFilter}
 		},
-		"byteSize":  func(n int) string { return ui.Size(int64(n)) },
-		"roughWait": roughDuration,
-		"plural":    plural,
-		"frontStoryRow": func(csrf string, story pickedStory) any {
+		"byteSize":   func(n int) string { return ui.Size(int64(n)) },
+		"roughWait":  roughDuration,
+		"plural":     plural,
+		"frontNames": frontNames, "frontStoryRow": func(csrf string, story pickedStory) any {
 			return struct {
 				CSRF  string
 				Story pickedStory

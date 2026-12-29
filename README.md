@@ -71,7 +71,7 @@ location. You can add a local outlet by its website or feed address.
 Open **Discover** to find new sources in one place. With no search, it
 starts with **Sites your sources cite**: the sites most linked from the last
 month of stories in your feeds, each with **Check for a feed**. Next come
-**Sites that keep coming up** on Hacker News and Lobsters; see
+**Sites that keep coming up** on front pages such as Hacker News; see
 [Front pages](#front-pages). Below come
 directory sources ranked by how close their recent stories are to what you
 read. The stories you open, read and save in the last month count for a
@@ -396,10 +396,12 @@ when you request a check.
 ## Front pages
 
 **Front pages** on the reading shelves offers a few stories a day from Hacker
-News and Lobsters. Each day is chosen once, after it is over, and does not
+News, Lobsters, Tildes, Bear Blog, Pinboard, Arts & Letters Daily and
+Longreads. Each day is chosen once, after it is over, and does not
 change, so nothing reshuffles while you read. A day has up to five stories
 close to your reading, each with the reason, and the two most upvoted
-whatever they are about. Stories you already get from your sources are left
+whatever they are about. A Tildes story needs 10 votes to count. Stories you
+already get from your sources are left
 out, and so are your muted topics and words. **Save for later** keeps a story
 on your Saved shelf. The last seven days are shown.
 
@@ -410,10 +412,10 @@ last year. Large news outlets and hosts shared by many people, such as GitHub
 and YouTube, are left out. Choose **Not for me** to stop seeing a site.
 
 No account is needed. Your server asks Hacker News' search for stories with
-100 points or more about once a day, at `hn.algolia.com`, and reads the
-Lobsters feed every six hours. It also visits the sites that keep coming back,
+100 points or more about once a day, at `hn.algolia.com`, and reads the other
+sites' public feeds every six hours. It also visits the sites that keep coming back,
 to look for a feed. A new server first reads the last year from Hacker News,
-over about an hour; Lobsters asks programs not to crawl its pages, so its
+over about an hour. The others only offer their current stories, so their
 history starts with your server. The stories take about 3 MiB.
 
 Stories are chosen on your server. Your reading is not sent anywhere. What was

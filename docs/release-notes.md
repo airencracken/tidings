@@ -6,8 +6,8 @@ upgrade, and keep that copy if you might return to an older version.
 
 ## Unreleased
 
-**Front pages** is a new shelf with a few stories a day from Hacker News and
-Lobsters: up to five close to your reading and the two most upvoted. Each day
+**Front pages** is a new shelf with a few stories a day from Hacker News,
+Lobsters, Tildes, Bear Blog, Pinboard, Arts & Letters Daily and Longreads: up to five close to your reading and the two most upvoted. Each day
 is chosen once, after it is over, so nothing reshuffles. Stories you already
 get from your sources are left out.
 
@@ -24,7 +24,8 @@ Discover no longer ranks Hacker News and Lobsters by the word "comments", which
 every story in their feeds links to.
 
 For the person who runs the server: Tidings now contacts `hn.algolia.com`,
-`lobste.rs` and the sites that keep coming up. Turn this off under **Admin**,
+`lobste.rs`, `tildes.net`, `bearblog.dev`, `feeds.pinboard.in`, `www.aldaily.com`,
+`longreads.com` and the sites that keep coming up. Turn this off under **Admin**,
 **Front pages**. The database moves to schema 33, which adds the front page
 tables and grows by about 3 MiB. Earlier versions cannot open it.
 
