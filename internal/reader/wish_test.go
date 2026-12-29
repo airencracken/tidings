@@ -133,13 +133,24 @@ func TestWishSSHAuthenticatesAndNavigates(t *testing.T) {
 	}
 	closed := make(chan error, 1)
 	go func() { closed <- session.Wait() }()
-	select {
-	case err := <-closed:
-		if err != nil {
-			t.Fatal(err)
+	// A key pressed while the story is still loading is ignored, so press again
+	// until the session has read one. The regular check, every ten seconds,
+	// comes too late to pass this.
+	deadline, again := time.After(5*time.Second), time.NewTicker(50*time.Millisecond)
+	defer again.Stop()
+	for open := true; open; {
+		select {
+		case err := <-closed:
+			if err != nil {
+				t.Fatal(err)
+			}
+			open = false
+		case <-again.C:
+			// This fails once the session has closed.
+			_, _ = io.WriteString(input, "r")
+		case <-deadline:
+			t.Fatal("an open session continued after key revocation")
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("an open session continued after key revocation")
 	}
 	if reconnect, err := dial("alice"); err == nil {
 		reconnect.Close()
