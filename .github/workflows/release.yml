@@ -23,8 +23,31 @@ concurrency:
   group: release-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  # A release tag points at a commit whose tests normally just passed on
+  # master. When GitHub confirms that, the jobs below skip those tests and only
+  # build, check and publish the packages. Without a clear yes, all of them run.
+  passed:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    outputs:
+      before: ${{ steps.look.outputs.before }}
+    steps:
+      - name: Look for this commit's pass on master
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          before=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            before=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?head_sha=$GITHUB_SHA&branch=master&event=push&status=success" --jq '[.workflow_runs[] | select(.head_sha == env.GITHUB_SHA and .head_branch == "master" and .event == "push" and .conclusion == "success")] | length > 0') || before=false
+          fi
+          [ "$before" = true ] || before=false
+          echo "before=$before" >> "$GITHUB_OUTPUT" || exit 1
+
   build:
     runs-on: ubuntu-24.04
+    needs: passed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -63,8 +86,10 @@ jobs:
           esac
           go mod download || exit 1
           git diff --exit-code -- go.mod go.sum || exit 1
-          # The mutation entries run in the mutations jobs at the same time.
-          make check-base build || exit 1
+      - name: Repository checks
+        if: needs.passed.outputs.before != 'true'
+        # The mutation entries run in the mutations jobs at the same time.
+        run: make check-base build || exit 1
       - uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94 # v7
         with:
           version: v2.18.2
@@ -103,12 +128,13 @@ jobs:
 
   mutations:
     runs-on: ubuntu-24.04
+    needs: passed
     strategy:
       fail-fast: false
       matrix:
         # Shards 0 to N-1 together test every entry make test-mutations tests.
-        shard: [0, 1, 2]
-        shards: [3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shards: [8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -117,8 +143,10 @@ jobs:
         with:
           go-version: '1.27.5'
       - name: Download pinned modules
+        if: needs.passed.outputs.before != 'true'
         run: go mod download || exit 1
       - name: Mutations, shard ${{ matrix.shard }} of ${{ matrix.shards }}
+        if: needs.passed.outputs.before != 'true'
         run: make test-mutation-shard MUTATION_SHARD="${{ matrix.shard }}/${{ matrix.shards }}" || exit 1
 
   packages:
