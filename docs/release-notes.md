@@ -7,16 +7,17 @@ upgrade, and keep that copy if you might return to an older version.
 ## 0.32.0
 
 **Front pages** is a new shelf with a few stories a day from Hacker News,
-Lobsters, Tildes, Bear Blog, Pinboard, Arts & Letters Daily and Longreads. A
-day has up to five stories close to your reading and the two most upvoted. It
+Lobsters, Tildes, Bear Blog, Pinboard, Arts & Letters Daily and Longreads. It
+is off until the owner turns it on under **Admin**, **Front pages**. A day has up to five stories close to your reading and the two most upvoted. It
 is chosen once, after the day is over, so nothing reshuffles. Stories you
 already get from your sources are left out.
 
-**Discover** now suggests sites that keep reaching those front pages, month
-after month, and have a feed you can follow. **Not for me** hides one.
+With it on, **Discover** also suggests sites that keep reaching those front
+pages, month after month, and have a feed you can follow. **Not for me** hides
+one.
 
 No account is needed, and your reading is not sent anywhere. The first stories
-appear within minutes of the upgrade and the first sites over the next few
+appear within minutes of turning it on and the first sites over the next few
 hours. See [Front pages](../README.md#front-pages) for how it works.
 
 The source directory adds Hacker News and Terminal Trove, both under Tech.
@@ -24,10 +25,10 @@ The source directory adds Hacker News and Terminal Trove, both under Tech.
 Discover no longer ranks Hacker News and Lobsters by the word "comments", which
 every story in their feeds links to.
 
-For the person who runs the server: Tidings now contacts `hn.algolia.com`,
-`lobste.rs`, `tildes.net`, `bearblog.dev`, `feeds.pinboard.in`,
-`www.aldaily.com`, `longreads.com` and the sites that keep coming up. Turn this
-off under **Admin**, **Front pages**.
+For the person who runs the server: with **Front pages** on, your server
+contacts `hn.algolia.com`, `lobste.rs`, `tildes.net`,
+`bearblog.dev`, `feeds.pinboard.in`, `www.aldaily.com`, `longreads.com` and the
+sites that keep coming up. Until then it contacts none of them.
 
 This release upgrades the database to schema 33, which adds the front page
 tables and grows it by about 3 MiB. Stop Tidings and back up the data directory

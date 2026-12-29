@@ -102,6 +102,23 @@ func frontNames(last string) string {
 	return joinNames(names, last)
 }
 
+// frontHosts lists the hosts this server asks for front pages.
+func frontHosts() string {
+	hosts := []string{hostOf(hnSearch)}
+	for _, feed := range frontFeeds {
+		hosts = append(hosts, hostOf(feed.URL))
+	}
+	return joinNames(hosts, "and")
+}
+
+func hostOf(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
 func joinNames(names []string, last string) string {
 	if len(names) < 2 {
 		return strings.Join(names, "")

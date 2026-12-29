@@ -5,7 +5,7 @@
   <a href="/discover/recurring">Sites that keep coming up</a>
 </div>
 {{if not $v.Status.Enabled}}
-<section class="paper"><h2>Front pages are turned off</h2><p>The person who runs this server can turn them on under Admin.</p></section>
+<section class="paper"><h2>Front pages are turned off</h2>{{if .User.Owner}}<p>You can <a href="/admin#front-pages">turn them on under Admin</a>, which also says which sites your server would contact.</p>{{else}}<p>The person who runs this server can turn them on under Admin.</p>{{end}}</section>
 {{else}}
 {{range $v.Days}}
 <section class="front-day" aria-labelledby="day-{{.Day}}">
@@ -51,7 +51,7 @@
   <a href="/discover">Discover more</a>
 </div>
 {{if not $v.Status.Enabled}}
-<section class="paper"><h2>Front pages are turned off</h2><p>The person who runs this server can turn them on under Admin.</p></section>
+<section class="paper"><h2>Front pages are turned off</h2>{{if .User.Owner}}<p>You can <a href="/admin#front-pages">turn them on under Admin</a>, which also says which sites your server would contact.</p>{{else}}<p>The person who runs this server can turn them on under Admin.</p>{{end}}</section>
 {{else if $v.Sites}}
 <form data-finder class="recurring-sites" method="post" action="/discover/compare">
   {{template "interest-form-context" .}}
@@ -89,4 +89,4 @@
 {{end}}
 {{end}}
 
-{{define "admin-front-pages"}}<section class="paper" id="front-pages"><h2>Front pages</h2><p>Tidings can read which stories did well on {{frontNames "and"}}, offer members a few each day, and suggest sites that keep coming back. It asks Hacker News’ search (hn.algolia.com) about once a day and reads the other sites’ public feeds every six hours. It also visits the sites that keep coming back, to look for a feed. No account is needed, and nothing about your members is sent. A new server first reads the last year from Hacker News, over about an hour.</p>{{with .FrontStatus}}<p class="field-help">{{plural .Days "day" "days"}} of Hacker News read, and {{plural .Sites "recurring site" "recurring sites"}} found with a feed.{{range .Failing}} <strong>{{.}} has not answered the last few times.</strong> Tidings keeps trying.{{end}}</p>{{end}}<form method="post" action="/admin/front-pages"><input type="hidden" name="csrf" value="{{.CSRF}}"><label class="checkbox"><input type="checkbox" name="enabled" value="true" {{if .FrontStatus.Enabled}}checked{{end}}><span>Read the front pages</span></label><button>Save front pages choice</button></form></section>{{end}}
+{{define "admin-front-pages"}}<section class="paper" id="front-pages"><h2>Front pages</h2><p>Off unless you turn it on. Tidings can read which stories did well on {{frontNames "and"}}, offer members a few each day, and suggest sites that keep coming back.</p><p>While it is on, your server contacts {{frontHosts}}: Hacker News’ search about once a day, after reading the last year over about an hour, and the others every six hours. It also visits the sites that keep coming back, to look for a feed. They can see your server’s address. No account is needed, and nothing about your members is sent.</p>{{with .FrontStatus}}{{if .Enabled}}<p class="field-help">{{plural .Days "day" "days"}} of Hacker News read, and {{plural .Sites "recurring site" "recurring sites"}} found with a feed.{{range .Failing}} <strong>{{.}} has not answered the last few times.</strong> Tidings keeps trying.{{end}}</p>{{end}}{{end}}<form method="post" action="/admin/front-pages"><input type="hidden" name="csrf" value="{{.CSRF}}"><label class="checkbox"><input type="checkbox" name="enabled" value="true" {{if .FrontStatus.Enabled}}checked{{end}}><span>Read the front pages</span></label><button>Save front pages choice</button></form></section>{{end}}

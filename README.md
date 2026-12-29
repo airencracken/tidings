@@ -71,8 +71,8 @@ location. You can add a local outlet by its website or feed address.
 Open **Discover** to find new sources in one place. With no search, it
 starts with **Sites your sources cite**: the sites most linked from the last
 month of stories in your feeds, each with **Check for a feed**. Next come
-**Sites that keep coming up** on front pages such as Hacker News; see
-[Front pages](#front-pages). Below come
+**Sites that keep coming up** on front pages such as Hacker News, if
+the owner turned on [Front pages](#front-pages). Below come
 directory sources ranked by how close their recent stories are to what you
 read. The stories you open, read and save in the last month count for a
 source, and the ones you skip count against it. With little reading history
@@ -395,6 +395,9 @@ when you request a check.
 
 ## Front pages
 
+Front pages are off until the owner turns them on under **Admin**, **Front
+pages**, because your server then contacts the sites below.
+
 **Front pages** on the reading shelves offers a few stories a day from Hacker
 News, Lobsters, Tildes, Bear Blog, Pinboard, Arts & Letters Daily and
 Longreads. Each day is chosen once, after it is over, and does not
@@ -411,7 +414,7 @@ so one busy week does not count, and it needs a feed with a story from the
 last year. Large news outlets and hosts shared by many people, such as GitHub
 and YouTube, are left out. Choose **Not for me** to stop seeing a site.
 
-No account is needed. Your server asks Hacker News' search for stories with
+No account is needed. While front pages are on, your server asks Hacker News' search for stories with
 100 points or more about once a day, at `hn.algolia.com`, and reads the other
 sites' public feeds every six hours. It also visits the sites that keep coming back,
 to look for a feed. A new server first reads the last year from Hacker News,
@@ -420,8 +423,8 @@ history starts with your server. The stories take about 3 MiB.
 
 Stories are chosen on your server. Your reading is not sent anywhere. What was
 picked for you, with its reason, is deleted after about a week, or when you
-clear your reading history. The owner can turn all of this off under
-**Admin**, **Front pages**.
+clear your reading history. Turning front pages off again stops
+all of these requests.
 
 ## Feed groups and tags
 

@@ -62,7 +62,7 @@ import datetime
 def day(back): return (datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=back)).strftime('%Y-%m-%d')
 def front(source,key,back,title,site,points): db.execute("INSERT INTO frontpage_stories VALUES(?,?,?,?,?,?,?)",(source,key,day(back),title,'https://'+site+'/'+key,site,points))
 for back in range(1,361): db.execute("INSERT INTO frontpage_days VALUES('hn',?)",(day(back),))
-for source in ('hn','lobsters'): db.execute("INSERT INTO frontpage_sources(source,checked) VALUES(?,?)",(source,now))
+for source in ('hn','lobsters','tildes','bear','pinboard','aldaily','longreads'): db.execute("INSERT INTO frontpage_sources(source,checked) VALUES(?,?)",(source,now))
 for back in range(1,8):
  front('hn','90%d1'%back,back,'A story everyone upvoted, number %d'%back,'popular%d.org'%back,1200)
  front('hn','90%d2'%back,back,'Understanding our tools and the ideas behind them, part %d'%back,'workshop%d.org'%back,240)
@@ -135,6 +135,14 @@ db.commit()
   const shots=process.env.TIDINGS_SCREENSHOT_DIR;
   if(shots) await mkdir(shots,{recursive:true});
   await page.setViewportSize({width:1280,height:900});
+  await page.goto(origin+'/');
+  assert.equal(await page.getByRole('link',{name:'Front pages',exact:true}).count(),0,'front pages started on');
+  await page.goto(origin+'/discover');
+  await act(page.getByRole('link',{name:'Turn on front pages',exact:true}),'click');
+  await page.getByRole('checkbox',{name:'Read the front pages',exact:true}).check();
+  await act(page.getByRole('button',{name:'Save front pages choice',exact:true}),'click');
+  await page.getByText('Your choice about front pages was saved.').waitFor();
+  if(shots) await page.locator('#front-pages').screenshot({path:path.join(shots,'admin-front-pages.png')});
   await page.goto(origin+'/');
   await act(page.getByRole('link',{name:'Front pages',exact:true}).first(),'click');
   await page.getByRole('heading',{name:'Front pages',exact:true}).waitFor();

@@ -32,6 +32,7 @@ type finderView struct {
 	// more on their own page.
 	Recurring     []siteSuggestion
 	MoreRecurring bool
+	FrontPagesOn  bool
 	Favorites     []favoriteSite
 	Collections   []string
 }
@@ -189,6 +190,10 @@ func (a *App) findSources(w http.ResponseWriter, r *http.Request) {
 		v.Cited = cited.Results[:min(citedOnLanding, len(cited.Results))]
 		recurring, err := a.siteSuggestions(ctx, uid, time.Now())
 		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		if v.FrontPagesOn, err = a.Store.FrontPagesEnabled(r.Context()); err != nil {
 			a.fail(w, r, err)
 			return
 		}

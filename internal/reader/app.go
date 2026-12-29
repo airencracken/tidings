@@ -270,7 +270,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		"byteSize":   func(n int) string { return ui.Size(int64(n)) },
 		"roughWait":  roughDuration,
 		"plural":     plural,
-		"frontNames": frontNames, "frontStoryRow": func(csrf string, story pickedStory) any {
+		"frontNames": frontNames, "frontHosts": frontHosts, "frontStoryRow": func(csrf string, story pickedStory) any {
 			return struct {
 				CSRF  string
 				Story pickedStory

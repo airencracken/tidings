@@ -90,6 +90,9 @@ func (f *frontServer) count(host string) int {
 func frontHarness(t *testing.T) (*harness, *frontServer) {
 	t.Helper()
 	h := webHarness(t)
+	if err := h.store.SetFrontPages(t.Context(), 1, true); err != nil {
+		t.Fatal(err)
+	}
 	server := &frontServer{hits: func(int64, int64) []hnHit { return nil }, feed: `<?xml version="1.0"?><rss version="2.0"><channel><title>Lobsters</title></channel></rss>`, sites: map[string]string{}}
 	h.app.Fetcher.Client.Transport = server
 	return h, server
@@ -412,7 +415,7 @@ func TestFrontPagesMigrationFromSchema32(t *testing.T) {
 	if got := schemaDump(t, upgraded.DB); !slices.Equal(got, want) {
 		t.Errorf("upgraded schema differs:\n got %q\nwant %q", got, want)
 	}
-	if on, err := upgraded.FrontPagesEnabled(t.Context()); err != nil || !on {
+	if on, err := upgraded.FrontPagesEnabled(t.Context()); err != nil || on {
 		t.Errorf("front pages after an upgrade: %v %v", on, err)
 	}
 }
@@ -452,5 +455,43 @@ func TestAdminFrontPagesSwitch(t *testing.T) {
 		if got, err := h.store.FrontPagesEnabled(t.Context()); err != nil || got != on {
 			t.Errorf("switch is %v, want %v: %v", got, on, err)
 		}
+	}
+}
+
+// Front pages contact other sites, so only the owner's own choice starts
+// them: not a new server, and not an upgrade.
+func TestFrontPagesStartOff(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	server := &frontServer{hits: func(int64, int64) []hnHit { return nil }}
+	h.app.Fetcher.Client.Transport = server
+	h.app.StartFrontPages(frontNow)
+	h.app.wg.Wait()
+	if len(server.asked) != 0 {
+		t.Fatalf("a new server contacted %v", server.asked)
+	}
+	admin := h.request(1, "GET", "/admin", nil).Body.String()
+	for _, feed := range frontFeeds {
+		if !strings.Contains(admin, hostOf(feed.URL)) {
+			t.Errorf("the owner is not told that %s would be contacted", hostOf(feed.URL))
+		}
+	}
+	if strings.Contains(admin, "of Hacker News read") {
+		t.Error("the switch reports progress while off")
+	}
+	const link = `href="/admin#front-pages"`
+	for _, path := range []string{"/discover", "/front-pages", "/discover/recurring"} {
+		if !strings.Contains(h.request(1, "GET", path, nil).Body.String(), link) {
+			t.Errorf("%s does not tell the owner where to turn them on", path)
+		}
+		if strings.Contains(h.request(2, "GET", path, nil).Body.String(), link) {
+			t.Errorf("%s sends a member to a page only the owner can open", path)
+		}
+	}
+	if err := h.store.SetFrontPages(t.Context(), 1, true); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(h.request(1, "GET", "/discover", nil).Body.String(), link) {
+		t.Error("Discover still asks the owner to turn them on")
 	}
 }

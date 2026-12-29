@@ -212,7 +212,7 @@ var savedPageColumns = []addedColumn{
 // owner's switch for reading Hacker News and Lobsters, on unless they turn
 // it off.
 var frontPageColumns = []addedColumn{
-	{"frontpages", "INTEGER NOT NULL DEFAULT 1 CHECK(frontpages IN(0,1))"},
+	{"frontpages", "INTEGER NOT NULL DEFAULT 0 CHECK(frontpages IN(0,1))"},
 }
 
 var joinOptionColumns = []addedColumn{

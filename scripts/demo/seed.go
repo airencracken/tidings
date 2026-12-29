@@ -123,9 +123,6 @@ func seed(ctx context.Context, s *reader.Store) error {
 	if err := s.SetCatalogRefresh(ctx, owner, false); err != nil {
 		return err
 	}
-	if err := s.SetFrontPages(ctx, owner, false); err != nil {
-		return err
-	}
 	for _, name := range []string{"demo", "freya", "jules"} {
 		u := users[name]
 		tag := "research"

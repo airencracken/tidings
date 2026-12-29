@@ -69,7 +69,8 @@ func (f frontStory) Discussion() string {
 // SourceName is the front page as a reader knows it.
 func (f frontStory) SourceName() string { return frontName(f.Source) }
 
-// FrontPagesEnabled is the owner's switch for reading the front pages.
+// FrontPagesEnabled is the owner's switch for reading the front pages. It
+// starts off, since turning it on has this server contact other sites.
 func (s *Store) FrontPagesEnabled(ctx context.Context) (bool, error) {
 	var on bool
 	err := s.DB.QueryRowContext(ctx, "SELECT frontpages FROM instance_options WHERE id=1").Scan(&on)

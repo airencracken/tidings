@@ -3,8 +3,8 @@
 -- Once a day this server reads which stories reached each front page. It
 -- keeps them for a year, to find sites that keep coming back and to offer
 -- each member a few stories a day. Nothing sent to them says who reads
--- here or what. The owner's frontpages switch in instance_options
--- turns the checks off.
+-- here or what. None of it happens until the owner turns on
+-- frontpages in instance_options.
 --
 -- frontpage_sources is when each front page was last asked, and
 -- frontpage_days the days whose stories are complete. A source's name is not

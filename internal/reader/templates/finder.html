@@ -81,6 +81,9 @@
 </section>
 {{end}}
 
+{{if and $v.Landing .User.Owner (not $v.FrontPagesOn)}}
+<p class="field-help">Tidings can also suggest sites that keep reaching Hacker News, Longreads and similar front pages. <a href="/admin#front-pages">Turn on front pages</a></p>
+{{end}}
 {{if and $v.Landing $v.Recurring}}
 <section class="finder-cited" aria-labelledby="recurring-title">
   <div class="catalog-heading">
