@@ -12,6 +12,12 @@ Change these limits with `TIDINGS_BACKUP_INTERVAL`, `TIDINGS_BACKUP_KEEP`,
 `0` turns automatic backups off. Owners see the last success or failure under
 **Admin → Instance backups**.
 
+If backups stop, owners see a warning on the reading page, with the reason
+and the setting to change on the admin page. A single failure
+that passes on the next try does not cause one. A full disk or a size limit
+does so at once, and is tried again at the next scheduled backup or a minute
+after a restart. Setting the interval to `0` turns off backups and the warning.
+
 ## Manual backup
 
 You can make a manual backup while the server runs:

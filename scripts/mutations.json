@@ -578,8 +578,8 @@
   {
     "name": "backup copy cap checked before copying",
     "file": "internal/reader/backup.go",
-    "before": "if size <= 0 || pages > (limit-1024)/size {",
-    "after": "if size <= 0 {",
+    "before": "if pages > (limit-1024)/size {",
+    "after": "if false {",
     "package": "./internal/reader",
     "run": "^TestVerifiedBackupAndRestore$"
   },
@@ -6798,5 +6798,29 @@
     "after": "",
     "package": "./internal/reader",
     "run": "^TestPageDateSurvivesExportAndIsChecked$"
+  },
+  {
+    "name": "the front page warns the owner",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{backupNotice .Backup \"/admin#backups\"}}",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestOwnersAreWarnedWhenBackupsStop$"
+  },
+  {
+    "name": "settings explain stopped backups",
+    "file": "internal/reader/templates/pages.html",
+    "before": "{{backupDetails .Backup}}",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestOwnersAreWarnedWhenBackupsStop$"
+  },
+  {
+    "name": "an oversized database is reported as a limit",
+    "file": "internal/reader/backup.go",
+    "before": "Need: pages*size + 1024",
+    "after": "Need: 0",
+    "package": "./internal/reader",
+    "run": "^TestSnapshotOverItsLimitSaysSo$"
   }
 ]

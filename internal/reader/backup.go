@@ -58,8 +58,11 @@ func (s *Store) Snapshot(ctx context.Context, destination string, limit int64) (
 	if err = conn.QueryRowContext(ctx, "PRAGMA page_size").Scan(&size); err != nil {
 		return err
 	}
-	if size <= 0 || pages > (limit-1024)/size {
-		return errors.New("database exceeds backup copy cap")
+	if size <= 0 || pages < 0 {
+		return errors.New("database reports an impossible size")
+	}
+	if pages > (limit-1024)/size {
+		return &autobackup.LimitError{Limit: limit, Need: pages*size + 1024}
 	}
 	file := filepath.Join(destination, "reader.db")
 	if err = conn.Raw(func(raw any) (err error) {
