@@ -8,7 +8,8 @@
     const n = picks.filter(input => input.checked).length;
     count.textContent = n + ' of 6 selected';
     for (const pick of picks) pick.disabled = n >= 6 && !pick.checked;
-    for (const button of form.querySelectorAll('button:not([name="only"])')) button.disabled = !n || n > 6;
+    // A card's own buttons act on that card, whatever is ticked.
+    for (const button of form.querySelectorAll('button:not([name="only"], [name="site"])')) button.disabled = !n || n > 6;
     form.classList.toggle('has-picks', n > 0);
   }
   form.addEventListener('change', update);

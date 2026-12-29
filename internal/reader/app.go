@@ -92,6 +92,7 @@ type App struct {
 	refreshCurrentForce bool
 	refreshNextCheck    time.Time
 	profileCache        profileCache
+	frontRunning        sync.Mutex
 	ctx                 context.Context
 	wg                  sync.WaitGroup
 	Catalog             []Suggestion
@@ -112,6 +113,10 @@ type page struct {
 	SourceSite       string
 	SavePage         savePageView
 	Radar            radarView
+	FrontPages       frontPagesView
+	FrontPagesOn     bool
+	FrontStatus      frontStatus
+	Recurring        recurringView
 	FollowingNew     int64
 	StoryFollowing   int64
 	Following        []followedStory
@@ -265,6 +270,12 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		"byteSize":  func(n int) string { return ui.Size(int64(n)) },
 		"roughWait": roughDuration,
 		"plural":    plural,
+		"frontStoryRow": func(csrf string, story pickedStory) any {
+			return struct {
+				CSRF  string
+				Story pickedStory
+			}{csrf, story}
+		},
 		"profileDate": func(day string) string {
 			t, err := time.Parse("2006-01-02", day)
 			if err != nil {
@@ -531,6 +542,11 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /admin/share-links", a.saveOutsideSharing)
 	a.mux.HandleFunc("POST /admin/reading", a.saveReadingDashboard)
 	a.mux.HandleFunc("POST /admin/discovery", a.saveCatalogRefresh)
+	a.mux.HandleFunc("POST /admin/front-pages", a.saveFrontPages)
+	a.mux.HandleFunc("GET /front-pages", a.frontPagesPage)
+	a.mux.HandleFunc("GET /discover/recurring", a.recurringPage)
+	a.mux.HandleFunc("POST /discover/recurring/hide", a.changeSite(true))
+	a.mux.HandleFunc("POST /discover/recurring/show", a.changeSite(false))
 	a.mux.HandleFunc("GET /reading", a.readingPage)
 	a.mux.HandleFunc("POST /reading/clear", a.clearReading)
 	// The public route; ServeHTTP sends /share/ here without a session.
@@ -662,6 +678,9 @@ func (a *App) withPageData(r *http.Request, p page) page {
 		if err != nil {
 			slog.WarnContext(r.Context(), "read shared story shelf", "error", err)
 		}
+		if p.FrontPagesOn, err = a.Store.FrontPagesEnabled(r.Context()); err != nil {
+			slog.WarnContext(r.Context(), "read front pages choice", "error", err)
+		}
 	}
 	if p.Kind == "home" || p.Kind == "account" {
 		u := current(r).User
@@ -782,7 +801,7 @@ func backToReading(r *http.Request, did string) string {
 	return u.String()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved.", "front-pages": "Your choice about front pages was saved.", "site-hidden": "Tidings will not suggest that site again.", "site-shown": "Tidings can suggest that site again."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -1489,6 +1508,10 @@ func (a *App) accountPageStatus(w http.ResponseWriter, r *http.Request, kind, ti
 				a.fail(w, r, err)
 				return
 			}
+			if p.FrontStatus, err = a.Store.frontStatus(r.Context()); err != nil {
+				a.fail(w, r, err)
+				return
+			}
 			if p.ProfileStatus, err = a.profileStatus(r.Context()); err != nil {
 				a.fail(w, r, err)
 				return
@@ -1807,6 +1830,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 			a.deleteDroppedPages(ctx, now)
 			a.StartRefresh(0, true)
 			a.StartProfileRefresh(now)
+			a.StartFrontPages(now)
 			a.expireJoinRequests(ctx)
 		}
 	}

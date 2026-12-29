@@ -6,10 +6,27 @@ upgrade, and keep that copy if you might return to an older version.
 
 ## Unreleased
 
+**Front pages** is a new shelf with a few stories a day from Hacker News and
+Lobsters: up to five close to your reading and the two most upvoted. Each day
+is chosen once, after it is over, so nothing reshuffles. Stories you already
+get from your sources are left out.
+
+**Discover** now suggests sites that keep reaching those front pages, month
+after month, and have a feed you can follow. **Not for me** hides one.
+
+No account is needed, and your reading is not sent anywhere. The first stories
+appear within minutes of the upgrade and the first sites over the next few
+hours. See [Front pages](../README.md#front-pages) for how it works.
+
 The source directory adds Hacker News and Terminal Trove, both under Tech.
 
 Discover no longer ranks Hacker News and Lobsters by the word "comments", which
 every story in their feeds links to.
+
+For the person who runs the server: Tidings now contacts `hn.algolia.com`,
+`lobste.rs` and the sites that keep coming up. Turn this off under **Admin**,
+**Front pages**. The database moves to schema 33, which adds the front page
+tables and grows by about 3 MiB. Earlier versions cannot open it.
 
 ## 0.31.0
 

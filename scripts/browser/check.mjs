@@ -58,6 +58,17 @@ db.execute("UPDATE entries SET body_html=? WHERE id=1",('<h2>Useful details</h2>
 db.execute("UPDATE entries SET image_url='https://example.org/preview.png' WHERE id=1")
 # A feed summary ends by pointing to the rest of the story.
 db.execute("UPDATE entries SET body=body||' Continue reading' WHERE id=1")
+import datetime
+def day(back): return (datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=back)).strftime('%Y-%m-%d')
+def front(source,key,back,title,site,points): db.execute("INSERT INTO frontpage_stories VALUES(?,?,?,?,?,?,?)",(source,key,day(back),title,'https://'+site+'/'+key,site,points))
+for back in range(1,361): db.execute("INSERT INTO frontpage_days VALUES('hn',?)",(day(back),))
+for source in ('hn','lobsters'): db.execute("INSERT INTO frontpage_sources(source,checked) VALUES(?,?)",(source,now))
+for back in range(1,8):
+ front('hn','90%d1'%back,back,'A story everyone upvoted, number %d'%back,'popular%d.org'%back,1200)
+ front('hn','90%d2'%back,back,'Understanding our tools and the ideas behind them, part %d'%back,'workshop%d.org'%back,240)
+for n,(site,title) in enumerate([('toolnotes.org','Tool notes'),('smallideas.net','Small ideas')]):
+ for month in range(6): front('hn','8%d%d'%(n,month),month*30+12,'Discoveries about everyday tools %d'%month,site,300+month)
+ db.execute("INSERT INTO frontpage_sites VALUES(?,?,?,?,?)",(site,now,'https://'+site+'/feed.xml',title,'{"terms":[{"word":"tools","weight":0.8},{"word":"ideas","weight":0.5}],"weekly":2,"headlines":["A better workbench"],"stories":12,"profiled":"2026-12-29"}'))
 db.commit()
 `, path.join(env.TIDINGS_DATA_DIR,'reader.db')], { encoding:'utf8' });
   assert.equal(seeded.status, 0, seeded.stderr);
@@ -120,7 +131,39 @@ db.commit()
   assert.equal(await page.getByRole('button',{name:'Compare feeds'}).isEnabled(),true);
   await act(page.getByRole('button',{name:'Show results'}),'click');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  // The front pages shelf, and the sites it leads to.
+  const shots=process.env.TIDINGS_SCREENSHOT_DIR;
+  if(shots) await mkdir(shots,{recursive:true});
+  await page.setViewportSize({width:1280,height:900});
+  await page.goto(origin+'/');
+  await act(page.getByRole('link',{name:'Front pages',exact:true}).first(),'click');
+  await page.getByRole('heading',{name:'Front pages',exact:true}).waitFor();
+  assert.equal(await page.locator('.front-day').count(),7);
+  const shelf=await page.locator('main').innerText();
+  assert.match(shelf,/A story everyone upvoted, number 1/);
+  assert.equal(await page.getByRole('button',{name:'Save for later A story everyone upvoted, number 1',exact:true}).count(),1);
+  for(const width of [320,1280]) for(const route of ['/front-pages','/discover/recurring']){
+    await page.setViewportSize({width,height:900});
+    await page.goto(origin+route);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),route+' overflows at '+width);
+    if(shots) await page.screenshot({path:path.join(shots,route.split('/').pop()+'-'+width+'.png')});
+  }
+  await page.goto(origin+'/front-pages');
+  assert.equal(await page.locator('main').innerText(),shelf,'a chosen day changed on a second visit');
+  await page.goto(origin+'/discover/recurring');
+  await act(page.getByRole('button',{name:'Not for me Small ideas',exact:true}),'click');
+  await page.getByText('Tidings will not suggest that site again.').waitFor();
+  assert.equal(await page.locator('.finder-card').count(),1);
+  await page.getByText('Sites you turned down (1)').click();
+  await act(page.getByRole('button',{name:'Show again smallideas.net',exact:true}),'click');
+  await page.getByText('Tidings can suggest that site again.').waitFor();
+  assert.equal(await page.locator('.finder-card').count(),2);
+  await page.getByRole('checkbox',{name:'Select Tool notes',exact:true}).check();
+  assert.equal(await page.locator('[data-finder-count]').innerText(),'1 of 6 selected');
+  await page.setViewportSize({width:320,height:850});
   await page.goto(origin+'/discover');
+  await page.getByRole('heading',{name:'Sites that keep coming up',exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.locator('.finder-sites summary').click();
   // A card's own button works with nothing ticked; the shared ones do not.
   assert.equal(await page.locator('[data-finder] button[name=only]').first().isEnabled(),true);

@@ -584,6 +584,17 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .finder-cited-site small { color: var(--muted); font-size: .87rem; }
 .finder-cited-example { font-size: 14px; overflow-wrap: anywhere; }
 .finder-cited-site button { margin-top: auto; align-self: flex-start; }
+.front-day { margin-bottom: 32px; }
+.front-day .eyebrow { margin: 16px 0 8px; }
+.front-stories { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.front-story { display: grid; gap: 6px; margin: 0; padding: 14px 16px; min-width: 0; }
+.front-title { font-weight: 600; overflow-wrap: anywhere; }
+.front-story small { color: var(--muted); font-size: .87rem; overflow-wrap: anywhere; }
+.front-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: .87rem; }
+.front-actions form { margin: 0; }
+.recurring-sites .finder-card h2 { font-size: 1.1rem; margin: 0; overflow-wrap: anywhere; }
+.recurring-hidden { margin-top: 24px; }
+.recurring-hidden li { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .finder-more { margin-top: 32px; }
 .finder-more .finder-ideas { margin: 8px 0 16px; }
 .finder-profile { display: grid; gap: 6px; }

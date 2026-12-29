@@ -1,0 +1,92 @@
+{{define "front-pages"}}
+{{$v := .FrontPages}}
+<div class="page-heading">
+  <div><h1>Front pages</h1><p class="lede">A few stories a day from Hacker News and Lobsters, chosen once the day is over.</p></div>
+  <a href="/discover/recurring">Sites that keep coming up</a>
+</div>
+{{if not $v.Status.Enabled}}
+<section class="paper"><h2>Front pages are turned off</h2><p>The person who runs this server can turn them on under Admin.</p></section>
+{{else}}
+{{range $v.Days}}
+<section class="front-day" aria-labelledby="day-{{.Day}}">
+  <h2 id="day-{{.Day}}"><time datetime="{{.Day}}">{{.Label}}</time></h2>
+  {{if .ForYou}}
+  <h3 class="eyebrow">For you</h3>
+  <ul class="front-stories">{{range .ForYou}}{{template "front-story" (frontStoryRow $.CSRF .)}}{{end}}</ul>
+  {{else}}<p class="field-help">Nothing close to your reading that day.</p>{{end}}
+  {{if .Top}}
+  <h3 class="eyebrow">Most upvoted</h3>
+  <ul class="front-stories">{{range .Top}}{{template "front-story" (frontStoryRow $.CSRF .)}}{{end}}</ul>
+  {{end}}
+</section>
+{{else}}
+<section class="paper"><h2>No stories yet</h2><p>Tidings reads each day’s stories the day after. The first ones should be here within a few minutes.</p></section>
+{{end}}
+<p class="field-help">Stories you already get from your sources are left out. They are chosen on this server, and your reading is not sent to either site.</p>
+{{end}}
+{{end}}
+
+{{define "front-story"}}
+<li class="paper front-story">
+  <a class="front-title" href="{{.Story.URL}}" target="_blank" rel="noopener noreferrer">{{.Story.Title}}</a>
+  <small>{{.Story.Site}}{{if .Story.Points}} · {{.Story.Points}} points{{end}}{{if .Story.Reason}} · {{.Story.Reason}}{{end}}</small>
+  <div class="front-actions">
+    <form method="post" action="/save">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <input type="hidden" name="url" value="{{.Story.URL}}">
+      <input type="hidden" name="title" value="{{.Story.Title}}">
+      <input type="hidden" name="title_for" value="{{.Story.URL}}">
+      <button class="button secondary small">Save for later <span class="sr-only">{{.Story.Title}}</span></button>
+    </form>
+    <a href="{{.Story.Discussion}}" target="_blank" rel="noopener noreferrer">{{.Story.SourceName}} comments <span class="sr-only">on {{.Story.Title}}</span></a>
+    {{with .Story.Also}}<a href="{{.Discussion}}" target="_blank" rel="noopener noreferrer">{{.SourceName}} comments <span class="sr-only">on {{.Title}}</span></a>{{end}}
+  </div>
+</li>
+{{end}}
+
+{{define "recurring"}}
+{{$v := .Recurring}}
+<div class="page-heading">
+  <div><h1>Sites that keep coming up</h1><p class="lede">Sites whose stories return to Hacker News or Lobsters month after month, closest to your reading first.</p></div>
+  <a href="/discover">Discover more</a>
+</div>
+{{if not $v.Status.Enabled}}
+<section class="paper"><h2>Front pages are turned off</h2><p>The person who runs this server can turn them on under Admin.</p></section>
+{{else if $v.Sites}}
+<form data-finder class="recurring-sites" method="post" action="/discover/compare">
+  {{template "interest-form-context" .}}
+  <input type="hidden" name="website" value="1">
+  <div class="finder-grid">
+    {{range $v.Sites}}
+    <article class="paper finder-card">
+      <small>{{.Site}}</small>
+      <h2>{{.Title}}</h2>
+      <small>{{.Evidence}}{{if .Reason}} · {{.Reason}}{{end}}</small>
+      <p>Most upvoted: “{{.Story}}”</p>
+      <div class="finder-profile">
+        <small class="finder-rate">{{.Profile.PostingRate}}</small>
+        {{if .Profile.Headlines}}<details><summary>Recent headlines <span class="sr-only">from {{.Title}}</span></summary><ul>{{range .Profile.Headlines}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
+      </div>
+      <button class="button secondary small" formaction="/discover/recurring/hide" name="site" value="{{.Site}}">Not for me <span class="sr-only">{{.Title}}</span></button>
+      <label class="check"><input name="pick" value="{{.URL}}" type="checkbox"> Select <span class="sr-only">{{.Title}}</span></label>
+    </article>
+    {{end}}
+  </div>
+  <div class="finder-actions paper">
+    <span data-finder-count role="status"></span>
+    <button>Compare headlines</button>
+    <button class="button secondary" formaction="/discover/follow">Follow selected</button>
+    <button class="button secondary" formaction="/discover/follow" name="trial" value="1">Try for two weeks</button>
+  </div>
+</form>
+{{else}}
+<section class="paper"><h2>None to suggest yet</h2><p>{{if lt $v.Status.Days 360}}Tidings is still reading the last year of stories, then checks each site for a feed. That takes a few hours on a new server.{{else}}None of the sites that came back are close to your reading and new to you. This changes as you read.{{end}}</p></section>
+{{end}}
+{{if $v.Hidden}}
+<details class="recurring-hidden"><summary>Sites you turned down ({{len $v.Hidden}})</summary>
+<ul>{{range $v.Hidden}}<li><span>{{.}}</span><form method="post" action="/discover/recurring/show"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="site" value="{{.}}"><button class="text-button">Show again <span class="sr-only">{{.}}</span></button></form></li>{{end}}</ul>
+</details>
+{{end}}
+{{end}}
+
+{{define "admin-front-pages"}}<section class="paper" id="front-pages"><h2>Front pages</h2><p>Tidings can read which stories did well on Hacker News and Lobsters, offer members a few each day, and suggest sites that keep coming back. It asks Hacker News’ search (hn.algolia.com) about once a day and reads the Lobsters feed every six hours. It also visits the sites that keep coming back, to look for a feed. No account is needed, and nothing about your members is sent. A new server first reads the last year from Hacker News, over about an hour.</p>{{with .FrontStatus}}<p class="field-help">{{plural .Days "day" "days"}} of Hacker News read, and {{plural .Sites "recurring site" "recurring sites"}} found with a feed.{{range .Failing}} <strong>{{.}} has not answered the last few times.</strong> Tidings keeps trying.{{end}}</p>{{end}}<form method="post" action="/admin/front-pages"><input type="hidden" name="csrf" value="{{.CSRF}}"><label class="checkbox"><input type="checkbox" name="enabled" value="true" {{if .FrontStatus.Enabled}}checked{{end}}><span>Read Hacker News and Lobsters</span></label><button>Save front pages choice</button></form></section>{{end}}

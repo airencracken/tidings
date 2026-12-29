@@ -101,7 +101,10 @@ var migrationV30 string
 //go:embed migration_v32.sql
 var migrationV32 string
 
-const currentSchema = 32
+//go:embed migration_v33.sql
+var migrationV33 string
+
+const currentSchema = 33
 
 type addedColumn struct{ name, definition string }
 
@@ -203,6 +206,13 @@ var savedPageColumns = []addedColumn{
 	{"site", "TEXT NOT NULL DEFAULT '' CHECK(length(site)<=253)"},
 	{"dropped", "INTEGER NOT NULL DEFAULT 0 CHECK(dropped>=0)"},
 	{"page_date", "TEXT NOT NULL DEFAULT '' CHECK(length(page_date) IN (0,10))"},
+}
+
+// frontPageColumns are the instance_options columns schema 33 adds: the
+// owner's switch for reading Hacker News and Lobsters, on unless they turn
+// it off.
+var frontPageColumns = []addedColumn{
+	{"frontpages", "INTEGER NOT NULL DEFAULT 1 CHECK(frontpages IN(0,1))"},
 }
 
 var joinOptionColumns = []addedColumn{
@@ -501,6 +511,13 @@ END;`)
 	}
 	if err == nil && version < 32 {
 		_, err = tx.Exec(migrationV32)
+	}
+	// Schema 33 adds the front pages of Hacker News and Lobsters.
+	if err == nil && version < 33 {
+		err = addMissingColumns(tx, "instance_options", frontPageColumns)
+	}
+	if err == nil && version < 33 {
+		_, err = tx.Exec(migrationV33)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

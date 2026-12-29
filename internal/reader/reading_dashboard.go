@@ -93,6 +93,9 @@ func (s *Store) SetReadingDashboard(ctx context.Context, actor int64, enabled bo
 	if !enabled {
 		if _, err = tx.ExecContext(ctx, "DELETE FROM reading_events"); err != nil {
 			return err
+		} // Front page picks name subjects from members' reading.
+		if _, err = tx.ExecContext(ctx, "DELETE FROM frontpage_picks"); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()
@@ -100,6 +103,11 @@ func (s *Store) SetReadingDashboard(ctx context.Context, actor int64, enabled bo
 
 // clearReadingHistory deletes one member's history.
 func (s *Store) clearReadingHistory(ctx context.Context, uid int64) (int64, error) {
+	// Front page picks name subjects from the member's reading, so they go
+	// first: a failure in between leaves the history to clear again.
+	if _, err := s.DB.ExecContext(ctx, "DELETE FROM frontpage_picks WHERE user_id=?", uid); err != nil {
+		return 0, err
+	}
 	result, err := s.DB.ExecContext(ctx, "DELETE FROM reading_events WHERE user_id=?", uid)
 	if err != nil {
 		return 0, err

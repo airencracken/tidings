@@ -81,6 +81,30 @@
 </section>
 {{end}}
 
+{{if and $v.Landing $v.Recurring}}
+<section class="finder-cited" aria-labelledby="recurring-title">
+  <div class="catalog-heading">
+    <h2 id="recurring-title">Sites that keep coming up</h2>
+    {{if $v.MoreRecurring}}<a href="/discover/recurring">See more of these sites</a>{{end}}
+  </div>
+  <p class="field-help">Their stories return to Hacker News or Lobsters month after month.</p>
+  <div class="finder-cited-grid">
+    {{range $v.Recurring}}
+    <form class="paper finder-cited-site" method="post" action="/discover/compare">
+      {{template "interest-form-context" $}}
+      <input type="hidden" name="website" value="1">
+      <input type="hidden" name="sites" value="{{.URL}}">
+      <strong>{{.Title}}</strong>
+      <small>{{.Site}}</small>
+      <small>{{.Evidence}}{{if .Reason}} · {{.Reason}}{{end}}</small>
+      <span class="finder-cited-example">“{{.Story}}”</span>
+      <button class="button secondary small">See its headlines <span class="sr-only">from {{.Title}}</span></button>
+    </form>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
 <section class="finder-results" aria-labelledby="find-title">
   <div class="catalog-heading">
     <h2 id="find-title">{{if $v.Comparing}}Recent headlines{{else if $v.Similar}}More like {{$v.Similar}}{{else if $v.Query}}Results for “{{$v.Query}}”{{else}}Ideas for your reading list{{end}}</h2>

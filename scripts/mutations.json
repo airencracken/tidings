@@ -6830,5 +6830,229 @@
     "after": "",
     "package": "./internal/reader",
     "run": "^TestProfileStoriesIgnoresCommentLinks$"
+  },
+  {
+    "name": "front pages off contacts nobody",
+    "file": "internal/reader/frontpages.go",
+    "before": "\ton, err := a.Store.FrontPagesEnabled(ctx)\n\tif err != nil || !on {\n\t\treturn err\n\t}\n\treturn errors.Join",
+    "after": "\t_, err := a.Store.FrontPagesEnabled(ctx)\n\tif err != nil {\n\t\treturn err\n\t}\n\treturn errors.Join",
+    "package": "./internal/reader",
+    "run": "^TestFrontPagesOffContactsNobody$"
+  },
+  {
+    "name": "only the owner turns the front pages off",
+    "file": "internal/reader/frontpages.go",
+    "before": "UPDATE instance_options SET frontpages=? WHERE id=1\n AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND",
+    "after": "UPDATE instance_options SET frontpages=? WHERE id=1\n AND EXISTS(SELECT 1 FROM users WHERE id=? AND",
+    "package": "./internal/reader",
+    "run": "^TestFrontPagesOffContactsNobody$"
+  },
+  {
+    "name": "a finished day settles before it is read",
+    "file": "internal/reader/frontpages.go",
+    "before": "now.UTC().Add(-frontSettles).Truncate(",
+    "after": "now.UTC().Truncate(",
+    "package": "./internal/reader",
+    "run": "^TestMissingDaysProperty$"
+  },
+  {
+    "name": "days already read are not asked for again",
+    "file": "internal/reader/frontpages.go",
+    "before": "\t\tif have[d.Format(dayLayout)] {\n\t\t\tif ok {",
+    "after": "\t\tif false {\n\t\t\tif ok {",
+    "package": "./internal/reader",
+    "run": "^TestMissingDaysProperty$"
+  },
+  {
+    "name": "a full answer is not taken as whole days",
+    "file": "internal/reader/frontpages.go",
+    "before": "if err == nil && !whole && first.Before(last) {",
+    "after": "if err == nil && !whole && last.Before(first) {",
+    "package": "./internal/reader",
+    "run": "^TestReadingHackerNewsNarrowsAFullAnswer$"
+  },
+  {
+    "name": "a failing front page is left alone for a while",
+    "file": "internal/reader/frontpages.go",
+    "before": "\tif st.Failures == 0 {\n\t\treturn false",
+    "after": "\tif true {\n\t\treturn false",
+    "package": "./internal/reader",
+    "run": "^TestFrontPageFailuresBackOffAndKeepWhatWasRead$"
+  },
+  {
+    "name": "an answer without stories is an error",
+    "file": "internal/reader/frontpages.go",
+    "before": "if answer.Hits == nil {\n\t\treturn nil, false, errors.New(\"read Hacker News search: the answer has no stories list\")\n\t}\n\tfor",
+    "after": "if answer.Hits == nil {\n\t\treturn nil, true, nil\n\t}\n\tfor",
+    "package": "./internal/reader",
+    "run": "^TestReadingHackerNewsRefusesAnAnswerWithoutStories$"
+  },
+  {
+    "name": "stories outside the asked days are dropped",
+    "file": "internal/reader/frontpages.go",
+    "before": "hit.Posted < from || hit.Posted >= to || hit.Points",
+    "after": "hit.Points",
+    "package": "./internal/reader",
+    "run": "^TestReadingHackerNewsFillsTheYearThenAsksOnceADay$"
+  },
+  {
+    "name": "a story id is a plain word",
+    "file": "internal/reader/frontpages.go",
+    "before": "|| strings.Trim(key, \"0123456789abcdefghijklmnopqrstuvwxyz\") != \"\"",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestNewFrontStoryAdversarialInput$"
+  },
+  {
+    "name": "sites must come back in different months",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": "count(DISTINCT month) AS months",
+    "after": "count(*) AS months",
+    "package": "./internal/reader",
+    "run": "^TestRecurringSitesCountMonthsNotMentions$"
+  },
+  {
+    "name": "sites that are everywhere are left out",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": " AND stories<=?\n)",
+    "after": " AND 0<=?\n)",
+    "package": "./internal/reader",
+    "run": "^TestRecurringSitesCountMonthsNotMentions$"
+  },
+  {
+    "name": "shared hosts, large outlets and status pages are left out",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": "\t\tif notReading(r.Site) {",
+    "after": "\t\tif false {",
+    "package": "./internal/reader",
+    "run": "^TestRecurringSitesCountMonthsNotMentions$"
+  },
+  {
+    "name": "sites the directory lists are not visited",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": "if listed[site.Site] || site.Checked > 0",
+    "after": "if listed[\"\"] || site.Checked > 0",
+    "package": "./internal/reader",
+    "run": "^TestCheckingASiteFindsItsFeed$"
+  },
+  {
+    "name": "a site that is down keeps its feed",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": "feed=CASE WHEN excluded.feed='' THEN feed ELSE excluded.feed END",
+    "after": "feed=excluded.feed",
+    "package": "./internal/reader",
+    "run": "^TestCheckingASiteFindsItsFeed$"
+  },
+  {
+    "name": "comment feeds are passed over",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": "strings.Contains(name, \"comments\")",
+    "after": "strings.Contains(name, \"no such words\")",
+    "package": "./internal/reader",
+    "run": "^TestCheckingASiteFindsItsFeed$"
+  },
+  {
+    "name": "a feed that stopped is not suggested",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": "if err != nil || !postedSince(result.Feed.Entries, now.AddDate(-1, 0, 0)) {",
+    "after": "if err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestAFeedThatStoppedIsNotSuggested$"
+  },
+  {
+    "name": "sites already followed are not suggested",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": "followed[site.Site] || followed[siteOf(site.Feed)] ||",
+    "after": "followed[\"\"] ||",
+    "package": "./internal/reader",
+    "run": "^TestSiteSuggestionsFollowEachReader$"
+  },
+  {
+    "name": "sites turned down are not suggested",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": "slices.Contains(hidden, site.Site)",
+    "after": "slices.Contains(hidden, \"\")",
+    "package": "./internal/reader",
+    "run": "^TestSiteSuggestionsFollowEachReader$"
+  },
+  {
+    "name": "turning a site down is one member's choice",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": "SELECT site FROM frontpage_hidden WHERE user_id=? ORDER",
+    "after": "SELECT site FROM frontpage_hidden WHERE ?>0 ORDER",
+    "package": "./internal/reader",
+    "run": "^TestSiteSuggestionsFollowEachReader$"
+  },
+  {
+    "name": "stories the member has are left out",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "if seen[f.URL] || reader.has[f.URL] ||",
+    "after": "if seen[f.URL] ||",
+    "package": "./internal/reader",
+    "run": "^TestChoosePicks$"
+  },
+  {
+    "name": "muted stories are not chosen",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": " || reader.muted(f) {",
+    "after": " {",
+    "package": "./internal/reader",
+    "run": "^TestChoosePicks$"
+  },
+  {
+    "name": "one stray word is not a match",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "fit >= pickFit && len(shared) > 0 && (len(shared) > 1 || fit >= pickFitAlone)",
+    "after": "len(shared) > 0",
+    "package": "./internal/reader",
+    "run": "^TestChoosePicksNeedsMoreThanAStrayWord$"
+  },
+  {
+    "name": "a day is chosen once",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "ON CONFLICT(user_id,day) DO UPDATE SET picks=picks RETURNING",
+    "after": "ON CONFLICT(user_id,day) DO UPDATE SET picks=excluded.picks RETURNING",
+    "package": "./internal/reader",
+    "run": "^TestPicksAreChosenOnce$"
+  },
+  {
+    "name": "words muted later hide chosen stories",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "if i < 0 || muted(stories[i]) {",
+    "after": "if i < 0 {",
+    "package": "./internal/reader",
+    "run": "^TestFrontPagesShelfDoesNotReshuffle$"
+  },
+  {
+    "name": "the front pages' own feeds do not empty the shelf",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "\t\tif !frontPageSites[siteOf(feed)] {",
+    "after": "\t\tif true || feed != \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestStoriesFromYourSourcesAreLeftOut$"
+  },
+  {
+    "name": "clearing reading history clears front page picks",
+    "file": "internal/reader/reading_dashboard.go",
+    "before": "DELETE FROM frontpage_picks WHERE user_id=?",
+    "after": "DELETE FROM frontpage_picks WHERE user_id=? AND 0",
+    "package": "./internal/reader",
+    "run": "^TestPicksAreNotKeptForLong$"
+  },
+  {
+    "name": "front page picks go after about a week",
+    "file": "internal/reader/frontpages.go",
+    "before": "now.UTC().AddDate(0, 0, -picksDays-1).Format(dayLayout)); err",
+    "after": "now.UTC().AddDate(0, 0, -frontHistory).Format(dayLayout)); err",
+    "package": "./internal/reader",
+    "run": "^TestPicksAreNotKeptForLong$"
+  },
+  {
+    "name": "turning a site down is confirmed",
+    "file": "internal/reader/frontpage_sites.go",
+    "before": "Recurring: v, Notice: notice(r)}",
+    "after": "Recurring: v}",
+    "package": "./internal/reader",
+    "run": "^TestRecurringPageAndTurningASiteDown$"
   }
 ]

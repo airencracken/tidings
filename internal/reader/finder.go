@@ -26,10 +26,14 @@ type finderView struct {
 	Comparing, Websites, CanFollow bool
 	// Landing is the first page with no search: it also shows the sites
 	// the reader's sources cite and the collections.
-	Landing     bool
-	Cited       []*citation
-	Favorites   []favoriteSite
-	Collections []string
+	Landing bool
+	Cited   []*citation
+	// Recurring are sites that keep reaching a front page; there may be
+	// more on their own page.
+	Recurring     []siteSuggestion
+	MoreRecurring bool
+	Favorites     []favoriteSite
+	Collections   []string
 }
 
 // citedOnLanding is how many cited sites the landing page shows; the Link
@@ -183,6 +187,12 @@ func (a *App) findSources(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		v.Cited = cited.Results[:min(citedOnLanding, len(cited.Results))]
+		recurring, err := a.siteSuggestions(ctx, uid, time.Now())
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		v.Recurring, v.MoreRecurring = recurring[:min(sitesOnLanding, len(recurring))], len(recurring) > sitesOnLanding
 		if v.Favorites, err = a.Store.favoriteSites(ctx, uid, time.Now(), favoritesOnLanding); err != nil {
 			a.fail(w, r, err)
 			return

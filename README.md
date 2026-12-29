@@ -70,7 +70,9 @@ location. You can add a local outlet by its website or feed address.
 
 Open **Discover** to find new sources in one place. With no search, it
 starts with **Sites your sources cite**: the sites most linked from the last
-month of stories in your feeds, each with **Check for a feed**. Below come
+month of stories in your feeds, each with **Check for a feed**. Next come
+**Sites that keep coming up** on Hacker News and Lobsters; see
+[Front pages](#front-pages). Below come
 directory sources ranked by how close their recent stories are to what you
 read. The stories you open, read and save in the last month count for a
 source, and the ones you skip count against it. With little reading history
@@ -78,8 +80,9 @@ yet, the stories of the sources you follow stand in. Each source says which
 subjects it shares with your reading, how often it posts, and a few recent
 headlines. Collections and local news are at the bottom.
 
-Your reading is matched on your server for each visit. It is never stored
-for discovery or sent anywhere, and other members never see it.
+Your reading is matched on your server for each visit. It is never sent
+anywhere, and other members never see it. Only the [Front pages](#front-pages)
+shelf stores what it picked for you, for about a week.
 
 Each directory source has a profile: the words its stories use most, how
 often it posts and a few headlines. Your server keeps these up to date
@@ -389,6 +392,34 @@ period, including the household table if enabled. It respects skips and
 mutes. Tidings uses the story link and named links near the start of the
 feed copy, up to 16 per story. It contacts sites for feed previews only
 when you request a check.
+
+## Front pages
+
+**Front pages** on the reading shelves offers a few stories a day from Hacker
+News and Lobsters. Each day is chosen once, after it is over, and does not
+change, so nothing reshuffles while you read. A day has up to five stories
+close to your reading, each with the reason, and the two most upvoted
+whatever they are about. Stories you already get from your sources are left
+out, and so are your muted topics and words. **Save for later** keeps a story
+on your Saved shelf. The last seven days are shown.
+
+**Sites that keep coming up**, also on **Discover**, suggests sites to follow.
+A site has to reach a front page in at least four of the last twelve months,
+so one busy week does not count, and it needs a feed with a story from the
+last year. Large news outlets and hosts shared by many people, such as GitHub
+and YouTube, are left out. Choose **Not for me** to stop seeing a site.
+
+No account is needed. Your server asks Hacker News' search for stories with
+100 points or more about once a day, at `hn.algolia.com`, and reads the
+Lobsters feed every six hours. It also visits the sites that keep coming back,
+to look for a feed. A new server first reads the last year from Hacker News,
+over about an hour; Lobsters asks programs not to crawl its pages, so its
+history starts with your server. The stories take about 3 MiB.
+
+Stories are chosen on your server. Your reading is not sent anywhere. What was
+picked for you, with its reason, is deleted after about a week, or when you
+clear your reading history. The owner can turn all of this off under
+**Admin**, **Front pages**.
 
 ## Feed groups and tags
 
