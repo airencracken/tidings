@@ -4,6 +4,21 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.31.0
+
+Owners now see a warning when automatic backups have stopped. It appears on
+the reading page and says when the last good backup was made.
+The admin page explains why and gives the setting to change. Members never see it. One
+failure that passes on the next try does not cause a warning.
+See [automatic backups](automatic-backups.md).
+
+A backup that is over a size limit or fills the disk now waits for the next
+scheduled backup, a day later by default, instead of trying again every 15
+minutes. Set `TIDINGS_BACKUP_INTERVAL` to `0` to turn off automatic backups and
+the warning.
+
+The database is unchanged. This release uses Comfylib 0.22.0.
+
 ## 0.30.0
 
 Connect Tidings to Overlook without copying a token. Press **Connect** in
