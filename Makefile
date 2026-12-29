@@ -27,7 +27,13 @@ check-base: test-suite-assets test-config test-cli
 	python3 scripts/test_mutation_shard.py
 	test -z "$$(gofmt -l cmd internal deploy scripts/demo)"
 	go vet ./...
-	go test -race ./...
+	$(MAKE) --no-print-directory test-race
+# RACE_SHARD=I/N runs every Nth race test, starting at test I; CI spreads
+# shards 0 to N-1 over parallel jobs.
+RACE_SHARD ?= 0/1
+.PHONY: test-race
+test-race:
+	GOWORK=off python3 scripts/comfy.py race --shard "$(RACE_SHARD)"
 # Every mutation entry must still match the code exactly once and name one
 # test; this takes about a second, so it runs before the slow checks.
 test-mutation-anchors:
