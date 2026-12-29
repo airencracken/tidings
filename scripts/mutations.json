@@ -6822,5 +6822,13 @@
     "after": "Need: 0",
     "package": "./internal/reader",
     "run": "^TestSnapshotOverItsLimitSaysSo$"
+  },
+  {
+    "name": "a comments link is not a subject",
+    "file": "internal/reader/topic_profiles.go",
+    "before": "\"comment\": true, \"comments\": true,",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestProfileStoriesIgnoresCommentLinks$"
   }
 ]

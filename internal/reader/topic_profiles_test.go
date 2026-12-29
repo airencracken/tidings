@@ -388,3 +388,30 @@ func TestReasonsLeaveOutCommonWords(t *testing.T) {
 		t.Error("a common word stopped counting")
 	}
 }
+
+// A site that only links elsewhere gives each story a "Comments" link and no
+// text. Its profile is what the headlines are about, not that word.
+func TestProfileStoriesIgnoresCommentLinks(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	var entries []Entry
+	for i, title := range []string{"A compiler in Rust", "Rust compiler errors", "Comment parsing in a compiler", "Compiler tests", "Faster Rust"} {
+		entries = append(entries, Entry{Title: title, Body: `<a href="https://news.example/item">Comments</a>`, Published: now.Add(-time.Duration(i) * time.Hour).Unix()})
+	}
+	p := ProfileStories(entries, now)
+	if len(p.Terms) == 0 || p.Terms[0].Word != "compiler" {
+		t.Fatalf("the profile leads with %+v, want compiler", p.Terms)
+	}
+	for _, term := range p.Terms {
+		if term.Stem == "comment" || term.Word == "comments" {
+			t.Errorf("the comments link became a subject: %+v", term)
+		}
+	}
+	for url, profile := range catalogProfiles() {
+		for _, term := range profile.Terms {
+			if topicFillers[strings.ToLower(term.Word)] && term.Word == strings.ToLower(term.Word) {
+				t.Errorf("%s is profiled by the filler %q; profile it again", url, term.Word)
+			}
+		}
+	}
+}

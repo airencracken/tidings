@@ -76,6 +76,8 @@ var topicFillers = map[string]bool{
 	"http": true, "https": true, "html": true, "jan": true, "feb": true, "mar": true, "apr": true, "jun": true, "jul": true,
 	"aug": true, "sep": true, "sept": true, "oct": true, "nov": true, "dec": true, "am": true, "pm": true, "ok": true,
 	"add": true, "adds": true, "added": true, "adding": true,
+	// Aggregators end every story with a link to its comments.
+	"comment": true, "comments": true,
 	// The commonest words of the catalog's other languages.
 	"que": true, "con": true, "del": true, "una": true, "uno": true, "para": true, "los": true, "las": true, "por": true,
 	"como": true, "más": true, "pero": true, "sus": true, "este": true, "esta": true, "entre": true, "sobre": true,

@@ -8,6 +8,9 @@ upgrade, and keep that copy if you might return to an older version.
 
 The source directory adds Hacker News and Terminal Trove, both under Tech.
 
+Discover no longer ranks Hacker News and Lobsters by the word "comments", which
+every story in their feeds links to.
+
 ## 0.31.0
 
 Owners now see a warning when automatic backups have stopped. It appears on
