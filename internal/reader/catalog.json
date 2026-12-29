@@ -7556,6 +7556,22 @@
     "Language": "English"
   },
   {
+    "Title": "Hacker News",
+    "URL": "https://news.ycombinator.com/rss",
+    "Category": "Tech",
+    "Description": "Front-page links on software, startups, and science, voted up by readers.",
+    "verified": "2026-12-29",
+    "Language": "English"
+  },
+  {
+    "Title": "Terminal Trove",
+    "URL": "https://terminaltrove.com/new.xml",
+    "Category": "Tech",
+    "Description": "New command-line and terminal tools, with a short description of each.",
+    "verified": "2026-12-29",
+    "Language": "English"
+  },
+  {
     "Title": "Open Source Initiative",
     "URL": "https://opensource.org/feed/",
     "Category": "Tech",

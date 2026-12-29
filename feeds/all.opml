@@ -1012,6 +1012,8 @@
       <outline text="Rust Blog" title="Rust Blog" type="rss" xmlUrl="https://blog.rust-lang.org/feed.xml" />
       <outline text="Python Insider" title="Python Insider" type="rss" xmlUrl="https://blog.python.org/feeds/posts/default" />
       <outline text="Lobsters" title="Lobsters" type="rss" xmlUrl="https://lobste.rs/rss" />
+      <outline text="Hacker News" title="Hacker News" type="rss" xmlUrl="https://news.ycombinator.com/rss" />
+      <outline text="Terminal Trove" title="Terminal Trove" type="rss" xmlUrl="https://terminaltrove.com/new.xml" />
       <outline text="Open Source Initiative" title="Open Source Initiative" type="rss" xmlUrl="https://opensource.org/feed/" />
       <outline text="CodeNewbie" title="CodeNewbie" type="rss" xmlUrl="https://feeds.codenewbie.org/cnpodcast.xml" />
       <outline text="Engineering at Meta" title="Engineering at Meta" type="rss" xmlUrl="https://engineering.fb.com/feed/" />

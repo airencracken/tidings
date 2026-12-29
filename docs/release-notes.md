@@ -4,6 +4,10 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## Unreleased
+
+The source directory adds Hacker News and Terminal Trove, both under Tech.
+
 ## 0.31.0
 
 Owners now see a warning when automatic backups have stopped. It appears on
