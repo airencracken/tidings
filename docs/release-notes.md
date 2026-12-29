@@ -4,12 +4,13 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
-## Unreleased
+## 0.32.0
 
 **Front pages** is a new shelf with a few stories a day from Hacker News,
-Lobsters, Tildes, Bear Blog, Pinboard, Arts & Letters Daily and Longreads: up to five close to your reading and the two most upvoted. Each day
-is chosen once, after it is over, so nothing reshuffles. Stories you already
-get from your sources are left out.
+Lobsters, Tildes, Bear Blog, Pinboard, Arts & Letters Daily and Longreads. A
+day has up to five stories close to your reading and the two most upvoted. It
+is chosen once, after the day is over, so nothing reshuffles. Stories you
+already get from your sources are left out.
 
 **Discover** now suggests sites that keep reaching those front pages, month
 after month, and have a feed you can follow. **Not for me** hides one.
@@ -24,10 +25,14 @@ Discover no longer ranks Hacker News and Lobsters by the word "comments", which
 every story in their feeds links to.
 
 For the person who runs the server: Tidings now contacts `hn.algolia.com`,
-`lobste.rs`, `tildes.net`, `bearblog.dev`, `feeds.pinboard.in`, `www.aldaily.com`,
-`longreads.com` and the sites that keep coming up. Turn this off under **Admin**,
-**Front pages**. The database moves to schema 33, which adds the front page
-tables and grows by about 3 MiB. Earlier versions cannot open it.
+`lobste.rs`, `tildes.net`, `bearblog.dev`, `feeds.pinboard.in`,
+`www.aldaily.com`, `longreads.com` and the sites that keep coming up. Turn this
+off under **Admin**, **Front pages**.
+
+This release upgrades the database to schema 33, which adds the front page
+tables and grows it by about 3 MiB. Stop Tidings and back up the data directory
+first; older versions cannot open it afterward. This release uses Comfylib
+0.22.1.
 
 ## 0.31.0
 
