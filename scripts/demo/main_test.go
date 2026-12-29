@@ -70,7 +70,7 @@ func TestDemoLifecycleIsolationAndHTTPRoutes(t *testing.T) {
 	var base string
 	select {
 	case base = <-ready:
-	case <-time.After(15 * time.Second):
+	case <-time.After(time.Minute): // Seeding under the race detector takes 10 to 20 seconds on a busy CI runner.
 		t.Fatal("demo did not become ready")
 	}
 	if !strings.HasPrefix(base, "http://127.0.0.1:") {
