@@ -299,15 +299,16 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 			}
 			return displaytime.New("UTC").Stamp(n)
 		},
-		"excerpt":    cardExcerpt,
-		"heroInBody": storyHeroInBody,
-		"nameForm":   newNameForm,
-		"nameColumn": newNamesColumn,
-		"barLeft":    barLeft,
-		"barTop":     barTop,
-		"topicNames": func() []string { return slices.Sorted(slices.Values(topics.Names)) },
-		"hasTopic":   slices.Contains[[]string],
-		"lastWho":    lastWho,
+		"excerpt":      cardExcerpt,
+		"heroInBody":   storyHeroInBody,
+		"nameForm":     newNameForm,
+		"separateForm": newSeparateForm,
+		"nameColumn":   newNamesColumn,
+		"barLeft":      barLeft,
+		"barTop":       barTop,
+		"topicNames":   func() []string { return slices.Sorted(slices.Values(topics.Names)) },
+		"hasTopic":     slices.Contains[[]string],
+		"lastWho":      lastWho,
 		"host": func(s string) string {
 			u, _ := url.Parse(s)
 			if u == nil {
@@ -1148,6 +1149,10 @@ func (a *App) renderStory(w http.ResponseWriter, r *http.Request, e Entry, statu
 	e = labeled[0]
 	follow, err := storyFollowForEntry(r.Context(), a.Store.DB, current(r).User.ID, id)
 	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if e.OtherVersions, err = a.Store.stackedStories(r.Context(), current(r).User.ID, id); err != nil {
 		a.fail(w, r, err)
 		return
 	}

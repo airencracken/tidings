@@ -216,6 +216,37 @@ func TestSeparatedStoriesElsewhere(t *testing.T) {
 	}
 }
 
+func TestSeparateFromTheStoryPage(t *testing.T) {
+	t.Parallel()
+	h, ids := stackWorld(t)
+	path := fmt.Sprintf("/story/%d", ids[0])
+	// Opening one after the stack was read still shows the others.
+	if err := h.store.markPage(t.Context(), 2, ids[:1], true); err != nil {
+		t.Fatal(err)
+	}
+	page := shelfTitles(t, h, 2, path)
+	if !strings.Contains(page, "Other coverage") || !strings.Contains(page, fmt.Sprintf(`href="/story/%d"`, ids[1])) || !strings.Contains(page, fmt.Sprintf(`<option value="%d">harbor bridge closes`, ids[0])) ||
+		strings.Index(page, "bridge at harbor shut</a>") > strings.Index(page, "bridge club meets</a>") {
+		t.Fatal("the story does not list its stack")
+	}
+	form := separate(ids[2], "unrelated")
+	form.Set("return_to", path)
+	if w := h.request(2, http.MethodPost, "/stories/separate", form); w.Code != http.StatusSeeOther || w.Header().Get("Location") != path {
+		t.Fatalf("%d %q", w.Code, w.Header().Get("Location"))
+	}
+	if page := shelfTitles(t, h, 2, path); strings.Contains(page, "bridge club meets</a>") || !strings.Contains(page, "bridge at harbor shut</a>") {
+		t.Error("the page still shows the separated story")
+	}
+	if page := shelfTitles(t, h, 2, fmt.Sprintf("/story/%d", ids[2])); strings.Contains(page, "Other coverage") {
+		t.Error("the separated story still has a stack")
+	}
+	// Coverage from sources a member does not follow stays out.
+	tasteExec(t, h.store, "DELETE FROM subscriptions WHERE user_id=3 AND feed_id=(SELECT feed_id FROM entries WHERE id=?)", ids[1])
+	if page := shelfTitles(t, h, 3, path); strings.Contains(page, "bridge at harbor shut") || !strings.Contains(page, "bridge club meets</a>") {
+		t.Error("the page shows another member's sources")
+	}
+}
+
 func TestSeparateRefusals(t *testing.T) {
 	t.Parallel()
 	h, ids := stackWorld(t)

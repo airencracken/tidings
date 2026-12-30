@@ -7978,7 +7978,7 @@
   {
     "name": "strangers can separate stories",
     "file": "internal/reader/story_splits.go",
-    "before": "AND `+visible+` AND `+visibleStoryPeer+` AND NOT",
+    "before": "AND ` + visible + ` AND ` + visibleStoryPeer + ` AND NOT",
     "after": "AND 2 IN (?,?) IN (0,1) AND 2 IN (?,?) IN (0,1) AND NOT",
     "package": "./internal/reader",
     "run": "^TestSeparateRefusals$"
@@ -7998,5 +7998,37 @@
     "after": "ORDER BY ",
     "package": "./internal/reader",
     "run": "^TestDownloadSeparatedStories$"
+  },
+  {
+    "name": "other coverage is listed oldest first",
+    "file": "internal/reader/story_splits.go",
+    "before": " ORDER BY peer.published DESC,peer.id DESC`, uid",
+    "after": " ORDER BY peer.published,peer.id`, uid",
+    "package": "./internal/reader",
+    "run": "^TestSeparateFromTheStoryPage$"
+  },
+  {
+    "name": "the story page forgets its stack",
+    "file": "internal/reader/app.go",
+    "before": "if e.OtherVersions, err = a.Store.stackedStories(r.Context(), current(r).User.ID, id); err != nil {",
+    "after": "if _, err = a.Store.stackedStories(r.Context(), current(r).User.ID, id); err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestSeparateFromTheStoryPage$"
+  },
+  {
+    "name": "separated stories stay on the story page",
+    "file": "internal/reader/story_splits.go",
+    "before": " AND NOT ` + splitFrom(strconv.FormatInt(uid, 10), \"e.id,peer.id\")",
+    "after": " AND 0<>` + strconv.FormatInt(uid, 10)",
+    "package": "./internal/reader",
+    "run": "^TestSeparateFromTheStoryPage$"
+  },
+  {
+    "name": "the story page shows sources a member does not follow",
+    "file": "internal/reader/story_splits.go",
+    "before": "AND ` + visibleStoryPeer + ` AND NOT",
+    "after": "AND 2 IN (?,?) IN (0,1) AND NOT",
+    "package": "./internal/reader",
+    "run": "^TestSeparateFromTheStoryPage$"
   }
 ]

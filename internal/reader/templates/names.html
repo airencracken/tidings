@@ -94,3 +94,14 @@
 <fieldset><legend>Choose up to three, or none if nothing fits</legend>{{range topicNames}}<label><input type="checkbox" name="topic" value="{{.}}"{{if hasTopic $.Story.Topics .}} checked{{end}}> {{.}}</label>{{end}}</fieldset>
 <button class="button secondary small">Save topics</button></form>
 <p class="field-help">This changes the story’s topics for you only. <a href="/names/review#topic-corrections">Review your corrections</a></p></details>{{end}}</div>{{end}}
+
+
+{{define "story-separate"}}<details class="story-separate"><summary>Not the same story?</summary>
+  <form method="post" action="/stories/separate"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}">
+    {{if gt (len .OtherVersions) 1}}<label>Which one does not belong? <select name="entry">{{range .OtherVersions}}<option value="{{.ID}}">{{.Title}} ({{.Source}})</option>{{end}}<option value="{{.ID}}">{{.Title}} ({{.Source}})</option></select></label>{{else}}<input type="hidden" name="entry" value="{{(index .OtherVersions 0).ID}}">{{end}}
+    <button class="button secondary small" name="answer" value="related">Different story</button> <button class="button secondary small" name="answer" value="unrelated">Unrelated</button>
+  </form></details>{{end}}
+
+{{define "story-stack"}}{{if .Story.OtherVersions}}<section class="story-names story-elsewhere" id="coverage" aria-labelledby="coverage-title"><h2 id="coverage-title">Other coverage</h2>
+<ul>{{range .Story.OtherVersions}}<li><a href="{{storyLocation .ID "" $.ReadingBack}}">{{.Title}}</a> <small>{{.Source}}</small></li>{{end}}</ul>
+{{template "story-separate" (separateForm .CSRF .ReturnTo .Story)}}</section>{{end}}{{end}}

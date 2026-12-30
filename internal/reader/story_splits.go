@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -41,6 +42,46 @@ func splitFrom(owner, stories string) string {
 // is negative since other stories may still use its ID.
 func storyGroupFor(owner string) string {
 	return `CASE WHEN ` + splitFrom(owner, "e.id") + ` THEN -e.id ELSE coalesce(v.anchor_id,e.id) END`
+}
+
+// stackedWith joins story e to each other story, peer, that a member sees it
+// stacked with. Its values are the member twice, the story, and the member
+// four times.
+func stackedWith(uid int64) string {
+	return `
+ FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
+ JOIN entries peer ON peer.id<>e.id AND peer.id IN (` + relatedStoryIDs + `)
+ LEFT JOIN states marker ON marker.entry_id=peer.id AND marker.user_id=?
+ WHERE e.id=? AND ` + visible + ` AND ` + visibleStoryPeer + ` AND NOT ` + splitFrom(strconv.FormatInt(uid, 10), "e.id,peer.id")
+}
+
+// stackedStories are the other stories in a story's stack, newest first.
+func (s *Store) stackedStories(ctx context.Context, uid, id int64) ([]StoryVersion, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT peer.id,peer.title,source.title`+strings.Replace(stackedWith(uid), "JOIN entries peer", "JOIN feeds source JOIN entries peer", 1)+`
+ AND source.id=peer.feed_id ORDER BY peer.published DESC,peer.id DESC`, uid, uid, id, uid, uid, uid, uid)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []StoryVersion
+	for rows.Next() {
+		var v StoryVersion
+		if err := rows.Scan(&v.ID, &v.Title, &v.Source); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// separateForm is what the form to take a story out of a stack needs.
+type separateForm struct {
+	Entry
+	CSRF, ReturnTo string
+}
+
+func newSeparateForm(csrf, returnTo string, e Entry) separateForm {
+	return separateForm{e, csrf, returnTo}
 }
 
 func (s *Store) storySplits(ctx context.Context, uid int64) ([]storySplit, error) {
@@ -77,11 +118,7 @@ func (s *Store) splitStory(ctx context.Context, uid, id int64, answer string, no
 	// The group's first story is what the others were matched with, so it
 	// comes before the newest of the rest.
 	result, err := tx.ExecContext(ctx, `INSERT INTO story_splits(user_id,entry_id,answer,title,opening,other_title,other_opening,created)
- SELECT ?,e.id,?,substr(e.title,1,2000),substr(e.body,1,1000),substr(peer.title,1,2000),substr(peer.body,1,1000),?
- FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
- JOIN entries peer ON peer.id<>e.id AND peer.id IN (`+relatedStoryIDs+`)
- LEFT JOIN states marker ON marker.entry_id=peer.id AND marker.user_id=?
- WHERE e.id=? AND `+visible+` AND `+visibleStoryPeer+` AND NOT `+splitFrom(strconv.FormatInt(uid, 10), "e.id,peer.id")+`
+ SELECT ?,e.id,?,substr(e.title,1,2000),substr(e.body,1,1000),substr(peer.title,1,2000),substr(peer.body,1,1000),?`+stackedWith(uid)+`
  ORDER BY peer.id=`+storyAnchor+` DESC,peer.published DESC,peer.id DESC LIMIT 1`,
 		uid, number, now.Unix(), uid, uid, id, uid, uid, uid, uid)
 	if err != nil {
