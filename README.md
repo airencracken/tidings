@@ -73,11 +73,12 @@ starts with **Sites your sources cite**: the sites most linked from the last
 month of stories in your feeds, each with **Check for a feed**. Next come
 **Sites that keep coming up** on front pages such as Hacker News, if
 the owner turned on [Front pages](#front-pages). Below come
-directory sources ranked by how close their recent stories are to what you
-read. The stories you open, read and save in the last month count for a
-source, and the ones you skip count against it. With little reading history
-yet, the stories of the sources you follow stand in. Each source says which
-subjects it shares with your reading, how often it posts, and a few recent
+directory sources, ranked by how close they are to the sources you follow
+that they are most like. The small network that finds topics does the
+comparing on your server, together with the uncommon words two sources share.
+A source you mostly skip is left out, and the stories you skip count against
+a suggestion. Each source says which of yours it is close to, such as "Close
+to Krebs on Security", how often it posts, and a few recent
 headlines. Collections and local news are at the bottom.
 
 Your reading is matched on your server for each visit. It is never sent

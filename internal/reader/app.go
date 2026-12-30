@@ -94,6 +94,7 @@ type App struct {
 	refreshCurrentForce bool
 	refreshNextCheck    time.Time
 	profileCache        profileCache
+	placed              placedSources
 	nameCache           nameCache
 	frontRunning        sync.Mutex
 	// frontPosted is when the open days' Hacker News stories were posted, by

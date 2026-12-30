@@ -5202,8 +5202,8 @@
   {
     "name": "landing page shows different subjects first",
     "file": "internal/reader/finder.go",
-    "before": "if seen[m.subject] {",
-    "after": "if false {",
+    "before": "matches = varied(matches)",
+    "after": "_ = varied(matches)",
     "package": "./internal/reader",
     "run": "^TestCatalogLanguageAndVariety$"
   },
@@ -5370,8 +5370,8 @@
   {
     "name": "server profiles add to the shipped snapshot",
     "file": "internal/reader/catalog_refresh.go",
-    "before": "maps.Copy(merged, stored)",
-    "after": "merged = stored",
+    "before": "merged := maps.Clone(catalogProfiles())",
+    "after": "merged := maps.Clone(map[string]TopicProfile{})",
     "package": "./internal/reader",
     "run": "^TestDiscoverUsesServerProfiles$"
   },
@@ -8030,5 +8030,125 @@
     "after": "AND 2 IN (?,?) IN (0,1) AND NOT",
     "package": "./internal/reader",
     "run": "^TestSeparateFromTheStoryPage$"
+  },
+  {
+    "name": "hub sources crowd out closer ones",
+    "file": "internal/reader/source_likeness.go",
+    "before": "((v-a.usual[i])/a.spread[i] + (v-b.usual[i])/b.spread[i]) / 2",
+    "after": "v * 10",
+    "package": "./internal/reader",
+    "run": "^TestLikenessProperties$"
+  },
+  {
+    "name": "the net is left out of source likeness",
+    "file": "internal/reader/source_likeness.go",
+    "before": "[]float64{1, sharedWordShare}[i]",
+    "after": "[]float64{0, sharedWordShare}[i]",
+    "package": "./internal/reader",
+    "run": "^TestLikenessFindsHiddenSources$"
+  },
+  {
+    "name": "a new source is compared with the least alike",
+    "file": "internal/reader/source_likeness.go",
+    "before": "\t\tcase a.alike > b.alike:\n\t\t\treturn -1",
+    "after": "\t\tcase a.alike > b.alike:\n\t\t\treturn 2",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverComparesWithTheClosestSources$"
+  },
+  {
+    "name": "sources mostly skipped still guide discovery",
+    "file": "internal/reader/source_likeness.go",
+    "before": "if skipped >= likeLeast && skipped > liked {",
+    "after": "if skipped < 0 {",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverLeavesOutSourcesMostlySkipped$"
+  },
+  {
+    "name": "another member's skips guide discovery",
+    "file": "internal/reader/source_likeness.go",
+    "before": "WHERE st.user_id=? AND e.published>=?",
+    "after": "WHERE ?>0 AND e.published>=?",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverLeavesOutSourcesMostlySkipped$"
+  },
+  {
+    "name": "another member's sources guide discovery",
+    "file": "internal/reader/source_likeness.go",
+    "before": " WHERE s.user_id=? ORDER BY f.title",
+    "after": " WHERE ?>0 ORDER BY f.title",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverComparesWithTheClosestSources$"
+  },
+  {
+    "name": "a source keeps its place after new stories",
+    "file": "internal/reader/source_likeness.go",
+    "before": "ok && known.newest == newest",
+    "after": "ok",
+    "package": "./internal/reader",
+    "run": "^TestSourcesOutsideTheDirectoryArePlaced$"
+  },
+  {
+    "name": "private imports place a source",
+    "file": "internal/reader/source_likeness.go",
+    "before": " WHERE feed_id=? AND import_owner IS NULL ORDER BY",
+    "after": " WHERE feed_id=? ORDER BY",
+    "package": "./internal/reader",
+    "run": "^TestSourcesOutsideTheDirectoryArePlaced$"
+  },
+  {
+    "name": "an older profile loses its place",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "\t\t\tp.Sense = merged[url].Sense\n",
+    "after": "\t\t\tp.Sense = \"\"\n",
+    "package": "./internal/reader",
+    "run": "^TestOldProfilesKeepTheShippedPlace$"
+  },
+  {
+    "name": "one subject fills the suggestions",
+    "file": "internal/reader/finder.go",
+    "before": "left[0].score-again*shown[subject] > most",
+    "after": "left[0].score > most",
+    "package": "./internal/reader",
+    "run": "^TestVariedMixesSubjects$"
+  },
+  {
+    "name": "senses of another net are compared",
+    "file": "internal/topics/sense.go",
+    "before": "if !ok || from != edition() {",
+    "after": "if !ok || from == \"\" {",
+    "package": "./internal/topics",
+    "run": "^TestSenseKeepsItsPlaceInSmallForm$"
+  },
+  {
+    "name": "a short sense is read",
+    "file": "internal/topics/sense.go",
+    "before": "if err != nil || len(raw) != SenseSize {",
+    "after": "if err != nil || len(raw) > SenseSize {",
+    "package": "./internal/topics",
+    "run": "^TestSenseKeepsItsPlaceInSmallForm$"
+  },
+  {
+    "name": "one shared headline makes two sources the same",
+    "file": "internal/reader/source_likeness.go",
+    "before": "shared[feed] >= sameHeadlines",
+    "after": "shared[feed] >= 1",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverKnowsASourceAtAnotherAddress$"
+  },
+  {
+    "name": "another member's feeds hide suggestions",
+    "file": "internal/reader/source_likeness.go",
+    "before": " WHERE s.user_id=? AND e.import_owner IS NULL AND e.published>=?",
+    "after": " WHERE ?>0 AND e.import_owner IS NULL AND e.published>=?",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverKnowsASourceAtAnotherAddress$"
+  },
+  {
+    "name": "a source followed at another address is suggested",
+    "file": "internal/reader/finder.go",
+    "before": "\tmaps.Copy(followed, elsewhere)\n",
+    "after": "\t_ = maps.Clone(elsewhere)\n",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverKnowsASourceAtAnotherAddress$"
   }
 ]

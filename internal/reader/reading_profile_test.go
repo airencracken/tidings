@@ -140,8 +140,8 @@ func TestDiscoverLandingPageLearnsFromReading(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	body := w.Body.String()
-	if !strings.Contains(body, "Close to your reading: ") {
-		t.Fatal("landing page reasons do not name shared reading subjects")
+	if !strings.Contains(body, "Close to camera-club") {
+		t.Fatal("landing page reasons do not name the source they are close to")
 	}
 	cards := strings.Split(body, `class="paper finder-card"`)[1:]
 	if len(cards) < 6 {
@@ -160,8 +160,8 @@ func TestDiscoverLandingPageLearnsFromReading(t *testing.T) {
 		t.Error("cards lack posting rates or recent headlines")
 	}
 	other := h.request(3, "GET", "/discover?language=English", nil)
-	if strings.Contains(other.Body.String(), "Close to your reading: ") {
-		t.Error("member 3's landing page used member 2's reading")
+	if strings.Contains(other.Body.String(), "Close to camera-club") {
+		t.Error("member 3's landing page used member 2's sources")
 	}
 }
 

@@ -16,6 +16,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/airencracken/tidings/internal/topics"
 )
 
 // Each server keeps the directory's profiles up to date itself, so Discover
@@ -43,6 +45,7 @@ const (
 type profileSet struct {
 	profiles map[string]TopicProfile
 	space    profileSpace
+	places   *sourceMap
 }
 
 type profileCache struct {
@@ -112,8 +115,15 @@ func (a *App) profiles(ctx context.Context) (*profileSet, error) {
 	if err != nil {
 		return nil, err
 	}
-	maps.Copy(merged, stored)
+	for url, p := range stored {
+		// One made before this version, or by an older net, has no place yet.
+		if _, ok := topics.ParseSense(p.Sense); !ok {
+			p.Sense = merged[url].Sense
+		}
+		merged[url] = p
+	}
 	set := &profileSet{profiles: merged, space: newProfileSpace(merged)}
+	set.places = newSourceMap(merged, set.space)
 	a.profileCache.set = set
 	return set, nil
 }

@@ -5,6 +5,7 @@ package reader
 import (
 	"cmp"
 	"context"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -69,6 +70,9 @@ type directoryRanking struct {
 	space    profileSpace
 	like     termVector
 	taste    readingTaste
+	// places and mine compare a source with the ones the reader follows.
+	places *sourceMap
+	mine   []readerSource
 }
 
 // Search the built-in directory without sending the reader's words or
@@ -167,6 +171,12 @@ func (a *App) findSources(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	elsewhere, err := a.Store.followedElsewhere(ctx, uid, set.profiles, time.Now())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	maps.Copy(followed, elsewhere)
 	ranking := directoryRanking{profiles: set.profiles, space: set.space}
 	switch {
 	case v.Like != 0:
@@ -176,6 +186,11 @@ func (a *App) findSources(w http.ResponseWriter, r *http.Request) {
 		}
 	case v.Query == "":
 		if ranking.taste, err = a.Store.readingTaste(ctx, uid, time.Now()); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		ranking.places = set.places
+		if ranking.mine, err = a.readerSources(ctx, uid, set.places, time.Now()); err != nil {
 			a.fail(w, r, err)
 			return
 		}
@@ -413,10 +428,21 @@ func rankDirectory(catalog []Suggestion, enabled, followed map[string]bool, v fi
 				score, why, subject = total, interestsReason(matched), matched[0].Phrase
 			}
 		}
-		// On the landing page, how close the source's recent stories are to
-		// what the reader reads, out of 60. When it says more than the
-		// matched interests do, it gives the reason.
-		if len(taste) > 0 && len(profile.Terms) > 0 && v.Query == "" && v.Like == 0 {
+		// On the landing page, how close the source is to the closest ones the
+		// reader follows, out of 60, less what they skip. When it says more
+		// than the matched interests do, it gives the reason.
+		near, names := 0.0, []string(nil)
+		if v.Query == "" && v.Like == 0 {
+			near, names = ranking.places.closest(item.URL, ranking.mine)
+		}
+		if len(names) > 0 {
+			fit := int(math.Round(min(60, 10*near) - 30*cosine(avoid, ranking.space.weigh(profile.vector()))))
+			if fit > score {
+				why, subject = "Close to "+listWords(names), names[0]
+			}
+			score += max(0, fit)
+		} else if len(ranking.mine) == 0 && len(taste) > 0 && len(profile.Terms) > 0 && v.Query == "" && v.Like == 0 {
+			// Without a source to compare with, the words of what they read.
 			theirs := ranking.space.weigh(profile.vector())
 			if fit := int(math.Round(tasteScore(taste, avoid, theirs))); fit >= 3 {
 				if shared := ranking.space.sharedWords(taste, theirs, 3); fit > score && len(shared) > 0 {
@@ -463,19 +489,39 @@ func rankDirectory(catalog []Suggestion, enabled, followed map[string]bool, v fi
 		matches = append(matches, finding{Suggestion: item, Host: u.Hostname(), Reason: why, Profile: profile, score: score, subject: subject})
 	}
 	slices.SortStableFunc(matches, func(a, b finding) int { return cmp.Compare(b.score, a.score) })
-	// On the landing page show different subjects before second choices.
 	if v.Query == "" && v.Like == 0 {
-		first, rest := []finding{}, []finding{}
-		seen := map[string]bool{}
-		for _, m := range matches {
-			if seen[m.subject] {
-				rest = append(rest, m)
-			} else {
-				first = append(first, m)
-				seen[m.subject] = true
-			}
-		}
-		matches = append(first, rest...)
+		matches = varied(matches)
 	}
 	return matches
+}
+
+// again is what each earlier suggestion for the same subject takes off the
+// next one's score, so that a second subject gets its turn unless the first
+// fits much better.
+const again = 10
+
+// varied reorders suggestions, best first, to mix their subjects.
+func varied(matches []finding) []finding {
+	var subjects []string
+	waiting := map[string][]finding{}
+	for _, m := range matches {
+		if waiting[m.subject] == nil {
+			subjects = append(subjects, m.subject)
+		}
+		waiting[m.subject] = append(waiting[m.subject], m)
+	}
+	shown := map[string]int{}
+	out := make([]finding, 0, len(matches))
+	for len(out) < len(matches) {
+		best, most := "", math.MinInt
+		for _, subject := range subjects {
+			if left := waiting[subject]; len(left) > 0 && left[0].score-again*shown[subject] > most {
+				best, most = subject, left[0].score-again*shown[subject]
+			}
+		}
+		out = append(out, waiting[best][0])
+		waiting[best] = waiting[best][1:]
+		shown[best]++
+	}
+	return out
 }

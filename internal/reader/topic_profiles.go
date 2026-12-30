@@ -27,6 +27,9 @@ type TopicProfile struct {
 	Headlines []string      `json:"headlines"`
 	Stories   int           `json:"stories"`
 	Profiled  string        `json:"profiled"`
+	// Sense is where the topics net places the source, for comparing it with
+	// others. One from an older net is ignored until the next check.
+	Sense string `json:"sense,omitempty"`
 }
 
 // ProfileTerm is one word a source keeps returning to: the way stories
@@ -167,6 +170,7 @@ func ProfileStories(entries []Entry, now time.Time) TopicProfile {
 		}
 	}
 	p.Weekly = postingRate(stories, now)
+	p.Sense = storiesSense(stories).String()
 	return p
 }
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -234,6 +235,9 @@ func TestInterestsScore(t *testing.T) {
 	}
 }
 
+// markup is a tag left in a headline. A bare < or > is only a sign.
+var markup = regexp.MustCompile(`</?[a-zA-Z!]`)
+
 // The embedded profiles must describe the catalog as it is.
 func TestCatalogProfilesMatchTheCatalog(t *testing.T) {
 	t.Parallel()
@@ -265,7 +269,7 @@ func TestCatalogProfilesMatchTheCatalog(t *testing.T) {
 			}
 		}
 		for _, h := range p.Headlines {
-			if h == "" || strings.ContainsAny(h, "<>") || len([]rune(h)) > 140 {
+			if h == "" || markup.MatchString(h) || len([]rune(h)) > 140 {
 				t.Errorf("%s headline %q", url, h)
 			}
 		}
