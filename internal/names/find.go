@@ -37,6 +37,13 @@ type Mention struct {
 	sentenceStart bool
 }
 
+// nameEnd is where the name ends in the text, before a possessive ending. The
+// words are not always one space apart there, so it is not the length of Name.
+func (m Mention) nameEnd() int {
+	last := m.words[len(m.words)-1]
+	return m.End - len(last) + len(bare(last))
+}
+
 type token struct {
 	text       string
 	start, end int

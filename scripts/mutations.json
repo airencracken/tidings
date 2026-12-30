@@ -7310,5 +7310,197 @@
     "after": "",
     "package": "./internal/reader",
     "run": "^TestOneSubjectDoesNotFillTheDay$"
+  },
+  {
+    "name": "a shared surname is given to one person",
+    "file": "internal/names/story.go",
+    "before": "whole[w] = \"\"\n",
+    "after": "whole[w] = other\n",
+    "package": "./internal/names",
+    "run": "^TestSettleJoinsNames$"
+  },
+  {
+    "name": "any name can be shortened like a person's",
+    "file": "internal/names/story.go",
+    "before": "if len(words) < 2 || !isPerson(f, fixes) {",
+    "after": "if len(words) < 2 || fixes == nil && !isPerson(f, fixes) && len(words) > 9 {",
+    "package": "./internal/names",
+    "run": "^TestSettleJoinsNames$"
+  },
+  {
+    "name": "the net overrules a reader's fix",
+    "file": "internal/names/story.go",
+    "before": "if fix, ok := fixes[key]; ok && fix.SameAs == \"\" {",
+    "after": "if fix, ok := fixes[key]; ok && fix.SameAs != \"\" {",
+    "package": "./internal/names",
+    "run": "^TestFixesWin$"
+  },
+  {
+    "name": "holidays are in the news",
+    "file": "internal/names/story.go",
+    "before": "if holidays[key] || never[key] {",
+    "after": "if never[key] {",
+    "package": "./internal/names",
+    "run": "^TestFixesWin$"
+  },
+  {
+    "name": "parts of product names are names",
+    "file": "internal/names/story.go",
+    "before": "if holidays[key] || never[key] {",
+    "after": "if holidays[key] {",
+    "package": "./internal/names",
+    "run": "^TestFixesWin$"
+  },
+  {
+    "name": "the net overrules famous names",
+    "file": "internal/names/story.go",
+    "before": "if kind, ok := known[key]; ok {",
+    "after": "if kind, ok := known[key]; ok && kind == None {",
+    "package": "./internal/names",
+    "run": "^TestFixesWin$"
+  },
+  {
+    "name": "a missed name is found inside a longer word",
+    "file": "internal/names/story.go",
+    "before": "if !wordRune(before) && !wordRune(after) {",
+    "after": "if !wordRune(before) || !wordRune(after) {",
+    "package": "./internal/names",
+    "run": "^TestLocate$"
+  },
+  {
+    "name": "a fix teaches about its whole sentence",
+    "file": "internal/names/train.go",
+    "before": "if s.Only && ",
+    "after": "if !s.Only && ",
+    "package": "./internal/names",
+    "run": "^TestOnlyExamples$"
+  },
+  {
+    "name": "two spellings of a name order keep separate counts",
+    "file": "internal/reader/names.go",
+    "before": "other.Stories += n.Stories",
+    "after": "other.Stories += 0",
+    "package": "./internal/reader",
+    "run": "^TestJoinReversed$"
+  },
+  {
+    "name": "a corrected name is joined to its reverse",
+    "file": "internal/reader/names.go",
+    "before": "if fixed || cmp.Or(",
+    "after": "if fixed && other == nil || cmp.Or(",
+    "package": "./internal/reader",
+    "run": "^TestJoinReversed$"
+  },
+  {
+    "name": "one source puts a name in the news",
+    "file": "internal/reader/names.go",
+    "before": "if !show || n.Publishers < 2 ||",
+    "after": "if !show || n.Publishers < 1 ||",
+    "package": "./internal/reader",
+    "run": "^TestNewsNamesPage$"
+  },
+  {
+    "name": "the names page ignores what is usual",
+    "file": "internal/reader/names.go",
+    "before": "n.score = (float64(n.Stories) - usual) / math.Sqrt(usual+1) *",
+    "after": "n.score = float64(n.Stories) *",
+    "package": "./internal/reader",
+    "run": "^TestNewsNamesPutsTheUnusualFirst$"
+  },
+  {
+    "name": "a changed story keeps its old names",
+    "file": "internal/reader/names.go",
+    "before": "if ok && kept.sum == sum {",
+    "after": "if ok {",
+    "package": "./internal/reader",
+    "run": "^TestNameCache$"
+  },
+  {
+    "name": "a name can be the same as itself",
+    "file": "internal/reader/names.go",
+    "before": "if f.sameKey = names.Key(f.SameAs); f.sameKey == f.key {",
+    "after": "if f.sameKey = names.Key(f.SameAs); f.sameKey == \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestSameNames$"
+  },
+  {
+    "name": "a correction can close a loop",
+    "file": "internal/reader/names.go",
+    "before": "\t\tif f.sameKey == f.key {\n\t\t\treturn errNameSame",
+    "after": "\t\tif f.sameKey == \"\" {\n\t\t\treturn errNameSame",
+    "package": "./internal/reader",
+    "run": "^TestSameNames$"
+  },
+  {
+    "name": "earlier corrections keep pointing at a corrected name",
+    "file": "internal/reader/names.go",
+    "before": "WHERE user_id=? AND same_key=? AND key<>?`",
+    "after": "WHERE user_id=? AND same_key=? AND key<>? AND 0`",
+    "package": "./internal/reader",
+    "run": "^TestSameNames$"
+  },
+  {
+    "name": "words that are not in the story can be names",
+    "file": "internal/reader/names.go",
+    "before": "\t\treturn errNameMissing\n",
+    "after": "\t\treturn nil\n",
+    "package": "./internal/reader",
+    "run": "^TestNameFixRefusals$"
+  },
+  {
+    "name": "missed names have no limit",
+    "file": "internal/reader/names.go",
+    "before": "if total > maxNameFixes || f.missed && missed > maxMissedNames {",
+    "after": "if total > maxNameFixes {",
+    "package": "./internal/reader",
+    "run": "^TestNameFixLimits$"
+  },
+  {
+    "name": "corrections have no limit",
+    "file": "internal/reader/names.go",
+    "before": "if total > maxNameFixes || f.missed && missed > maxMissedNames {",
+    "after": "if f.missed && missed > maxMissedNames {",
+    "package": "./internal/reader",
+    "run": "^TestNameFixLimits$"
+  },
+  {
+    "name": "a member can undo another's correction",
+    "file": "internal/reader/names.go",
+    "before": "`DELETE FROM name_fixes WHERE id=? AND user_id=?`, id, current(r).User.ID)",
+    "after": "`DELETE FROM name_fixes WHERE id=? AND 0<>?`, id, current(r).User.ID)",
+    "package": "./internal/reader",
+    "run": "^TestNameFixesApplyAtOnce$"
+  },
+  {
+    "name": "the correction form can send members to another site",
+    "file": "internal/reader/names.go",
+    "before": "!strings.HasPrefix(target.Path, \"/names\") && !strings.HasPrefix(target.Path, \"/story/\")",
+    "after": "false",
+    "package": "./internal/reader",
+    "run": "^TestNameFixesApplyAtOnce$"
+  },
+  {
+    "name": "the download mislabels names that are the same",
+    "file": "internal/reader/names.go",
+    "before": "\t\t\trow.Kind = \"same\"\n",
+    "after": "\t\t\trow.Kind = \"none\"\n",
+    "package": "./internal/reader",
+    "run": "^TestDownloadNameFixes$"
+  },
+  {
+    "name": "another member's stories decide a name's kind",
+    "file": "internal/reader/names.go",
+    "before": "\tkept, ok := c.uses[uid]\n",
+    "after": "\tkept, ok := c.uses[max(uid, 3)]\n",
+    "package": "./internal/reader",
+    "run": "^TestStoryNamesUseOtherStories$"
+  },
+  {
+    "name": "a name's place is guessed from its length",
+    "file": "internal/names/story.go",
+    "before": "End: m.nameEnd()}",
+    "after": "End: m.Start + len(m.Name)}",
+    "package": "./internal/names",
+    "run": "^TestInStoryOffsets$"
   }
 ]

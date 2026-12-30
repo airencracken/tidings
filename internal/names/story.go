@@ -98,7 +98,7 @@ func (n *Net) InStory(text string) []Found {
 		if !ok {
 			i = len(out)
 			at[key] = i
-			out = append(out, Found{Key: key, Name: m.Name, Start: m.Start, End: m.Start + len(m.Name)})
+			out = append(out, Found{Key: key, Name: m.Name, Start: m.Start, End: m.nameEnd()})
 		}
 		out[i].Uses = append(out[i].Uses, n.Judge(m))
 	}
@@ -226,6 +226,8 @@ func wordRune(r rune) bool {
 // Around cuts the sentence that holds text[start:end], at most limit bytes
 // long, and moves the offsets to match.
 func Around(text string, start, end, limit int) (sentence string, from, to int) {
+	start = max(0, min(start, len(text)))
+	end = max(start, min(end, len(text)))
 	a, b := start, end
 	for a > 0 && start-a < limit/2 && !stops(text, a) {
 		_, size := utf8.DecodeLastRuneInString(text[:a])

@@ -94,6 +94,7 @@ func TestNewsNamesPutsTheUnusualFirst(t *testing.T) {
 	for i := range 12 {
 		nameStory(t, h.store, feed, fmt.Sprintf("old rain %d", i), "Heavy rain is expected in Osaka and nearby towns on Tuesday.", time.Now().AddDate(0, 0, -9-i))
 	}
+	nameStory(t, h.store, feed, "rain again", "Heavy rain is expected in Osaka and nearby towns on Tuesday.", time.Now().Add(-4*time.Hour))
 	page := shelfTitles(t, h, 2, "/names")
 	osaka, nintendo := strings.Index(page, ">Osaka</a>"), strings.Index(page, ">Nintendo</a>")
 	if nintendo < 0 || osaka < nintendo || !strings.Contains(page, "usually none") || !strings.Contains(page, "usually about 6") {
@@ -339,8 +340,7 @@ func TestStoryNamesUseOtherStories(t *testing.T) {
 	if page := shelfTitles(t, h, 2, path); strings.Contains(page, ">Quillby</a> <small>Person") {
 		t.Error("another member's stories were used")
 	}
-	h.app.nameCache.running.Lock() // wait for the background reading
-	h.app.nameCache.running.Unlock()
+	h.app.wg.Wait()
 	if h.app.nameCache.uses[2].uses["united states"] != nil || len(h.app.nameCache.uses[2].uses) == 0 {
 		t.Error("opening a story did not read the recent ones")
 	}

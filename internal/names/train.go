@@ -101,7 +101,7 @@ func (n *Net) Examples(sentences []Marked) []Example {
 // settle decides what a mention is from the marks. ok is false when they
 // disagree about where the name ends or are unsure.
 func settle(m Mention, marks []Mark) (kind Kind, weight float32, ok bool) {
-	end := m.Start + len(m.Name)
+	end := m.nameEnd()
 	for _, mark := range marks {
 		if mark.End <= m.Start || mark.Start >= m.End {
 			continue

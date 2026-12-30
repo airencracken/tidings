@@ -23,3 +23,14 @@ No member's reading was used to train it.
 On Stanford's hand-marked
 [Worldwide English Newswire](https://github.com/stanfordnlp/en-worldwide-newswire),
 which it was not trained on, 77% of 38,000 mentions come out exactly right.
+
+## Training it again
+
+Corrections downloaded from **Review names** go last. The other files hold
+`[sentence, [[start, end, kind, how sure], ...]]` rows:
+
+    go run ./scripts/names train -out internal/names/net.bin.gz marked.json tidings-names.jsonl
+    go run ./scripts/names check marked-by-hand.json
+
+Corrections alone are too few to train from. Always check the new net on
+sentences it has not seen before replacing the old one.

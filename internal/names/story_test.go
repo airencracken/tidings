@@ -120,3 +120,28 @@ func TestOnlyExamples(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// The words of a name can stand closer or further apart than one space, so
+// its place in the text is not the length of its name.
+func TestInStoryOffsets(t *testing.T) {
+	t.Parallel()
+	net := taught()
+	for text, want := range map[string]string{
+		"shares of Zentrix &Harmon": "Zentrix &Harmon", "shares of Zentrix&Harmon": "Zentrix&Harmon",
+		"shares of Zentrix \n  Harmon’s fell": "Zentrix \n  Harmon", "shares of Zentrix's": "Zentrix",
+	} {
+		found := net.InStory(text)
+		if len(found) != 1 || text[found[0].Start:found[0].End] != want {
+			t.Errorf("%q: %+v", text, found)
+			continue
+		}
+		if got, a, b := Around(text, found[0].Start, found[0].End, 400); got[a:b] != want {
+			t.Errorf("%q: %q", text, got[a:b])
+		}
+	}
+	for _, at := range [][2]int{{-5, 99}, {99, 200}, {3, 1}} {
+		if got, a, b := Around("Sega", at[0], at[1], 400); a < 0 || b < a || b > len(got) {
+			t.Errorf("%v: %q %d %d", at, got, a, b)
+		}
+	}
+}

@@ -374,6 +374,24 @@ Open **Layout** on the reading table to choose Standard, Wide or Full width.
 Page width follows your account. Story spacing stays with this browser,
 and open articles keep their own reading width.
 
+## Who's in the news
+
+**Who's in the news** lists the people, organizations, places and things that
+two or more of your sources wrote about in the last day or week. Names that
+come up more than usual come first. Each links to its stories, and you can
+add it to your interests. Every story also shows **Who's in it**.
+
+Tidings finds names with a small neural network and a few rules. Both are
+part of the program and run on your server, so no story is sent anywhere. They
+read English, and they make mistakes. Under **Correct names** you can say what
+a name is, that it isn't one, or that it's the same as another. You can also
+add one that was missed. Corrections apply to all your stories at once, and
+only for you.
+
+**Review names** shows the names Tidings is least sure of and every correction
+you made. You can undo them, or download them to
+[train the network again](internal/names/README.md).
+
 ## Link radar
 
 Open **Link radar** from the reading shelves for the articles your sources

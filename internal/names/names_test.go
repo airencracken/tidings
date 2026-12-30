@@ -69,7 +69,7 @@ func checkMentions(t *testing.T, text string) {
 	t.Helper()
 	last := 0
 	for _, m := range Find(text, common) {
-		if m.Start < last || m.End <= m.Start || m.End > len(text) || m.Name == "" {
+		if m.Start < last || m.End <= m.Start || m.End > len(text) || m.nameEnd() <= m.Start || m.nameEnd() > m.End || m.Name == "" {
 			t.Fatalf("%q gave %+v", text, m)
 		}
 		if utf8.ValidString(text) && !utf8.ValidString(text[m.Start:m.End]) {
