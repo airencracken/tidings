@@ -753,3 +753,15 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .fetch-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 .fetch-help dt { font-weight: 600; }
 .fetch-help dd { margin: 0; color: var(--muted); }
+.names-filter { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.story-names { margin-block-start: 2rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--line); }
+.story-names h2 { font-size: 1.15rem; }
+.name-list { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; }
+.name-list small, .name-review small { color: var(--muted); }
+.name-correct { margin-block-start: 12px; }
+.name-correct summary { width: fit-content; min-height: 24px; color: var(--muted); font-size: .88rem; cursor: pointer; }
+.name-fix { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-block: 10px; }
+.name-fix label { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.name-review { margin: 0; padding: 0; list-style: none; }
+.name-review li { padding-block: 14px; border-block-start: 1px solid var(--line); overflow-wrap: anywhere; }
+.name-review p { margin: 6px 0; }

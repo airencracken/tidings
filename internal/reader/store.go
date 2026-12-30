@@ -104,7 +104,10 @@ var migrationV32 string
 //go:embed migration_v33.sql
 var migrationV33 string
 
-const currentSchema = 33
+//go:embed migration_v34.sql
+var migrationV34 string
+
+const currentSchema = 34
 
 type addedColumn struct{ name, definition string }
 
@@ -518,6 +521,10 @@ END;`)
 	}
 	if err == nil && version < 33 {
 		_, err = tx.Exec(migrationV33)
+	}
+	// Schema 34 adds what members say about names.
+	if err == nil && version < 34 {
+		_, err = tx.Exec(migrationV34)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

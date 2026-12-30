@@ -5,6 +5,7 @@ package names
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -13,6 +14,9 @@ import (
 type Marked struct {
 	Text  string
 	Names []Mark
+	// Only means nothing is known about the other names in the sentence, as
+	// when a reader fixed a single one.
+	Only bool
 }
 
 // Mark is a name at byte offsets in the sentence.
@@ -80,6 +84,9 @@ func (n *Net) Examples(sentences []Marked) []Example {
 	var out []Example
 	for _, s := range sentences {
 		for _, m := range Find(s.Text, n.Commonness) {
+			if s.Only && !slices.ContainsFunc(s.Names, func(mark Mark) bool { return mark.Start < m.End && mark.End > m.Start }) {
+				continue
+			}
 			kind, weight, ok := settle(m, s.Names)
 			if !ok {
 				continue

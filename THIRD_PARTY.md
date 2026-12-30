@@ -13,6 +13,9 @@ runtime dependencies are:
 | Gofrs flock | Instance and command file locks | BSD-3-Clause |
 | Modernc SQLite | SQLite without cgo | BSD-3-Clause; SQLite public domain |
 | [Few-NERD](https://ningding97.github.io/fewnerd/) | Marked sentences that trained `internal/names/net.bin.gz` | CC BY-SA 4.0 |
+| [CrossNER](https://github.com/zliucr/CrossNER) | The same | MIT |
+| [WNUT 2017](https://github.com/leondz/emerging_entities_17) | The same | CC BY 4.0 |
+| [FiNERweb](https://huggingface.co/datasets/whoisjones/fiNERweb) | The same | MIT |
 
 Playwright (Apache-2.0) is a development dependency for browser checks, pinned
 in `scripts/browser/package-lock.json`. Nothing from it is served to readers.

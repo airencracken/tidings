@@ -1,0 +1,71 @@
+{{define "name-kinds"}}{{if not .}}<option value="">Choose…</option>{{end}}<option value="person" {{if eq . "person"}}selected{{end}}>A person</option><option value="organization" {{if eq . "organization"}}selected{{end}}>An organization</option><option value="place" {{if eq . "place"}}selected{{end}}>A place</option><option value="thing" {{if eq . "thing"}}selected{{end}}>A thing</option>{{end}}
+
+{{define "name-fix"}}<form method="post" action="/names/fix" class="name-fix">
+  <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><input type="hidden" name="entry" value="{{.Entry}}"><input type="hidden" name="name" value="{{.Name}}">
+  <label>{{.Name}} is <select name="kind">{{template "name-kinds" .Kind}}<option value="none">Not a name</option></select></label>
+  <label>or the same as <input name="same_as" maxlength="100" list="known-names" placeholder="Another name"></label>
+  <button class="button secondary small" aria-label="Save correction for {{.Name}}">Save</button>
+</form>{{end}}
+
+{{define "names"}}
+{{$v := .Names}}{{$p := .}}
+<div class="page-heading"><h1>Who’s in the news</h1><a href="/names/review">Review names</a></div>
+<section class="paper finder-search">
+  <form method="get" action="/names">
+    <div class="finder-row names-filter">
+      <label>Show <select name="kind"><option value="">Everything</option><option value="person" {{if eq $v.Kind "person"}}selected{{end}}>People</option><option value="organization" {{if eq $v.Kind "organization"}}selected{{end}}>Organizations</option><option value="place" {{if eq $v.Kind "place"}}selected{{end}}>Places</option><option value="thing" {{if eq $v.Kind "thing"}}selected{{end}}>Things</option></select></label>
+      <label>Published in <select name="days"><option value="1" {{if eq $v.Days "1"}}selected{{end}}>Last 24 hours</option><option value="7" {{if eq $v.Days "7"}}selected{{end}}>Last week</option></select></label>
+      <label>First <select name="order"><option value="new">More than usual</option><option value="most" {{if eq $v.Order "most"}}selected{{end}}>Most mentioned</option></select></label>
+      <button>Show</button>
+    </div>
+  </form>
+</section>
+<p class="field-help">Names in two or more of your sources, from {{$v.Scanned}} recent stories. Tidings finds them on this server and makes mistakes, so correct any that are wrong.{{if and $v.Short (eq $v.Order "new")}} There is not enough history yet to see what is unusual, so the most mentioned come first.{{end}}</p>
+<datalist id="known-names">{{range $v.Results}}<option value="{{.Name}}"></option>{{end}}</datalist>
+{{range $v.Results}}
+<article class="paper radar-item name-item">
+  <div>
+    <small>{{if .Kind}}{{template "name-kind" .Kind}} · {{end}}{{.Publishers}} sources · {{.Stories}} {{if eq .Stories 1}}story{{else}}stories{{end}}{{if not $v.Short}} · usually {{if .Usual}}about {{.Usual}}{{else}}none{{end}}{{end}}</small>
+    <h2><a href="/?view=search&amp;q={{.Name}}">{{.Name}}</a></h2>
+    {{range .Sources}}<div class="radar-via">{{.Publisher}} · <a href="/story/{{.ID}}">{{.Story}}</a> · <time datetime="{{isoDate .Published}}">{{date .Published}}</time></div>{{end}}
+    <details class="name-correct"><summary>Correct this name</summary>{{template "name-fix" (nameForm $p.CSRF $p.ReturnTo .)}}</details>
+  </div>
+  {{if .Interest}}<span class="field-help">In your interests</span>{{else}}<form method="post" action="/interests"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="return_to" value="{{$p.ReturnTo}}"><input type="hidden" name="interest" value="{{.Name}}"><button class="button secondary small" aria-label="Add {{.Name}} to your interests">Add to interests</button></form>{{end}}
+</article>
+{{else}}
+<section class="paper finder-search"><h2>No names yet</h2><p>A name shows up here once two of your sources mention it. Try the last week, or everything.</p><a href="/names">Show the last week</a></section>
+{{end}}
+{{end}}
+
+{{define "name-kind"}}{{if eq . "person"}}Person{{else if eq . "organization"}}Organization{{else if eq . "place"}}Place{{else}}Thing{{end}}{{end}}
+
+{{define "story-names"}}<section class="story-names" id="names" aria-labelledby="names-title">
+<h2 id="names-title">Who’s in it</h2>
+{{if .StoryNames}}<ul class="name-list">{{range .StoryNames}}<li><a href="/?view=search&amp;q={{.Name}}">{{.Name}}</a>{{if .Kind}} <small>{{template "name-kind" .Kind}}</small>{{end}}</li>{{end}}</ul>{{else}}<p class="field-help">Tidings found no names in this story.</p>{{end}}
+<details class="name-correct" data-name-fixes><summary>Correct names</summary>
+<datalist id="known-names">{{range .StoryNames}}<option value="{{.Name}}"></option>{{end}}</datalist>
+{{range .StoryNames}}{{template "name-fix" (nameForm $.CSRF $.ReturnTo .)}}{{end}}
+<form method="post" action="/names/fix" class="name-fix">
+  <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><input type="hidden" name="entry" value="{{.Story.ID}}">
+  <label>Missed name <input name="name" maxlength="100" required data-missed-name placeholder="Exactly as written"></label>
+  <label>is <select name="kind">{{template "name-kinds" ""}}</select></label>
+  <button class="button secondary small">Add name</button>
+</form>
+<p class="field-help">Select words in the story before opening this to fill in a missed name. Corrections apply to all your stories. <a href="/names/review">Review them</a></p>
+</details>
+</section>{{end}}
+
+{{define "names-review"}}
+{{$v := .Names}}{{$p := .}}
+<div class="page-heading"><h1>Review names</h1><a href="/names">Who’s in the news</a></div>
+<section class="paper" id="unsure"><h2>Names Tidings is unsure of</h2>
+{{if $v.Unsure}}<p>From your last week of stories. Correct any you like and leave the rest.</p>
+<datalist id="known-names">{{range $v.Unsure}}<option value="{{.Name}}"></option>{{end}}</datalist>
+<ul class="name-review">{{range $v.Unsure}}<li><strong>{{.Name}}</strong> <small>{{if .Hidden}}Left out{{else if .Kind}}Shown as: {{template "name-kind" .Kind}}{{else}}Shown without a kind{{end}} · {{.Stories}} stories</small><p>{{.Sentence}} <a href="/story/{{.Entry}}">Open story<span class="sr-only"> with {{.Name}}</span></a></p>{{template "name-fix" (nameForm $p.CSRF $p.ReturnTo .)}}</li>{{end}}</ul>
+{{else}}<p>Nothing to look at right now.</p>{{end}}</section>
+<section class="paper" id="corrections"><h2>Your corrections</h2>
+{{if $v.Fixes}}<p>They apply to your stories only. The download holds each correction with the sentence you saw it in, ready to train the names net. Tidings sends it nowhere.</p>
+<p><a class="button secondary" href="/names/fixes.jsonl" download hx-boost="false">Download {{len $v.Fixes}} {{if eq (len $v.Fixes) 1}}correction{{else}}corrections{{end}}</a></p>
+<ul class="name-review">{{range $v.Fixes}}<li><strong>{{.Name}}</strong> {{if .SameAs}}is the same as <strong>{{.SameAs}}</strong>{{else if eq .Kind "none"}}is not a name{{else}}<small>{{template "name-kind" .Kind}}</small>{{end}}{{if .Marked}}<p>{{.Before}}<mark>{{.Marked}}</mark>{{.After}}</p>{{end}}<form method="post" action="/names/fixes/{{.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="text-button" aria-label="Undo correction for {{.Name}}">Undo</button></form></li>{{end}}</ul>
+{{else}}<p>None yet. You can correct names on any story, on <a href="/names">Who’s in the news</a>, or above.</p>{{end}}</section>
+{{end}}

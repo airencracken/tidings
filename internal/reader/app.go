@@ -92,6 +92,7 @@ type App struct {
 	refreshCurrentForce bool
 	refreshNextCheck    time.Time
 	profileCache        profileCache
+	nameCache           nameCache
 	frontRunning        sync.Mutex
 	// frontPosted is when the open days' Hacker News stories were posted, by
 	// key. It is only used to see what is climbing, so a restart may lose it.
@@ -116,6 +117,8 @@ type page struct {
 	SourceSite       string
 	SavePage         savePageView
 	Radar            radarView
+	Names            namesView
+	StoryNames       []newsName
 	FrontPages       frontPagesView
 	FrontPagesOn     bool
 	FrontStatus      frontStatus
@@ -295,6 +298,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		},
 		"excerpt":    cardExcerpt,
 		"heroInBody": storyHeroInBody,
+		"nameForm":   newNameForm,
 		"host": func(s string) string {
 			u, _ := url.Parse(s)
 			if u == nil {
@@ -578,6 +582,11 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /account/suggestions", a.saveSuggestions)
 	a.mux.HandleFunc("GET /discover", a.findSources)
 	a.mux.HandleFunc("GET /radar", a.radar)
+	a.mux.HandleFunc("GET /names", a.newsNames)
+	a.mux.HandleFunc("GET /names/review", a.reviewNames)
+	a.mux.HandleFunc("GET /names/fixes.jsonl", a.downloadNameFixes)
+	a.mux.HandleFunc("POST /names/fix", a.fixName)
+	a.mux.HandleFunc("POST /names/fixes/{id}/remove", a.removeNameFix)
 	a.mux.HandleFunc("POST /discover/compare", a.compareSources)
 	a.mux.HandleFunc("POST /discover/follow", a.followFindings)
 	a.mux.HandleFunc("POST /discover/blogroll", a.sitesTheyRead)
@@ -1145,6 +1154,10 @@ func (a *App) renderStory(w http.ResponseWriter, r *http.Request, e Entry, statu
 	}
 	p.ArticleHTML, p.Highlights = markHighlights(string(renderArticle(e, images)), highlights)
 	if p.ShareLink, err = a.shareLinkPanel(r.Context(), r, e, highlights, adjust); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if p.StoryNames, err = a.storyNames(r, e); err != nil {
 		a.fail(w, r, err)
 		return
 	}
