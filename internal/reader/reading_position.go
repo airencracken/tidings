@@ -99,7 +99,10 @@ func shelfPageBack(raw string) *url.URL {
 
 // backLabel names a story's return destination for its breadcrumb.
 func backLabel(raw string) string {
-	if followingBack(raw) != nil {
+	if u := followingBack(raw); u != nil {
+		if strings.HasPrefix(u.Path, "/following/names/") {
+			return "the name you follow"
+		}
 		return "followed story"
 	}
 	if u := shelfPageBack(raw); u != nil {

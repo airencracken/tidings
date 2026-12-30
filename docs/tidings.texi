@@ -74,6 +74,8 @@ To keep stories unread until you mark them, turn off Mark a story read when I re
 Open a story and choose More, then Follow updates, to watch for related coverage for two weeks.
 Open Following to see possible follow-ups, hide matches, stop following, or renew.
 
+You can also follow a person, organization, place or thing. Choose Follow a name on a story, Follow in Who's in the news, or type a name under Following. Its page shows the last 30 days of stories about it from your sources, then those that only mention it. Your name corrections apply. Follows are private to you and last until you stop them.
+
 @node Reading packs
 @chapter Reading packs
 

@@ -1,5 +1,13 @@
 {{define "following"}}
-<section class="page-heading"><h1>Followed stories</h1></section>
+<section class="page-heading"><h1>Following</h1></section>
+<section class="following-names" aria-labelledby="following-names-title"><h2 id="following-names-title">People, places and things</h2>
+<form method="post" action="/names/follow" class="follow-name"><input type="hidden" name="csrf" value="{{.CSRF}}"><label>Name <input name="name" maxlength="100" required placeholder="A person, company, place or thing"></label><button class="button secondary">Follow</button></form>
+{{if .FollowedNames}}<ul class="following-list">{{range .FollowedNames}}<li class="paper"><div>
+  <h3><a href="/following/names/{{.ID}}">{{.Name}}</a></h3>
+  <p>{{if .Unread}}{{.Unread}} unread {{if eq .Unread 1}}story{{else}}stories{{end}}{{else if or .About .Mentions}}Nothing unread{{else}}No stories in the last 30 days{{end}}{{if .About}} · {{with index .About 0}}Latest: {{.Story}}{{end}}{{end}}</p>
+</div></li>{{end}}</ul>{{else}}<p class="paper empty-state">Follow a name here or from <a href="/names">Who’s in the news</a> to keep its stories in one place.</p>{{end}}
+</section>
+<h2>Stories</h2>
 {{if .Following}}<ul class="following-list">
   {{range .Following}}<li class="paper">
     <div>{{if .Available}}<h2><a href="/following/{{.ID}}">{{.Title}}</a></h2>
@@ -9,6 +17,21 @@
   </li>{{end}}
 </ul>{{else}}<p class="paper empty-state">Open a story and choose <strong>Follow updates</strong> to keep watching it for two weeks.</p>{{end}}
 {{end}}
+
+{{define "followed-name"}}{{$p := .}}{{with index .FollowedNames 0}}{{$return := printf "/following/names/%d" .ID}}
+<p><a href="/following">Everything you follow</a></p>
+<section class="page-heading following-heading">
+  <div><h1>{{.Name}}</h1><p>From your sources in the last 30 days{{if .Unread}} · {{.Unread}} unread{{end}}</p></div>
+  <form method="post" action="/following/names/{{.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button type="submit" class="button secondary">Stop following</button></form>
+</section>
+{{if .About}}<ol class="following-list">{{range .About}}<li class="paper"><div>
+  <p class="eyebrow">{{if .Read}}Read{{else}}Unread{{end}}</p>
+  <h2><a href="{{storyLocation .ID "" $return}}">{{.Story}}</a></h2>
+  <p>{{.Publisher}} · {{date .Published}}</p></div></li>{{end}}</ol>
+{{else}}<p class="paper empty-state">{{if .Mentions}}No recent story is mainly about {{.Name}}.{{else}}No stories yet. New ones from your sources will show up here.{{end}}</p>{{end}}
+{{if .Mentions}}<details class="paper name-mentions"{{if not .About}} open{{end}}><summary>Mentioned in {{len .Mentions}} other {{if eq (len .Mentions) 1}}story{{else}}stories{{end}}</summary>
+<ul>{{range .Mentions}}<li><a href="{{storyLocation .ID "" $return}}">{{.Story}}</a> <small>{{.Publisher}} · {{date .Published}}</small></li>{{end}}</ul></details>{{end}}
+{{end}}{{end}}
 
 {{define "following-detail"}}
 <p><a href="/following">All followed stories</a></p>

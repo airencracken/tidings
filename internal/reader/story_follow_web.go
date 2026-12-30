@@ -25,7 +25,15 @@ func (a *App) followingIndex(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	a.render(w, r, page{Kind: "following", Title: "Followed stories", Following: stories}, http.StatusOK)
+	follows, err := a.Store.followedNames(r.Context(), current(r).User.ID)
+	if err == nil {
+		err = a.fillFollowedNames(r.Context(), current(r).User.ID, follows, time.Now())
+	}
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.render(w, r, page{Kind: "following", Title: "Following", Following: stories, FollowedNames: follows}, http.StatusOK)
 }
 
 func (a *App) followingDetail(w http.ResponseWriter, r *http.Request) {
@@ -114,8 +122,12 @@ func followingBack(raw string) *url.URL {
 		return nil
 	}
 	if segment, ok := strings.CutPrefix(u.Path, "/following/"); ok {
+		path := followingPath
+		if name, ok := strings.CutPrefix(segment, "names/"); ok {
+			segment, path = name, followedNamePath
+		}
 		id, err := strconv.ParseInt(segment, 10, 64)
-		if err == nil && id > 0 && followingPath(id) == u.Path {
+		if err == nil && id > 0 && path(id) == u.Path {
 			return u
 		}
 	}

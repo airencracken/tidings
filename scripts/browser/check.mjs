@@ -409,6 +409,14 @@ db.commit()
   await act(page.getByRole('link',{name:'View followed story',exact:true}), 'click');
   await act(page.getByRole('button',{name:'Stop following',exact:true}), 'click');
   await page.getByText('Open a story and choose',{exact:false}).waitFor();
+  await page.getByRole('textbox',{name:'Name',exact:true}).fill('Wren Institute');
+  await act(page.getByRole('button',{name:'Follow',exact:true}), 'click');
+  await page.waitForURL(/\/following\/names\/\d+$/);
+  await page.getByRole('heading',{name:'Wren Institute',exact:true}).waitFor();
+  await page.getByRole('link',{name:'Everything you follow',exact:true}).click();
+  await act(page.getByRole('link',{name:'Wren Institute',exact:true}), 'click');
+  await act(page.getByRole('button',{name:'Stop following',exact:true}), 'click');
+  await page.getByText('Follow a name here',{exact:false}).waitFor();
   await page.goto(storyBeforeFollowing);
   await act(page.getByRole('button',{name:'Mark read and return',exact:true}), 'click');
   assert.equal(new URL(page.url()).searchParams.get('view'),'saved');
@@ -924,7 +932,7 @@ db.commit()
     await act(page.getByLabel('Color theme',{exact:true}), 'selectOption', theme);
     for(const width of [375,768,1024,1440]) {
       await page.setViewportSize({width,height:1000});
-      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights','/listening','/reading?days=90','/sources/fetching','/source/1','/names?days=7','/names/review']) {
+      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights','/listening','/reading?days=90','/sources/fetching','/source/1','/names?days=7','/names/review','/following']) {
         await page.goto(origin+route);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1),`${route} overflows at ${width} in ${theme}`);
         if(screenshotDir && route==='/account/invitations' && [375,1440].includes(width))await page.screenshot({path:path.join(screenshotDir,`invitations-${theme}-${width}.png`),fullPage:true});

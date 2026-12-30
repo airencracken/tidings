@@ -7702,5 +7702,117 @@
     "after": "return owned[strings.ToLower(w)] }",
     "package": "./internal/names",
     "run": "^TestNamesThatEndLikeAPossessive$"
+  },
+  {
+    "name": "a followed name can be removed by anyone",
+    "file": "internal/reader/followed_names.go",
+    "before": "`DELETE FROM followed_names WHERE id=? AND user_id=?`",
+    "after": "`DELETE FROM followed_names WHERE id=? AND 0<>?`",
+    "package": "./internal/reader",
+    "run": "^TestFollowedNamesArePrivate$"
+  },
+  {
+    "name": "followed names of every member are listed",
+    "file": "internal/reader/followed_names.go",
+    "before": "FROM followed_names WHERE user_id=? ORDER BY",
+    "after": "FROM followed_names WHERE 0<>? ORDER BY",
+    "package": "./internal/reader",
+    "run": "^TestFollowedNamesArePrivate$"
+  },
+  {
+    "name": "the follow limit counts every member",
+    "file": "internal/reader/followed_names.go",
+    "before": "SELECT count(*) FROM followed_names WHERE user_id=?",
+    "after": "SELECT count(*) FROM followed_names WHERE 0<>?",
+    "package": "./internal/reader",
+    "run": "^TestFollowNameLimit$"
+  },
+  {
+    "name": "one follow too many",
+    "file": "internal/reader/followed_names.go",
+    "before": "if count >= maxFollowedNames {",
+    "after": "if count > maxFollowedNames {",
+    "package": "./internal/reader",
+    "run": "^TestFollowNameLimit$"
+  },
+  {
+    "name": "following ignores a same-as correction",
+    "file": "internal/reader/followed_names.go",
+    "before": "\t\tkey, name = sameKey, sameAs\n",
+    "after": "\t\t_, _ = sameKey, sameAs\n",
+    "package": "./internal/reader",
+    "run": "^TestFollowedNameHonorsCorrections$"
+  },
+  {
+    "name": "an old follow ignores a later same-as",
+    "file": "internal/reader/followed_names.go",
+    "before": "\t\tkey = names.Key(fix.SameAs)\n",
+    "after": "\t\t_ = key\n",
+    "package": "./internal/reader",
+    "run": "^TestFollowedNameHonorsCorrections$"
+  },
+  {
+    "name": "words marked as no name keep their stories",
+    "file": "internal/reader/followed_names.go",
+    "before": "} else if fixed && fix.Kind == names.None {",
+    "after": "} else if fixed && fix.Kind == names.None && false {",
+    "package": "./internal/reader",
+    "run": "^TestFollowedNameHonorsCorrections$"
+  },
+  {
+    "name": "read stories count as unread",
+    "file": "internal/reader/followed_names.go",
+    "before": "\t\t\tif !row.Read {\n",
+    "after": "\t\t\tif true {\n",
+    "package": "./internal/reader",
+    "run": "^TestFillFollowedName$"
+  },
+  {
+    "name": "a headline alone makes a story about a name",
+    "file": "internal/reader/followed_names.go",
+    "before": "count >= aboutName || has && inHeadline",
+    "after": "count >= aboutName || inHeadline",
+    "package": "./internal/reader",
+    "run": "^TestFillFollowedName$"
+  },
+  {
+    "name": "joined names are not found",
+    "file": "internal/reader/followed_names.go",
+    "before": "if slices.Contains(n.also, key) {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestFillFollowedName$"
+  },
+  {
+    "name": "follows of joined names are not marked",
+    "file": "internal/reader/followed_names.go",
+    "before": "id = cmp.Or(id, follows[key])",
+    "after": "_ = key",
+    "package": "./internal/reader",
+    "run": "^TestFillFollowedName$"
+  },
+  {
+    "name": "a followed name shows any number of stories",
+    "file": "internal/reader/followed_names.go",
+    "before": "if len(f.About) < maxFollowedNameStories {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestFillFollowedName$"
+  },
+  {
+    "name": "joining names loses their keys",
+    "file": "internal/reader/names.go",
+    "before": "\tn.also = append(append(n.also, o.key), o.also...)\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestJoinKeepsKeysAndAbout$"
+  },
+  {
+    "name": "joining names loses what is about them",
+    "file": "internal/reader/names.go",
+    "before": "\tmaps.Copy(n.about, o.about)\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestJoinKeepsKeysAndAbout$"
   }
 ]

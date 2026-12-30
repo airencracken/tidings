@@ -435,6 +435,14 @@ html[data-page-width="wide"] .reading-paper, html[data-page-width="full"] .readi
 .following-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .6rem 1.25rem; }
 .following-list h2 { margin-block: .2rem; font-size: 1.15rem; overflow-wrap: anywhere; }
 .following-list p { margin-block: .25rem; }
+.following-list h3 { margin-block: .2rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+.following-names { margin-block-end: 2rem; }
+.follow-name { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-block-end: 1rem; }
+.follow-name label { flex: 0 1 24rem; margin: 0; }
+.name-mentions { margin-block-start: 1rem; }
+.name-mentions summary { cursor: pointer; }
+.name-mentions li { overflow-wrap: anywhere; }
+.name-mentions small { color: var(--muted); }
 .story-more > div { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
 .story-more[open] { flex-basis: 100%; }
 

@@ -37,7 +37,8 @@
     <span class="news-name-why">{{.Why}}</span></summary>
   <p class="field-help">{{.Publishers}} sources, {{.Stories}} {{if eq .Stories 1}}story{{else}}stories{{end}}{{if not $p.Names.Short}}. Usually {{if .Usual}}about {{.Usual}}{{else}}none{{end}}{{end}}.{{if .With}} Comes up with {{range $i, $w := .With}}{{if $i}}, {{end}}<a href="/?view=search&amp;q={{$w}}">{{$w}}</a>{{end}}.{{end}}</p>
   <ul>{{range .Sources}}<li><a href="/story/{{.ID}}">{{.Story}}</a> <small>{{.Publisher}} · <time datetime="{{isoDate .Published}}">{{date .Published}}</time></small></li>{{end}}</ul>
-  <div class="news-name-actions"><a href="/?view=search&amp;q={{.Name}}">All stories<span class="sr-only"> with {{.Name}}</span></a>
+  <div class="news-name-actions">{{if .Follow}}<a href="/following/names/{{.Follow}}">Following<span class="sr-only"> {{.Name}}</span></a>{{else}}<form method="post" action="/names/follow"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="name" value="{{.Name}}"><button class="text-button" aria-label="Follow {{.Name}}">Follow</button></form>{{end}}
+  <a href="/?view=search&amp;q={{.Name}}">All stories<span class="sr-only"> with {{.Name}}</span></a>
   {{if .Interest}}<span class="field-help">In your interests</span>{{else}}<form method="post" action="/interests"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="return_to" value="{{$p.ReturnTo}}"><input type="hidden" name="interest" value="{{.Name}}"><button class="text-button" aria-label="Add {{.Name}} to your interests">Add to interests</button></form>{{end}}</div>
   <details class="name-correct"><summary>Correct this name</summary>{{template "name-fix" (nameForm $p.CSRF $p.ReturnTo .)}}</details>
 </details>
@@ -48,7 +49,8 @@
 {{define "story-names"}}<section class="story-names" id="names" aria-labelledby="names-title">
 <h2 id="names-title">{{if and .StoryNames (not (index .StoryNames 0).Who)}}What’s in it{{else}}Who’s in it{{end}}</h2>
 {{if .StoryNames}}<ul class="name-list">{{range $i, $n := .StoryNames}}{{with $n}}{{if lastWho $.StoryNames $i}}</ul><h3 class="names-part">Things and places</h3><ul class="name-list">{{end}}<li><a href="/?view=search&amp;q={{.Name}}">{{.Name}}</a>{{if .Kind}} <small>{{template "name-kind" .Kind}}</small>{{end}}</li>{{end}}{{end}}</ul>{{else}}<p class="field-help">Tidings found no names in this story.</p>{{end}}
-<details class="name-correct" data-name-fixes><summary>Correct names</summary>
+{{if .StoryNames}}<details class="name-correct"><summary>Follow a name</summary><ul class="name-list name-follows">{{range .StoryNames}}<li>{{if .Follow}}<a href="/following/names/{{.Follow}}">Following {{.Name}}</a>{{else}}<form method="post" action="/names/follow"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}"><button class="text-button">Follow {{.Name}}</button></form>{{end}}</li>{{end}}</ul></details>
+{{end}}<details class="name-correct" data-name-fixes><summary>Correct names</summary>
 <datalist id="known-names">{{range .StoryNames}}<option value="{{.Name}}"></option>{{end}}</datalist>
 {{range .StoryNames}}{{template "name-fix" (nameForm $.CSRF $.ReturnTo .)}}{{end}}
 <form method="post" action="/names/fix" class="name-fix">

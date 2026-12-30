@@ -89,8 +89,13 @@ type newsName struct {
 	// Bars are the stories on each of the last days, today last.
 	Bars []nameBar
 	// With are the other names on the page it shares most stories with.
-	With       []string
-	stories    map[int64]bool
+	With []string
+	// stories are those with the name, and about those about it.
+	stories, about map[int64]bool
+	// also are the keys of other names counted with this one.
+	also []string
+	// Follow is the member's follow of the name, or 0.
+	Follow     int64
 	perDay     [nameBars]int
 	Entry      int64
 	Sentence   string
@@ -237,6 +242,7 @@ func fixesByKey(all []nameFix) map[string]names.Fix {
 type namedStory struct {
 	mention
 	text, domain string
+	read         bool
 }
 
 // namedStories are the member's recent stories, under the same visibility,
@@ -244,7 +250,7 @@ type namedStory struct {
 // free again before any story is read for names.
 func (s *Store) namedStories(ctx context.Context, uid int64, now time.Time) ([]namedStory, error) {
 	where, args := entryWhere(uid, Filter{View: "all", Since: now.AddDate(0, 0, -nameDays).Unix(), Until: now.Unix() + 1})
-	rows, err := s.DB.QueryContext(ctx, `SELECT e.id,e.title,e.published,substr(e.body,1,12000),f.title,f.url
+	rows, err := s.DB.QueryContext(ctx, `SELECT e.id,e.title,e.published,substr(e.body,1,12000),f.title,f.url,coalesce(st.read,0)
  FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
  WHERE `+where+` ORDER BY e.published DESC,e.id DESC LIMIT ?`, append(append([]any{uid}, args...), maxNameStories)...)
 	if err != nil {
@@ -255,7 +261,7 @@ func (s *Store) namedStories(ctx context.Context, uid int64, now time.Time) ([]n
 	for rows.Next() {
 		var n namedStory
 		var body, feed string
-		if err := rows.Scan(&n.ID, &n.Story, &n.Published, &body, &n.Publisher, &feed); err != nil {
+		if err := rows.Scan(&n.ID, &n.Story, &n.Published, &body, &n.Publisher, &feed, &n.read); err != nil {
 			return nil, err
 		}
 		n.text, n.domain = names.StoryText(n.Story, body), hostDomain(feed)
@@ -276,7 +282,7 @@ func (a *App) gatherNames(stories []namedStory, now time.Time, since int64, fixe
 		for _, f := range names.Settle(a.nameCache.read(net, story.ID, story.text), story.text, fixes) {
 			n := all[f.Key]
 			if n == nil {
-				n = &newsName{Name: names.Untitled(f.Name), key: f.Key, publishers: map[string]bool{}, stories: map[int64]bool{}}
+				n = &newsName{Name: names.Untitled(f.Name), key: f.Key, publishers: map[string]bool{}, stories: map[int64]bool{}, about: map[int64]bool{}}
 				all[f.Key] = n
 			}
 			n.uses = append(n.uses, f.Uses...)
@@ -295,6 +301,7 @@ func (a *App) gatherNames(stories []namedStory, now time.Time, since int64, fixe
 			}
 			if strength >= aboutName {
 				n.About++
+				n.about[story.ID] = true
 			}
 			if strength > n.strength {
 				n.strength, n.Why = strength, story.Story
@@ -400,6 +407,8 @@ func (n *newsName) join(o *newsName) {
 		n.perDay[i] += count
 	}
 	maps.Copy(n.stories, o.stories)
+	maps.Copy(n.about, o.about)
+	n.also = append(append(n.also, o.key), o.also...)
 	if n.Entry == 0 {
 		n.Entry, n.text, n.start, n.end = o.Entry, o.text, o.start, o.end
 	}
@@ -444,6 +453,11 @@ func (a *App) newsNames(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	follows, err := a.Store.followKeys(r.Context(), uid)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	since, before := now.AddDate(0, 0, -days).Unix(), 0.0
 	for _, story := range stories {
 		if story.Published >= since {
@@ -479,6 +493,7 @@ func (a *App) newsNames(w http.ResponseWriter, r *http.Request) {
 		if v.Order == "most" {
 			n.score = 0
 		}
+		n.Follow = followOf(follows, n)
 		n.Interest = slices.ContainsFunc(interests, func(phrase string) bool { return strings.EqualFold(phrase, n.Name) })
 		found = append(found, *n)
 	}
@@ -659,6 +674,10 @@ func (a *App) storyNames(r *http.Request, e Entry) ([]newsName, error) {
 		return nil, err
 	}
 	byKey, text := fixesByKey(fixes), names.StoryText(e.Title, e.Body)
+	follows, err := a.Store.followKeys(r.Context(), current(r).User.ID)
+	if err != nil {
+		return nil, err
+	}
 	recent := a.recentNames(current(r).User.ID, time.Now())
 	var out []newsName
 	for _, f := range names.Settle(net.InStory(text), text, byKey) {
@@ -670,7 +689,7 @@ func (a *App) storyNames(r *http.Request, e Entry) ([]newsName, error) {
 		if !show {
 			continue
 		}
-		n := newsName{Name: f.Name, Entry: e.ID, Stories: len(f.Uses), start: f.Start}
+		n := newsName{Name: f.Name, Entry: e.ID, Stories: len(f.Uses), start: f.Start, Follow: follows[f.Key]}
 		if kind != names.None {
 			n.Kind = nameKinds[kind]
 		}

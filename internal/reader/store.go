@@ -110,7 +110,10 @@ var migrationV34 string
 //go:embed migration_v35.sql
 var migrationV35 string
 
-const currentSchema = 35
+//go:embed migration_v36.sql
+var migrationV36 string
+
+const currentSchema = 36
 
 type addedColumn struct{ name, definition string }
 
@@ -532,6 +535,10 @@ END;`)
 	// Schema 35 adds the topics Tidings works out for itself.
 	if err == nil && version < 35 {
 		_, err = tx.Exec(migrationV35)
+	}
+	// Schema 36 adds the names members follow.
+	if err == nil && version < 36 {
+		_, err = tx.Exec(migrationV36)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

@@ -128,6 +128,7 @@ type page struct {
 	FollowingNew     int64
 	StoryFollowing   int64
 	Following        []followedStory
+	FollowedNames    []followedName
 	Followed         followedStory
 	FollowedArticles []followedArticle
 
@@ -591,6 +592,9 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /discover", a.findSources)
 	a.mux.HandleFunc("GET /radar", a.radar)
 	a.mux.HandleFunc("GET /names", a.newsNames)
+	a.mux.HandleFunc("POST /names/follow", a.followNewsName)
+	a.mux.HandleFunc("GET /following/names/{id}", a.followedNamePage)
+	a.mux.HandleFunc("POST /following/names/{id}/remove", a.unfollowName)
 	a.mux.HandleFunc("GET /names/review", a.reviewNames)
 	a.mux.HandleFunc("GET /names/fixes.jsonl", a.downloadNameFixes)
 	a.mux.HandleFunc("POST /names/fix", a.fixName)
