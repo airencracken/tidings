@@ -4,6 +4,46 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.33.0
+
+Tidings now works out what your stories are about, and who is in them. Two
+small neural networks come inside the program and run on your own server. They
+use no AI service and send nothing anywhere.
+
+**Topics for stories that have none.** Many publishers do not say what a story
+is about. Tidings now chooses from 49 topics for those, and marks them as its
+guess. Your interests, search and reading dashboard use them. A muted topic
+hides a story only when Tidings is very sure. When it cannot tell, it says
+nothing.
+
+**Who's in the news** is a new page, listed with your reading shelves. It shows the people,
+organizations, things and places that two or more of your sources wrote about,
+with the ones that come up more than usual first. Each has a headline that says
+why, and small bars for the last two weeks. Every story also shows **Who's in
+it**.
+
+Both make mistakes. Correct a name or a topic where you see it and it changes
+at once, for you only. **Review names and topics** lists your corrections, and
+you can download them to train the networks again. They were trained on public
+text, never on what members read. Both expect stories in English.
+
+**Front pages** now adds stories through the day instead of choosing them after
+it ends. Tidings looks every hour, new stories go on top, and the ones already
+there stay where they are. A day settles at noon UTC the day after.
+
+Sources are checked more often: every ten minutes to every hour for active
+ones, and at least every six hours for quiet ones. A publisher that asks for
+longer waits still gets them.
+
+For the person who runs the server: the program grows by about 6 MB. After the
+upgrade, Tidings reads your stored stories for topics in the background, about
+5,000 a minute, newest first. With **Front pages** on, it now asks
+`hn.algolia.com`, `lobste.rs` and `tildes.net` about once an hour.
+
+This release upgrades the database to schema 35, which adds tables for topics
+and corrections. Stop Tidings and back up the data directory first; older
+versions cannot open it afterward. This release uses Comfylib 0.22.1.
+
 ## 0.32.0
 
 **Front pages** is a new shelf with a few stories a day from Hacker News,

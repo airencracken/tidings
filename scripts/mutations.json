@@ -7694,5 +7694,13 @@
     "after": "\t\tif false {",
     "package": "./internal/topics",
     "run": "^TestSportsAreNotGames$"
+  },
+  {
+    "name": "McDonald's loses its ending",
+    "file": "internal/names/find.go",
+    "before": "return owned[strings.ToLower(strings.ReplaceAll(w, \"’\", \"'\"))] }",
+    "after": "return owned[strings.ToLower(w)] }",
+    "package": "./internal/names",
+    "run": "^TestNamesThatEndLikeAPossessive$"
   }
 ]

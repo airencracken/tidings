@@ -90,8 +90,16 @@ democrat democrats democratic republican republicans conservative liberal commun
 q1 q2 q3 q4 am pm est pst gmt utc jst`)
 )
 
+// owned are names that always end like a possessive.
+var owned = set("mcdonald's macy's moody's sotheby's kellogg's sainsbury's domino's kohl's levi's")
+
+func isOwned(w string) bool { return owned[strings.ToLower(strings.ReplaceAll(w, "’", "'"))] }
+
 // bare is a word without a possessive ending.
 func bare(w string) string {
+	if isOwned(w) {
+		return w
+	}
 	for _, end := range []string{"'s", "’s"} {
 		if cut, ok := strings.CutSuffix(w, end); ok {
 			return cut
@@ -115,7 +123,7 @@ func isWord(w string) bool {
 // contraction is a word such as I'm or Don't, but not O'Brien.
 func contraction(w string) bool {
 	_, after, ok := strings.Cut(strings.ReplaceAll(bare(w), "’", "'"), "'")
-	return ok && !capitalized(after)
+	return ok && !capitalized(after) && !isOwned(w)
 }
 
 // unlikely says whether a whole run of words is certainly not a name.

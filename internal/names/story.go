@@ -66,6 +66,9 @@ docker|kubernetes|firefox|chrome|safari|gemini|claude|chatgpt|opus|iphone|ipad|p
 				out[strings.TrimSpace(name)] = kind
 			}
 		}
+		for name := range owned {
+			out[name] = Organization
+		}
 		return out
 	}()
 	aliases = map[string]string{

@@ -154,3 +154,25 @@ func TestInStoryOffsets(t *testing.T) {
 		}
 	}
 }
+
+// Some names end in 's themselves, and are kept whole however they are quoted.
+func TestNamesThatEndLikeAPossessive(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]string{
+		"a visit to McDonald's was planned":   "McDonald's",
+		"a visit to McDonald’s was planned":   "McDonald’s",
+		"a visit to Zentrix's was planned":    "Zentrix",
+		"a visit to McDonald’s Japan is next": "McDonald’s Japan",
+	} {
+		found := Find(text, nil)
+		if len(found) != 1 || found[0].Name != want || text[found[0].Start:found[0].nameEnd()] != want {
+			t.Errorf("%q: %+v", text, found)
+		}
+	}
+	if kind, show := Decide(Key("McDonald’s"), notAName, nil); kind != Organization || !show {
+		t.Error("McDonald's is not an organization")
+	}
+	if Key("McDonald’s") != Key("McDonald's") {
+		t.Error("the two apostrophes make two names")
+	}
+}
