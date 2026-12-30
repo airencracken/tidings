@@ -18,6 +18,10 @@ type Found struct {
 	Uses []Chances
 }
 
+// Mentions is how often the story uses the name. One that a reader added has
+// no uses but stands in the text at least once.
+func (f Found) Mentions() int { return max(1, len(f.Uses)) }
+
 // Fix is what a reader said about a name. Kind None means it is not a name.
 type Fix struct {
 	Name string
@@ -85,6 +89,15 @@ func Key(name string) string {
 		return whole
 	}
 	return key
+}
+
+// Untitled is a name without titles such as President in front.
+func Untitled(name string) string {
+	words := strings.Fields(name)
+	for len(words) > 1 && titles[strings.ToLower(words[0])] {
+		words = words[1:]
+	}
+	return strings.Join(words, " ")
 }
 
 // InStory finds the names in a text and judges each use, in order of first

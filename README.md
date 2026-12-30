@@ -377,9 +377,11 @@ and open articles keep their own reading width.
 ## Who's in the news
 
 **Who's in the news** lists the people, organizations, places and things that
-two or more of your sources wrote about in the last day or week. Names that
-come up more than usual come first. Each links to its stories, and you can
-add it to your interests. Every story also shows **Who's in it**.
+two or more of your sources wrote about in the last day or week. A name that
+stories only mention in passing is left out. Names that
+come up more than usual come first, in columns for people, organizations, and
+things and places. Small bars show the last two weeks. Open a name for its
+stories and the names it comes up with, or to add it to your interests. Every story also shows **Who's in it**.
 
 Tidings finds names with a small neural network and a few rules. Both are
 part of the program and run on your server, so no story is sent anywhere. They

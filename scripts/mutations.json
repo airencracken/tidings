@@ -7378,8 +7378,8 @@
   {
     "name": "two spellings of a name order keep separate counts",
     "file": "internal/reader/names.go",
-    "before": "other.Stories += n.Stories",
-    "after": "other.Stories += 0",
+    "before": "\tn.Stories += o.Stories\n",
+    "after": "",
     "package": "./internal/reader",
     "run": "^TestJoinReversed$"
   },
@@ -7502,5 +7502,69 @@
     "after": "End: m.Start + len(m.Name)}",
     "package": "./internal/names",
     "run": "^TestInStoryOffsets$"
+  },
+  {
+    "name": "parts such as LEDs are names",
+    "file": "internal/names/find.go",
+    "before": " || severalOf(bare(words[len(words)-1]))",
+    "after": "",
+    "package": "./internal/names",
+    "run": "^TestFind$"
+  },
+  {
+    "name": "things are listed as who",
+    "file": "internal/reader/names.go",
+    "before": "\t\tcase nameKinds[names.Organization]:\n",
+    "after": "\t\tcase nameKinds[names.Place], nameKinds[names.Organization]:\n",
+    "package": "./internal/reader",
+    "run": "^TestWhoIsApartFromWhat$"
+  },
+  {
+    "name": "one shared story makes two names company",
+    "file": "internal/reader/names.go",
+    "before": "\t\t\t\tif count > 1 {",
+    "after": "\t\t\t\tif count > 0 {",
+    "package": "./internal/reader",
+    "run": "^TestNameBarsAndCompany$"
+  },
+  {
+    "name": "a single story fills its bar",
+    "file": "internal/reader/names.go",
+    "before": "top := max(3, ",
+    "after": "top := max(1, ",
+    "package": "./internal/reader",
+    "run": "^TestNameBarsAndCompany$"
+  },
+  {
+    "name": "passing mentions are news",
+    "file": "internal/reader/names.go",
+    "before": "n.About == 0 && !fixed",
+    "after": "n.About < 0 && !fixed",
+    "package": "./internal/reader",
+    "run": "^TestPassingMentionsAreNotNews$"
+  },
+  {
+    "name": "any headline says why a name is there",
+    "file": "internal/reader/names.go",
+    "before": "if strength > n.strength {",
+    "after": "if strength > 0 {",
+    "package": "./internal/reader",
+    "run": "^TestPassingMentionsAreNotNews$"
+  },
+  {
+    "name": "a shared surname means whoever has more stories",
+    "file": "internal/reader/names.go",
+    "before": "size(whole) < surnameTimes*next[last]",
+    "after": "size(whole) < 0*next[last]",
+    "package": "./internal/reader",
+    "run": "^TestJoinSurnames$"
+  },
+  {
+    "name": "a company takes a person's surname",
+    "file": "internal/reader/names.go",
+    "before": "fixed || !person(short) ||",
+    "after": "fixed ||",
+    "package": "./internal/reader",
+    "run": "^TestJoinSurnames$"
   }
 ]

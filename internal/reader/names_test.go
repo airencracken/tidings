@@ -19,7 +19,9 @@ import (
 	"github.com/airencracken/tidings/internal/names"
 )
 
-const osakaStory = "Heavy rain is expected in Osaka and nearby towns on Tuesday. The company said on Monday that Nintendo will open a new studio next year."
+const osakaStory = "Heavy rain is expected in Osaka and nearby towns on Tuesday. The company said on Monday that Nintendo will open a new studio next year. " +
+	"Heavy rain is expected in Osaka and nearby towns on Friday. The company said on Tuesday that Nintendo will move. " +
+	"Heavy rain is expected in Osaka and nearby towns on Sunday. The company said on Friday that Nintendo will stay."
 
 // nameStory adds one story to a source.
 func nameStory(t *testing.T, s *Store, feed int64, title, body string, published time.Time) int64 {
@@ -51,13 +53,13 @@ func TestNewsNamesPage(t *testing.T) {
 	t.Parallel()
 	h, ids := nameWorld(t)
 	page := shelfTitles(t, h, 2, "/names")
-	for _, want := range []string{"Who’s in the news", `q=Osaka">Osaka</a>`, `q=Nintendo">Nintendo</a>`, "2 sources · 2 stories", fmt.Sprintf(`href="/story/%d"`, ids[0]), `name="interest" value="Osaka"`, "not enough history"} {
+	for _, want := range []string{"Who’s in the news", `news-name-title">Osaka</span>`, `news-name-title">Nintendo</span>`, "2 sources, 2 stories", `aria-label="2 stories in two weeks, most in the last day"`, `Comes up with <a href="/?view=search&amp;q=Nintendo">Nintendo</a>`, fmt.Sprintf(`href="/story/%d"`, ids[0]), `name="interest" value="Osaka"`, "not enough history"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	if page := shelfTitles(t, h, 2, "/names?kind=place&days=1&order=most"); !strings.Contains(page, ">Osaka</a>") || strings.Contains(page, ">Nintendo</a>") {
-		t.Error("the place filter did not work")
+	if page := shelfTitles(t, h, 2, "/names?days=1&order=most"); !strings.Contains(page, ">Osaka</span>") {
+		t.Error("the last day is empty")
 	}
 	// Another member who follows neither source sees neither name.
 	if page := shelfTitles(t, h, 3, "/names"); strings.Contains(page, "Osaka") || !strings.Contains(page, "No names yet") {
@@ -66,17 +68,17 @@ func TestNewsNamesPage(t *testing.T) {
 	if err := h.store.saveInterest(t.Context(), 2, "osaka"); err != nil {
 		t.Fatal(err)
 	}
-	if page := shelfTitles(t, h, 2, "/names?kind=place"); !strings.Contains(page, "In your interests") {
+	if page := shelfTitles(t, h, 2, "/names"); !strings.Contains(page, "In your interests") {
 		t.Error("a saved interest is offered again")
 	}
 	// Skipped stories stop counting.
 	if err := h.store.SetState(t.Context(), 2, ids[0], "skipped", true); err != nil {
 		t.Fatal(err)
 	}
-	if page := shelfTitles(t, h, 2, "/names"); strings.Contains(page, ">Osaka</a>") {
+	if page := shelfTitles(t, h, 2, "/names"); strings.Contains(page, ">Osaka</span>") {
 		t.Error("one source is enough")
 	}
-	for _, bad := range []string{"days=30", "days=7&days=1", "kind=none", "kind=animal", "order=x", "page=2", "days=%zz"} {
+	for _, bad := range []string{"days=30", "days=7&days=1", "kind=person", "order=x", "page=2", "days=%zz"} {
 		if w := h.request(2, http.MethodGet, "/names?"+bad, nil); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d", bad, w.Code)
 		}
@@ -94,11 +96,33 @@ func TestNewsNamesPutsTheUnusualFirst(t *testing.T) {
 	for i := range 12 {
 		nameStory(t, h.store, feed, fmt.Sprintf("old rain %d", i), "Heavy rain is expected in Osaka and nearby towns on Tuesday.", time.Now().AddDate(0, 0, -9-i))
 	}
+	tasteExec(t, h.store, "UPDATE entries SET title=title||' in Kyushu',body=body||' Heavy snow is expected in Kyushu and nearby towns on Friday.' WHERE published>?", time.Now().Add(-3*time.Hour).Unix())
 	nameStory(t, h.store, feed, "rain again", "Heavy rain is expected in Osaka and nearby towns on Tuesday.", time.Now().Add(-4*time.Hour))
 	page := shelfTitles(t, h, 2, "/names")
-	osaka, nintendo := strings.Index(page, ">Osaka</a>"), strings.Index(page, ">Nintendo</a>")
-	if nintendo < 0 || osaka < nintendo || !strings.Contains(page, "usually none") || !strings.Contains(page, "usually about 6") {
-		t.Errorf("Nintendo at %d, Osaka at %d", nintendo, osaka)
+	osaka, nintendo := strings.Index(page, ">Osaka</span>"), strings.Index(page, ">Kyushu</span>")
+	if nintendo < 0 || osaka < nintendo || !strings.Contains(page, "Usually none") || !strings.Contains(page, "Usually about 6") {
+		t.Errorf("Kyushu at %d, Osaka at %d", nintendo, osaka)
+	}
+}
+
+// A place or a thing is no "who".
+func TestWhoIsApartFromWhat(t *testing.T) {
+	t.Parallel()
+	h, ids := nameWorld(t)
+	for _, path := range []string{"/names", fmt.Sprintf("/story/%d", ids[0])} {
+		page := shelfTitles(t, h, 2, path)
+		tag := map[bool]string{true: "</a>", false: "</span>"}[path != "/names"]
+		nintendo, part, osaka := strings.Index(page, ">Nintendo"+tag), strings.Index(page, ">Things and places</h"), strings.Index(page, ">Osaka"+tag)
+		if nintendo < 0 || part < nintendo || osaka < part {
+			t.Errorf("%s: Nintendo %d, things %d, Osaka %d", path, nintendo, part, osaka)
+		}
+	}
+	tasteExec(t, h.store, "UPDATE entries SET title='rain over Osaka',body='Heavy rain is expected in Osaka and nearby towns on Tuesday.'")
+	if page := shelfTitles(t, h, 2, fmt.Sprintf("/story/%d", ids[0])); !strings.Contains(page, "What’s in it") || strings.Contains(page, "Who’s in it") {
+		t.Error("a story without people asks who is in it")
+	}
+	if page := shelfTitles(t, h, 2, "/names"); strings.Count(page, "None in this time.") != 2 {
+		t.Error("an empty column does not say so")
 	}
 }
 
@@ -123,14 +147,14 @@ func TestNameFixesApplyAtOnce(t *testing.T) {
 	form.Set("return_to", "https://evil.example/")
 	fix(form, "/names?notice=fixed")
 	for _, path := range []string{story, "/names"} {
-		page := shelfTitles(t, h, 2, path)
+		page := strings.ReplaceAll(shelfTitles(t, h, 2, path), "</span>", "</a>")
 		if strings.Contains(page, ">Osaka</a>") || !strings.Contains(page, ">studio</a>") || strings.Contains(page, ">Nintendo</a> <small>Organization") {
 			t.Errorf("%s ignores the corrections", path)
 		}
 	}
 	// They are this member's alone.
 	tasteExec(t, h.store, "INSERT INTO subscriptions(user_id,feed_id) SELECT 3,feed_id FROM subscriptions WHERE user_id=2")
-	if page := shelfTitles(t, h, 3, "/names"); !strings.Contains(page, ">Osaka</a>") || strings.Contains(page, ">studio</a>") {
+	if page := shelfTitles(t, h, 3, "/names"); !strings.Contains(page, ">Osaka</span>") || strings.Contains(page, ">studio</span>") {
 		t.Error("another member's corrections apply")
 	}
 	review := shelfTitles(t, h, 2, "/names/review")
@@ -150,7 +174,7 @@ func TestNameFixesApplyAtOnce(t *testing.T) {
 	if w := h.request(2, http.MethodPost, undo, nil); w.Code != http.StatusSeeOther {
 		t.Fatal(w.Code)
 	}
-	if page := shelfTitles(t, h, 2, "/names"); !strings.Contains(page, ">Osaka</a>") {
+	if page := shelfTitles(t, h, 2, "/names"); !strings.Contains(page, ">Osaka</span>") {
 		t.Error("undo did nothing")
 	}
 }
@@ -184,7 +208,7 @@ func TestSameNames(t *testing.T) {
 	if err := save("Greater Osaka", "Osaka"); !errors.Is(err, errNameSame) {
 		t.Errorf("a loop: %v", err)
 	}
-	if page := shelfTitles(t, h, 2, "/names"); strings.Count(page, ">Greater Osaka</a>") != 1 || strings.Contains(page, ">Nintendo</a>") {
+	if page := shelfTitles(t, h, 2, "/names"); strings.Count(page, ">Greater Osaka</span>") != 1 || strings.Contains(page, ">Nintendo</span>") {
 		t.Error("the names were not joined")
 	}
 }
@@ -310,7 +334,7 @@ func TestNamesEscapePublisherText(t *testing.T) {
 func TestJoinReversed(t *testing.T) {
 	t.Parallel()
 	person := func(key string, stories int) *newsName {
-		return &newsName{Name: key, key: key, Stories: stories, Entry: 1, publishers: map[string]bool{key: true}, Publishers: 1, Sources: []mention{{Publisher: key}}}
+		return &newsName{Name: key, key: key, Stories: stories, Entry: 1, publishers: map[string]bool{key: true}, stories: map[int64]bool{}, Publishers: 1, Sources: []mention{{Publisher: key}}}
 	}
 	all := map[string]*newsName{"takaichi sanae": person("takaichi sanae", 1), "sanae takaichi": person("sanae takaichi", 3), "new york city": person("new york city", 1), "duran duran": person("duran duran", 2)}
 	joinReversed(all, nil)
@@ -347,6 +371,97 @@ func TestStoryNamesUseOtherStories(t *testing.T) {
 	h.app.nameCache.keepUses(2, map[string]*newsName{"quillby": {uses: person}}, time.Now())
 	if page := shelfTitles(t, h, 2, path); !strings.Contains(page, ">Quillby</a> <small>Person") {
 		t.Error("the member's other stories were not used")
+	}
+}
+
+func TestJoinSurnames(t *testing.T) {
+	t.Parallel()
+	sure, firm := []names.Chances{{.02, .92, .02, .02, .02}}, []names.Chances{{.02, .02, .92, .02, .02}}
+	build := func(sizes map[string]int, firms ...string) map[string]*newsName {
+		all := map[string]*newsName{}
+		for key, size := range sizes {
+			all[key] = &newsName{Name: key, key: key, Stories: size, uses: sure, publishers: map[string]bool{key: true}, stories: map[int64]bool{}}
+			if slices.Contains(firms, key) {
+				all[key].uses = firm
+			}
+		}
+		return all
+	}
+	all := build(map[string]int{"trump": 9, "donald trump": 12, "ivanka trump": 2})
+	joinSurnames(all, nil)
+	if all["trump"] != nil || all["donald trump"].Stories != 21 || all["donald trump"].Publishers != 2 || all["ivanka trump"].Stories != 2 {
+		t.Errorf("%v", all)
+	}
+	for name, all := range map[string]map[string]*newsName{
+		"two well-known people": build(map[string]int{"kennedy": 5, "john kennedy": 4, "robert kennedy": 3}),
+		"a company":             build(map[string]int{"ford": 5, "henry ford": 4}, "ford"),
+		"a single story":        build(map[string]int{"smith": 5, "ann smith": 1}),
+	} {
+		before := len(all)
+		if joinSurnames(all, nil); len(all) != before {
+			t.Errorf("%s: joined", name)
+		}
+	}
+	all = build(map[string]int{"trump": 9, "donald trump": 12})
+	if joinSurnames(all, map[string]names.Fix{"trump": {Name: "Trump", Kind: names.Person}}); len(all) != 2 {
+		t.Error("a corrected name was joined")
+	}
+}
+
+// A name that stories only mention in passing is not in the news, and the
+// headline beside a name is of the story most about it.
+func TestPassingMentionsAreNotNews(t *testing.T) {
+	t.Parallel()
+	h, ids := nameWorld(t)
+	if page := shelfTitles(t, h, 2, "/names"); !strings.Contains(page, `news-name-why">weather and games, part 0<`) {
+		t.Error("no headline says why Osaka is there")
+	}
+	tasteExec(t, h.store, "UPDATE entries SET body='Heavy rain is expected in Osaka and nearby towns on Tuesday.'")
+	if page := shelfTitles(t, h, 2, "/names"); strings.Contains(page, ">Osaka</span>") {
+		t.Error("a passing mention is news")
+	}
+	tasteExec(t, h.store, "UPDATE entries SET title='rain soaks osaka again' WHERE id=?", ids[1])
+	if page := shelfTitles(t, h, 2, "/names"); !strings.Contains(page, `news-name-why">rain soaks osaka again<`) {
+		t.Error("the headline about Osaka is not shown")
+	}
+	for _, x := range []struct {
+		title, key string
+		want       bool
+	}{{"Altman’s plan", "sam altman", true}, {"Sega wins", "sega", true}, {"Segas win", "sega", false}, {"Sam wins", "sam altman", false}, {"The city", "new york city", true}, {"I am in", "claude am", false}} {
+		if got := inHeadline(x.title, x.key); got != x.want {
+			t.Errorf("%q in %q: %v", x.key, x.title, got)
+		}
+	}
+}
+
+func TestNameBarsAndCompany(t *testing.T) {
+	t.Parallel()
+	name := func(key string, day, count int, ids ...int64) newsName {
+		n := newsName{Name: key, key: key, stories: map[int64]bool{}}
+		n.perDay[day] = count
+		for _, id := range ids {
+			n.stories[id] = true
+		}
+		return n
+	}
+	v := namesView{People: []newsName{name("a", 13, 1, 1, 2, 3), name("b", 12, 9, 1, 2)}, What: []newsName{name("c", 0, 6, 1, 2, 3), name("d", 5, 2, 3)}}
+	v.meet()
+	if got := strings.Join(v.People[0].With, " "); got != "c b" {
+		t.Errorf("a comes up with %q", got)
+	}
+	if v.What[1].With != nil {
+		t.Errorf("one shared story is company: %q", v.What[1].With)
+	}
+	if low, high := v.People[0].Bars[13].Height, v.People[1].Bars[12].Height; len(v.People[0].Bars) != nameBars || low != 7 || high != 20 || v.People[0].Bars[0].Height != 0 {
+		t.Errorf("bars %d and %d high", low, high)
+	}
+	for i, want := range []string{"1 story in two weeks, most in the last day", "9 stories in two weeks, most yesterday"} {
+		if got := v.People[i].Trend(); got != want {
+			t.Error(got)
+		}
+	}
+	if got := v.What[0].Trend(); got != "6 stories in two weeks, most 13 days ago" {
+		t.Error(got)
 	}
 }
 

@@ -34,6 +34,15 @@ func TestKey(t *testing.T) {
 	}
 }
 
+func TestUntitled(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]string{"President Donald Trump": "Donald Trump", "Prime Minister Takaichi": "Takaichi", "Queen": "Queen", "NASA": "NASA", "": ""} {
+		if got := Untitled(name); got != want {
+			t.Errorf("%q: %q", name, got)
+		}
+	}
+}
+
 func TestSettleJoinsNames(t *testing.T) {
 	t.Parallel()
 	elon, musk := one("Elon Musk", surePerson), one("Musk", unclear)

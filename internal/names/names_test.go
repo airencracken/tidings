@@ -38,6 +38,7 @@ func TestFind(t *testing.T) {
 		{"The Japanese and Chinese AI-powered tools", ""},
 		{"Maruyama Ōkyo paints; AT&T calls.", "Maruyama Ōkyo|AT&T"},
 		{"see Alpha Beta Gamma Delta Epsilon Zeta Eta Theta", ""},
+		{"buy IR LEDs, PCBs or GPUs from Texas Instruments and Mars", "Texas Instruments|Mars"},
 		{"", ""},
 	} {
 		var got []string

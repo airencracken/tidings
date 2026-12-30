@@ -129,7 +129,14 @@ func unlikely(words []string) bool {
 			return true
 		}
 	}
-	return len(words) == 1 && utf8.RuneCountInString(bare(words[0])) < 2
+	return len(words) == 1 && utf8.RuneCountInString(bare(words[0])) < 2 || severalOf(bare(words[len(words)-1]))
+}
+
+// severalOf says whether a word is an abbreviation in the plural, such as
+// LEDs or GPUs, which is a sort of thing and not one with a name.
+func severalOf(w string) bool {
+	short, ok := strings.CutSuffix(w, "s")
+	return ok && len(short) > 1 && !strings.ContainsFunc(short, func(r rune) bool { return !unicode.IsUpper(r) })
 }
 
 const (

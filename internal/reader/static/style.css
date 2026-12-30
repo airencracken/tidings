@@ -655,7 +655,7 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 }
 .radar-item { padding: 20px; display: flex; justify-content: space-between; gap: 18px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
 .radar-item > div { flex: 1 1 28rem; min-width: 0; }
-.radar-item h2 { margin: 6px 0 10px; font-size: 1.4rem; }
+.radar-item :is(h2, h3) { margin: 6px 0 10px; font-size: 1.4rem; }
 .radar-item small, .radar-via { font-size: .88rem; color: var(--muted); }
 .radar-search { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .radar-search input { flex: 1 1 14rem; min-width: 0; }
@@ -765,3 +765,19 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .name-review { margin: 0; padding: 0; list-style: none; }
 .name-review li { padding-block: 14px; border-block-start: 1px solid var(--line); overflow-wrap: anywhere; }
 .name-review p { margin: 6px 0; }
+.story-names .names-part { margin-block: 16px 8px; font-size: 1rem; }
+.names-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); align-items: start; gap: 16px; margin-block-start: 16px; }
+.names-column { min-width: 0; padding: 20px; }
+.names-column > h2 { margin: 0 0 8px; font-size: 1.25rem; }
+.news-name { padding-block: 10px; border-block-start: 1px solid var(--line); overflow-wrap: anywhere; }
+.news-name > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; list-style: none; cursor: pointer; }
+.news-name > summary::-webkit-details-marker { display: none; }
+.news-name-title { color: var(--green); font-weight: 600; }
+.news-name-why { grid-column: 1 / -1; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--muted); font-size: .88rem; }
+.news-name[open] .news-name-why { display: none; }
+.news-name ul { margin: 0 0 10px; padding: 0; list-style: none; font-size: .92rem; }
+.news-name li { padding-block: 4px; }
+.news-name small { color: var(--muted); }
+.news-name-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 14px; }
+.name-bars { fill: var(--green); stroke: none; }
+.name-bars path { stroke: var(--line); }

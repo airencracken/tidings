@@ -299,6 +299,10 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		"excerpt":    cardExcerpt,
 		"heroInBody": storyHeroInBody,
 		"nameForm":   newNameForm,
+		"nameColumn": newNamesColumn,
+		"barLeft":    barLeft,
+		"barTop":     barTop,
+		"lastWho":    lastWho,
 		"host": func(s string) string {
 			u, _ := url.Parse(s)
 			if u == nil {

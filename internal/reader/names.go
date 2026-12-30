@@ -8,8 +8,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"hash/maphash"
 	"log/slog"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -28,7 +30,9 @@ const (
 	// nameDays is how far back names are counted, to see which are new.
 	nameDays       = 30
 	maxNameStories = 3000
-	maxNamesShown  = 40
+	maxNamesShown  = 12
+	// nameBars is how many days the bars beside a name cover.
+	nameBars       = 14
 	maxStoryNames  = 14
 	maxNamesReview = 20
 	maxNameFixes   = 2000
@@ -49,24 +53,44 @@ var (
 var nameKinds = []string{"none", "person", "organization", "place", "thing"}
 
 type namesView struct {
-	Days, Kind, Order string
-	Scanned           int
+	Days, Order string
+	Scanned     int
 	// Short is set when there is too little history to see what is new.
-	Short   bool
-	Results []newsName
-	Unsure  []newsName
-	Fixes   []nameFix
-	Known   []string
+	Short bool
+	// People, Organizations and What, which is everything else, are columns.
+	People, Organizations, What []newsName
+	Unsure                      []newsName
+	Fixes                       []nameFix
+	Known                       []string
+}
+
+// Results are all the names on the page.
+func (v namesView) Results() []newsName { return slices.Concat(v.People, v.Organizations, v.What) }
+
+// Who says whether the name is a person or an organization.
+func (n newsName) Who() bool {
+	return n.Kind == nameKinds[names.Person] || n.Kind == nameKinds[names.Organization]
 }
 
 type newsName struct {
 	Name, Kind          string
 	Publishers, Stories int
 	// Usual is how many stories a period of this length usually has.
-	Usual      int
-	Interest   bool
-	Hidden     bool
-	Sources    []mention
+	Usual    int
+	Interest bool
+	Hidden   bool
+	Sources  []mention
+	// Why is the headline of the story most about the name, and About how
+	// many stories are about it rather than only mention it.
+	Why      string
+	About    int
+	strength int
+	// Bars are the stories on each of the last days, today last.
+	Bars []nameBar
+	// With are the other names on the page it shares most stories with.
+	With       []string
+	stories    map[int64]bool
+	perDay     [nameBars]int
 	Entry      int64
 	Sentence   string
 	key        string
@@ -149,7 +173,7 @@ func (a *App) readRecentNames(ctx context.Context, uid int64, now time.Time) err
 	if err != nil {
 		return err
 	}
-	all, err := a.gatherNames(stories, 0, fixesByKey(fixes))
+	all, err := a.gatherNames(stories, now, 0, fixesByKey(fixes))
 	if err != nil {
 		return err
 	}
@@ -241,7 +265,7 @@ func (s *Store) namedStories(ctx context.Context, uid int64, now time.Time) ([]n
 
 // gatherNames counts every name in the stories, newest first. Stories from
 // before since only say how common a name usually is.
-func (a *App) gatherNames(stories []namedStory, since int64, fixes map[string]names.Fix) (map[string]*newsName, error) {
+func (a *App) gatherNames(stories []namedStory, now time.Time, since int64, fixes map[string]names.Fix) (map[string]*newsName, error) {
 	net, err := names.Default()
 	if err != nil {
 		return nil, err
@@ -251,15 +275,29 @@ func (a *App) gatherNames(stories []namedStory, since int64, fixes map[string]na
 		for _, f := range names.Settle(a.nameCache.read(net, story.ID, story.text), story.text, fixes) {
 			n := all[f.Key]
 			if n == nil {
-				n = &newsName{Name: f.Name, key: f.Key, publishers: map[string]bool{}}
+				n = &newsName{Name: names.Untitled(f.Name), key: f.Key, publishers: map[string]bool{}, stories: map[int64]bool{}}
 				all[f.Key] = n
 			}
 			n.uses = append(n.uses, f.Uses...)
+			if ago := (now.Unix() - story.Published) / 86400; ago >= 0 && ago < nameBars {
+				n.perDay[nameBars-1-ago]++
+			}
 			if story.Published < since {
 				n.older++
 				continue
 			}
 			n.Stories++
+			n.stories[story.ID] = true
+			strength := f.Mentions()
+			if inHeadline(story.Story, f.Key) {
+				strength += headlineCounts
+			}
+			if strength >= aboutName {
+				n.About++
+			}
+			if strength > n.strength {
+				n.strength, n.Why = strength, story.Story
+			}
 			if n.Entry == 0 {
 				n.Entry, n.text, n.start, n.end = story.ID, story.text, f.Start, f.End
 			}
@@ -273,7 +311,23 @@ func (a *App) gatherNames(stories []namedStory, since int64, fixes map[string]na
 		}
 	}
 	joinReversed(all, fixes)
+	joinSurnames(all, fixes)
 	return all, nil
+}
+
+const (
+	// headlineCounts is how many mentions being in the headline is worth.
+	headlineCounts = 5
+	// aboutName is how many mentions make a story about a name.
+	aboutName = 3
+)
+
+// inHeadline says whether a headline has the name, or for a name of several
+// words its last one, in any case.
+func inHeadline(title, key string) bool {
+	title = strings.ToLower(strings.ReplaceAll(title, "’", "'"))
+	words := strings.Fields(key)
+	return names.Locate(title, key) >= 0 || len(words) > 1 && len(words[len(words)-1]) > 3 && names.Locate(title, words[len(words)-1]) >= 0
 }
 
 // joinReversed counts Takaichi Sanae with Sanae Takaichi, under whichever
@@ -289,36 +343,87 @@ func joinReversed(all map[string]*newsName, fixes map[string]names.Fix) {
 		if fixed || cmp.Or(cmp.Compare(n.Stories, other.Stories), cmp.Compare(n.older, other.older), cmp.Compare(other.key, key)) > 0 {
 			continue
 		}
-		other.uses = append(other.uses, n.uses...)
-		other.Stories += n.Stories
-		other.older += n.older
-		if other.Entry == 0 {
-			other.Entry, other.text, other.start, other.end = n.Entry, n.text, n.start, n.end
-		}
-		for domain := range n.publishers {
-			other.publishers[domain] = true
-		}
-		for _, m := range n.Sources {
-			if len(other.Sources) < 3 && !slices.ContainsFunc(other.Sources, func(o mention) bool { return o.Publisher == m.Publisher }) {
-				other.Sources = append(other.Sources, m)
-			}
-		}
-		other.Publishers = len(other.publishers)
+		other.join(n)
 		delete(all, key)
 	}
+}
+
+// surnameTimes is how many times as many stories as the next person with a
+// surname someone needs before the surname alone means them.
+const surnameTimes = 3
+
+// joinSurnames counts Trump with Donald Trump, when that is clearly who the
+// stories that give only a surname mean.
+func joinSurnames(all map[string]*newsName, fixes map[string]names.Fix) {
+	size := func(n *newsName) int { return n.Stories + n.older }
+	person := func(n *newsName) bool {
+		kind, show := names.Decide(n.key, n.uses, fixes)
+		return show && kind == names.Person
+	}
+	best, next := map[string]*newsName{}, map[string]int{}
+	for key, n := range all {
+		words := strings.Fields(key)
+		last := words[len(words)-1]
+		if len(words) < 2 || all[last] == nil || !person(n) {
+			continue
+		}
+		switch top := best[last]; {
+		case top == nil:
+			best[last] = n
+		case cmp.Or(cmp.Compare(size(n), size(top)), cmp.Compare(top.key, n.key)) > 0:
+			best[last], next[last] = n, size(top)
+		default:
+			next[last] = max(next[last], size(n))
+		}
+	}
+	for last, whole := range best {
+		short := all[last]
+		if _, fixed := fixes[last]; fixed || !person(short) || size(whole) < 2 || size(whole) < surnameTimes*next[last] {
+			continue
+		}
+		whole.join(short)
+		delete(all, last)
+	}
+}
+
+// join adds what stories say under another name for the same one.
+func (n *newsName) join(o *newsName) {
+	n.uses = append(n.uses, o.uses...)
+	n.Stories += o.Stories
+	n.older += o.older
+	n.About += o.About
+	if o.strength > n.strength {
+		n.strength, n.Why = o.strength, o.Why
+	}
+	for i, count := range o.perDay {
+		n.perDay[i] += count
+	}
+	maps.Copy(n.stories, o.stories)
+	if n.Entry == 0 {
+		n.Entry, n.text, n.start, n.end = o.Entry, o.text, o.start, o.end
+	}
+	for domain := range o.publishers {
+		n.publishers[domain] = true
+	}
+	for _, m := range o.Sources {
+		if len(n.Sources) < 3 && !slices.ContainsFunc(n.Sources, func(o mention) bool { return o.Publisher == m.Publisher }) {
+			n.Sources = append(n.Sources, m)
+		}
+	}
+	n.Publishers = len(n.publishers)
 }
 
 func (a *App) newsNames(w http.ResponseWriter, r *http.Request) {
 	q, err := url.ParseQuery(r.URL.RawQuery)
 	for k, v := range q {
-		if len(v) != 1 || !slices.Contains([]string{"days", "kind", "order", "notice"}, k) {
+		if len(v) != 1 || !slices.Contains([]string{"days", "order", "notice"}, k) {
 			a.bad(w, r, "Choose each filter once.")
 			return
 		}
 	}
-	v := namesView{Days: cmp.Or(q.Get("days"), "7"), Kind: q.Get("kind"), Order: cmp.Or(q.Get("order"), "new")}
+	v := namesView{Days: cmp.Or(q.Get("days"), "7"), Order: cmp.Or(q.Get("order"), "new")}
 	days := map[string]int{"1": 1, "7": 7}[v.Days]
-	if err != nil || days == 0 || v.Kind != "" && slices.Index(nameKinds, v.Kind) < 1 || v.Order != "new" && v.Order != "most" {
+	if err != nil || days == 0 || v.Order != "new" && v.Order != "most" {
 		a.bad(w, r, "Choose a valid name filter.")
 		return
 	}
@@ -349,15 +454,17 @@ func (a *App) newsNames(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Short = before < float64(days)
 	byKey := fixesByKey(fixes)
-	all, err := a.gatherNames(stories, since, byKey)
+	all, err := a.gatherNames(stories, now, since, byKey)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
 	a.nameCache.keepUses(uid, all, now)
+	var found []newsName
 	for _, n := range all {
 		kind, show := names.Decide(n.key, n.uses, byKey)
-		if !show || n.Publishers < 2 || v.Kind != "" && v.Kind != nameKinds[kind] {
+		_, fixed := byKey[n.key]
+		if !show || n.Publishers < 2 || n.About == 0 && !fixed {
 			continue
 		}
 		if kind != names.None {
@@ -366,18 +473,30 @@ func (a *App) newsNames(w http.ResponseWriter, r *http.Request) {
 		if !v.Short {
 			usual := float64(n.older) * float64(days) / before
 			n.Usual = int(math.Round(usual))
-			n.score = (float64(n.Stories) - usual) / math.Sqrt(usual+1) * math.Log1p(float64(n.Publishers))
+			n.score = (float64(n.Stories) - usual) / math.Sqrt(usual+1) * math.Log1p(float64(n.Publishers)) * math.Max(.2, float64(n.About)/float64(n.Stories))
 		}
 		if v.Order == "most" {
 			n.score = 0
 		}
 		n.Interest = slices.ContainsFunc(interests, func(phrase string) bool { return strings.EqualFold(phrase, n.Name) })
-		v.Results = append(v.Results, *n)
+		found = append(found, *n)
 	}
-	slices.SortFunc(v.Results, func(a, b newsName) int {
+	slices.SortFunc(found, func(a, b newsName) int {
 		return cmp.Or(cmp.Compare(b.score, a.score), cmp.Compare(b.Publishers, a.Publishers), cmp.Compare(b.Stories, a.Stories), cmp.Compare(a.key, b.key))
 	})
-	v.Results = v.Results[:min(maxNamesShown, len(v.Results))]
+	for _, n := range found {
+		list := &v.What
+		switch n.Kind {
+		case nameKinds[names.Person]:
+			list = &v.People
+		case nameKinds[names.Organization]:
+			list = &v.Organizations
+		}
+		if len(*list) < maxNamesShown {
+			*list = append(*list, n)
+		}
+	}
+	v.meet()
 	w.Header().Set("Cache-Control", "private, no-store")
 	a.render(w, r, page{Kind: "names", Title: "Who’s in the news", Names: v, Notice: nameNotice(r)}, http.StatusOK)
 }
@@ -389,6 +508,85 @@ type nameForm struct {
 }
 
 func newNameForm(csrf, returnTo string, n newsName) nameForm { return nameForm{n, csrf, returnTo} }
+
+type nameBar struct{ Day, Stories, Height int }
+
+// meet works out, for each name on the page, its bars and which other names
+// share at least two of its stories.
+func (v *namesView) meet() {
+	all := v.Results()
+	for _, list := range [][]newsName{v.People, v.Organizations, v.What} {
+		for i := range list {
+			n := &list[i]
+			// Few stories stay low, so that one does not look like many.
+			top := max(3, slices.Max(n.perDay[:]))
+			for day, count := range n.perDay {
+				n.Bars = append(n.Bars, nameBar{day, count, (count*20 + top - 1) / top})
+			}
+			shared := map[string]int{}
+			for _, other := range all {
+				if other.key == n.key {
+					continue
+				}
+				for id := range n.stories {
+					if other.stories[id] {
+						shared[other.Name]++
+					}
+				}
+			}
+			for name, count := range shared {
+				if count > 1 {
+					n.With = append(n.With, name)
+				}
+			}
+			slices.SortFunc(n.With, func(a, b string) int { return cmp.Or(cmp.Compare(shared[b], shared[a]), cmp.Compare(a, b)) })
+			n.With = n.With[:min(4, len(n.With))]
+		}
+	}
+}
+
+// Trend says in words what the bars show.
+func (n newsName) Trend() string {
+	total, best, day := 0, 0, 0
+	for i, count := range n.perDay {
+		total += count
+		if count > 0 && count >= best {
+			best, day = count, i
+		}
+	}
+	when := fmt.Sprintf("%d days ago", nameBars-1-day)
+	switch nameBars - 1 - day {
+	case 0:
+		when = "in the last day"
+	case 1:
+		when = "yesterday"
+	}
+	return fmt.Sprintf("%s in two weeks, most %s", countStories(total), when)
+}
+
+func countStories(n int) string {
+	if n == 1 {
+		return "1 story"
+	}
+	return fmt.Sprintf("%d stories", n)
+}
+
+type namesColumn struct {
+	Page  any
+	Title string
+	Names []newsName
+}
+
+func newNamesColumn(page any, title string, list []newsName) namesColumn {
+	return namesColumn{page, title, list}
+}
+
+func barLeft(day int) int   { return day * 6 }
+func barTop(height int) int { return 21 - height }
+
+// lastWho says whether the name before all[i] is the last person or
+// organization.
+func lastWho(all []newsName, i int) bool { return i > 0 && all[i-1].Who() && !all[i].Who() }
 
 func nameNotice(r *http.Request) string {
 	switch r.URL.Query().Get("notice") {
@@ -415,7 +613,7 @@ func (a *App) reviewNames(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	byKey := fixesByKey(fixes)
-	all, err := a.gatherNames(stories, now.AddDate(0, 0, -7).Unix(), byKey)
+	all, err := a.gatherNames(stories, now, now.AddDate(0, 0, -7).Unix(), byKey)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -476,7 +674,18 @@ func (a *App) storyNames(r *http.Request, e Entry) ([]newsName, error) {
 	slices.SortFunc(out, func(a, b newsName) int {
 		return cmp.Or(cmp.Compare(b.Stories, a.Stories), cmp.Compare(a.start, b.start))
 	})
-	return out[:min(maxStoryNames, len(out))], nil
+	out = out[:min(maxStoryNames, len(out))]
+	// People and organizations first, each part still in order.
+	slices.SortStableFunc(out, func(a, b newsName) int {
+		switch {
+		case a.Who() == b.Who():
+			return 0
+		case a.Who():
+			return -1
+		}
+		return 1
+	})
+	return out, nil
 }
 
 func cleanName(raw string) (string, error) {
