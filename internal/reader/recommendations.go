@@ -229,7 +229,7 @@ const storyTextLimit = 16000
 func (s *Store) skipFeedback(ctx context.Context, uid int64, interests []readingInterest, now time.Time) error {
 	rows, err := s.DB.QueryContext(ctx, `
 SELECT e.title, `+topicsFor(uid)+`, substr(e.body,1,`+strconv.Itoa(storyTextLimit)+`),
-       coalesce(substr(c.body,1,`+strconv.Itoa(storyTextLimit)+`),''), coalesce(v.anchor_id,e.id), e.url
+       coalesce(substr(c.body,1,`+strconv.Itoa(storyTextLimit)+`),''), `+storyGroupFor(strconv.FormatInt(uid, 10))+`, e.url
 FROM states st JOIN entries e ON e.id=st.entry_id
 LEFT JOIN article_copies c ON c.entry_id=e.id AND c.user_id=st.user_id
 LEFT JOIN story_variants v ON v.entry_id=e.id
@@ -331,12 +331,12 @@ func (s *Store) recommendWithProfile(ctx context.Context, uid int64, filter Filt
 	where, filterArgs := entryWhere(uid, filter)
 	query := `
 WITH excluded AS (
-  SELECT e.url, coalesce(v.anchor_id,e.id) AS anchor_id
+  SELECT e.url, ` + storyGroupFor(strconv.FormatInt(uid, 10)) + ` AS anchor_id
   FROM states st JOIN entries e ON e.id=st.entry_id
   LEFT JOIN story_variants v ON v.entry_id=e.id
   WHERE st.user_id=? AND st.skipped=1 AND ` + visible + `
 ), candidates AS MATERIALIZED (
-  SELECT e.id, e.feed_id, e.published, e.url, e.title, f.title AS source, coalesce(v.anchor_id,e.id) AS anchor_id,
+  SELECT e.id, e.feed_id, e.published, e.url, e.title, f.title AS source, ` + storyGroupFor(strconv.FormatInt(uid, 10)) + ` AS anchor_id,
          tidings_interest_match(e.title,` + topicsFor(uid) + `,substr(e.body,1,` + strconv.Itoa(storyTextLimit) + `),
              coalesce(substr(c.body,1,` + strconv.Itoa(storyTextLimit) + `),''),?) AS match,
          coalesce(visit.opened>=?,0) AS recently_opened
@@ -346,7 +346,7 @@ WITH excluded AS (
   LEFT JOIN story_visits visit ON visit.entry_id=e.id AND visit.user_id=?
   WHERE e.published BETWEEN ? AND ? AND coalesce(st.saved,0)=0 AND ` + where + `
     AND e.url NOT IN (SELECT url FROM excluded)
-    AND coalesce(v.anchor_id,e.id) NOT IN (SELECT anchor_id FROM excluded)
+    AND ` + storyGroupFor(strconv.FormatInt(uid, 10)) + ` NOT IN (SELECT anchor_id FROM excluded)
 ), graded AS (
   SELECT candidates.*, json_extract(nullif(match,''),'$.interest.Words') AS subject,
          published + (json_extract(nullif(match,''),'$.score') - 2*recently_opened)*86400 AS priority

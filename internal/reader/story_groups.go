@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -619,7 +620,7 @@ func storyVersionPeers(uid int64, f Filter) (string, []any) {
 	f.CursorID = 0
 	where, args := entryWhere(uid, f)
 	return ` FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
-  WHERE e.id<>cand.id AND e.id IN (` + candidateVersionIDs + `) AND ` + where, append([]any{uid}, args...)
+  WHERE e.id<>cand.id AND e.id IN (` + candidateVersionIDs + `) AND NOT ` + splitFrom(strconv.FormatInt(uid, 10), "e.id,cand.id") + ` AND ` + where, append([]any{uid}, args...)
 }
 
 // newerStoryVersion finds a peer that would represent the story instead:
@@ -643,7 +644,8 @@ var visibleStoryPeer = strings.NewReplacer("e.", "peer.", "st.", "marker.").Repl
 
 func storyVersionHasState(condition string) string {
 	return `EXISTS (SELECT 1 FROM states marker JOIN entries peer ON peer.id=marker.entry_id
- WHERE marker.user_id=? AND ` + condition + ` AND peer.id<>e.id AND peer.id IN (` + relatedStoryIDs + `) AND ` + visibleStoryPeer + `)`
+ WHERE marker.user_id=? AND ` + condition + ` AND peer.id<>e.id AND peer.id IN (` + relatedStoryIDs + `) AND ` + visibleStoryPeer + `
+ AND NOT ` + splitFrom("marker.user_id", "e.id,peer.id") + `)`
 }
 
 func withoutHandledStoryVersions(where string, args []any, uid int64, unread bool) (string, []any) {
@@ -658,7 +660,7 @@ func markStoryVersionsUnread(ctx context.Context, tx *sql.Tx, uid, id int64) err
 	_, err := tx.ExecContext(ctx, `UPDATE states SET read=0 WHERE user_id=? AND read=1 AND entry_id IN (
  SELECT peer.id FROM entries e JOIN entries peer ON peer.id IN (`+relatedStoryIDs+`)
  JOIN states marker ON marker.entry_id=peer.id AND marker.user_id=?
- WHERE e.id=? AND `+visibleStoryPeer+`)`, uid, uid, id, uid, uid)
+ WHERE e.id=? AND `+visibleStoryPeer+` AND (peer.id=e.id OR NOT `+splitFrom("marker.user_id", "e.id,peer.id")+`))`, uid, uid, id, uid, uid)
 	return err
 }
 
@@ -679,7 +681,8 @@ func markStoryVersionsRead(ctx context.Context, tx *sql.Tx, uid int64, ids []int
 ), anchors AS (
   SELECT coalesce(v.anchor_id,p.id) AS id
   FROM picked p LEFT JOIN story_variants v ON v.entry_id=p.id
-  WHERE v.entry_id IS NOT NULL OR EXISTS(SELECT 1 FROM story_variants member WHERE member.anchor_id=p.id)
+  WHERE (v.entry_id IS NOT NULL OR EXISTS(SELECT 1 FROM story_variants member WHERE member.anchor_id=p.id))
+  AND NOT `+splitFrom(strconv.FormatInt(uid, 10), "p.id")+`
 ), versions AS (
   SELECT id FROM anchors UNION
   SELECT v.entry_id FROM story_variants v JOIN anchors a ON a.id=v.anchor_id
@@ -687,7 +690,7 @@ func markStoryVersionsRead(ctx context.Context, tx *sql.Tx, uid int64, ids []int
 INSERT INTO states(user_id,entry_id,read)
 SELECT ?,e.id,1 FROM versions v JOIN entries e ON e.id=v.id
 LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
-WHERE e.id NOT IN (SELECT id FROM picked) AND coalesce(st.skipped,0)=0 AND (`+visible+` OR coalesce(st.saved,0)=1)
+WHERE e.id NOT IN (SELECT id FROM picked) AND NOT `+splitFrom(strconv.FormatInt(uid, 10), "e.id")+` AND coalesce(st.skipped,0)=0 AND (`+visible+` OR coalesce(st.saved,0)=1)
 ON CONFLICT(user_id,entry_id) DO UPDATE SET read=1`, string(picked), uid, uid, uid, uid)
 	return err
 }

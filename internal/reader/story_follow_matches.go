@@ -21,7 +21,7 @@ var followerKeywordMuted = strings.ReplaceAll(keywordMuted, "?", "f.user_id")
 var followerOutsideKeeps = strings.ReplaceAll(outsideSourceKeeps, "?", "f.user_id")
 
 func storyFollowCandidates(ctx context.Context, tx *sql.Tx, feedID int64, now time.Time) ([]followCandidate, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT f.id,`+storyAnchor+`,e.published,e.url,e.title,substr(e.body,1,2000)
+	rows, err := tx.QueryContext(ctx, `SELECT f.id,CASE WHEN `+splitFrom("f.user_id", "e.id")+` THEN -e.id ELSE `+storyAnchor+` END,e.published,e.url,e.title,substr(e.body,1,2000)
  FROM followed_stories f JOIN users u ON u.id=f.user_id AND u.suspended=0 AND u.join_nonce IS NULL
  JOIN entries e ON e.id=f.seed_id
  LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=f.user_id

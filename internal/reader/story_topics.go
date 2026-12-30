@@ -32,6 +32,7 @@ var storyMuted = `(EXISTS (SELECT 1 FROM source_mutes rule WHERE rule.user_id=? 
   OR EXISTS (
     SELECT 1 FROM entries peer LEFT JOIN states marker ON marker.entry_id=peer.id AND marker.user_id=?
     WHERE peer.id<>e.id AND peer.id IN (` + relatedStoryIDs + `) AND ` + visibleStoryPeer + `
+      AND NOT ` + splitFrom("m.uid", "e.id,peer.id") + `
       AND tidings_topic_muted(peer.title,` + mutingTopics("peer") + `,peer.url,m.topics)
   ) END FROM (SELECT json_group_array(topic) AS topics,max(user_id) AS uid FROM muted_topics WHERE user_id=?) m))`
 

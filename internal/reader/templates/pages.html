@@ -115,6 +115,11 @@
 <section class="story-coverage" aria-label="Other coverage of this story">
   <ul>{{range $i, $v := .OtherVersions}}{{if lt $i storyStackShown}}<li><a href="{{storyLocation $v.ID "" $return}}">{{$v.Title}}</a> <span>{{$v.Source}}</span></li>{{end}}{{end}}</ul>
   {{if gt (len .OtherVersions) storyStackShown}}<details class="story-coverage-more"><summary>{{versionsBeyond .OtherVersions}} more</summary><ul>{{range $i, $v := .OtherVersions}}{{if ge $i storyStackShown}}<li><a href="{{storyLocation $v.ID "" $return}}">{{$v.Title}}</a> <span>{{$v.Source}}</span></li>{{end}}{{end}}</ul></details>{{end}}
+  <details class="story-separate"><summary>Not the same story?</summary>
+  <form method="post" action="/stories/separate"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="return_to" value="{{$return}}">
+    {{if gt (len .OtherVersions) 1}}<label>Which one does not belong? <select name="entry">{{range .OtherVersions}}<option value="{{.ID}}">{{.Title}} ({{.Source}})</option>{{end}}<option value="{{.ID}}">{{.Title}} ({{.Source}})</option></select></label>{{else}}<input type="hidden" name="entry" value="{{(index .OtherVersions 0).ID}}">{{end}}
+    <button class="button secondary small" name="answer" value="related">Different story</button> <button class="button secondary small" name="answer" value="unrelated">Unrelated</button>
+  </form></details>
   <form method="post" action="/read-page">
     <input type="hidden" name="csrf" value="{{$.CSRF}}">
     <input type="hidden" name="return_to" value="{{$return}}">

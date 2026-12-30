@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -74,7 +75,7 @@ WITH visits AS MATERIALIZED (
   WHERE st.user_id=? AND st.saved=1 AND e.published BETWEEN ? AND ?
     AND NOT EXISTS(SELECT 1 FROM visits WHERE entry_id=st.entry_id)
 )
-SELECT e.title,e.url,coalesce(v.anchor_id,e.id),`+topicsFor(uid)+`,
+SELECT e.title,e.url,`+storyGroupFor(strconv.FormatInt(uid, 10))+`,`+topicsFor(uid)+`,
        1 + coalesce(st.read,0) + 2*coalesce(st.saved,0) AS strength
 FROM signals visit JOIN entries e ON e.id=visit.entry_id
 LEFT JOIN states st ON st.user_id=? AND st.entry_id=e.id

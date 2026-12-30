@@ -81,6 +81,11 @@
 <p><a class="button secondary" href="/topics/fixes.jsonl" download hx-boost="false">Download {{len $v.TopicFixes}} {{if eq (len $v.TopicFixes) 1}}correction{{else}}corrections{{end}}</a></p>
 <ul class="name-review">{{range $v.TopicFixes}}<li><strong>{{if .Entry}}<a href="/story/{{.Entry}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</strong> <small>{{range $i, $t := .Topics}}{{if $i}}, {{end}}{{$t}}{{else}}No topic{{end}}</small><form method="post" action="/topics/fixes/{{.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="text-button" aria-label="Undo topics for {{.Title}}">Undo</button></form></li>{{end}}</ul>
 {{else}}<p>None yet. You can correct the topics Tidings gives a story on the story’s page.</p>{{end}}</section>
+<section class="paper" id="separated"><h2>Stories you separated</h2>
+{{if $v.Splits}}<p>They stand alone for you only. The download holds each one with the story it was stacked with, to improve how stories are grouped. Tidings sends it nowhere.</p>
+<p><a class="button secondary" href="/stories/separated.jsonl" download hx-boost="false">Download {{len $v.Splits}} {{if eq (len $v.Splits) 1}}story{{else}}stories{{end}}</a></p>
+<ul class="name-review">{{range $v.Splits}}<li><strong>{{if .Entry}}<a href="/story/{{.Entry}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</strong> <small>{{if eq .Answer "related"}}A different story from{{else}}Unrelated to{{end}} {{.Other}}</small><form method="post" action="/stories/separated/{{.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="text-button" aria-label="Put back {{.Title}}">Put back</button></form></li>{{end}}</ul>
+{{else}}<p>None yet. When a stack holds a story that does not belong, choose <strong>Not the same story?</strong> on it.</p>{{end}}</section>
 {{end}}
 
 {{define "story-topics"}}<div id="topics">{{if .Story.Topics}}<p>Topics: {{range $i, $topic := .Story.Topics}}{{if $i}}, {{end}}{{$topic}}{{end}}{{if eq .Story.TopicsBy "guess"}} <small>(Tidings’ guess)</small>{{else if eq .Story.TopicsBy "you"}} <small>(your choice)</small>{{end}}</p>{{end}}

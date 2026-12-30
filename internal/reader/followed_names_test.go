@@ -255,7 +255,7 @@ func TestFollowedNamesMigrationFromSchema35(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	want := schemaDump(t, s.DB)
-	tasteExec(t, s, "DROP TABLE followed_names; PRAGMA user_version=35")
+	tasteExec(t, s, "DROP TABLE followed_names; DROP TABLE story_splits; PRAGMA user_version=35")
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -66,7 +67,8 @@ func (s *Store) followStory(ctx context.Context, uid, id int64, now time.Time) (
 	if _, err := tx.ExecContext(ctx, `INSERT INTO followed_story_articles(follow_id,entry_id,kind)
  SELECT ?,peer.id,'version' FROM entries e JOIN entries peer ON peer.id IN (`+relatedStoryIDs+`)
  LEFT JOIN states marker ON marker.entry_id=peer.id AND marker.user_id=?
- WHERE e.id=? AND peer.id<>e.id AND (`+visibleStoryPeer+` OR coalesce(marker.saved,0)=1)`,
+ WHERE e.id=? AND peer.id<>e.id AND (`+visibleStoryPeer+` OR coalesce(marker.saved,0)=1)
+ AND NOT `+splitFrom(strconv.FormatInt(uid, 10), "e.id,peer.id"),
 		followID, uid, id, uid, uid); err != nil {
 		return 0, err
 	}
@@ -76,7 +78,7 @@ func (s *Store) followStory(ctx context.Context, uid, id int64, now time.Time) (
 func storyFollowForEntry(ctx context.Context, db entryQueryer, uid, id int64) (int64, error) {
 	var follow int64
 	err := db.QueryRowContext(ctx, `SELECT f.id FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
- JOIN followed_stories f ON f.user_id=? AND (f.seed_id IN (`+relatedStoryIDs+`) OR EXISTS(
+ JOIN followed_stories f ON f.user_id=? AND (f.seed_id=e.id OR (f.seed_id IN (`+relatedStoryIDs+`) AND NOT `+splitFrom("f.user_id", "e.id,f.seed_id")+`) OR EXISTS(
    SELECT 1 FROM followed_story_articles a WHERE a.follow_id=f.id AND a.entry_id=e.id AND a.hidden=0))
  JOIN entries seed ON seed.id=f.seed_id
  LEFT JOIN states seed_state ON seed_state.entry_id=seed.id AND seed_state.user_id=f.user_id

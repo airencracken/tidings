@@ -193,6 +193,10 @@ html[data-page-width="full"] { --page-width: 100vw; }
 .story-coverage-more ul { margin-top: 8px; }
 .story-coverage form { margin-top: 10px; }
 .story-coverage .text-button { font-size: 13px; }
+.story-separate { margin-top: 10px; }
+.story-separate summary { width: fit-content; min-height: 24px; cursor: pointer; color: var(--muted); font-size: 13px; }
+.story-separate label { display: block; margin-block-end: 8px; }
+.story-separate select { max-width: 100%; }
 .keyboard-selected { outline: 3px solid var(--green); outline-offset: 4px; }
 .reading-end { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 18px; margin-top: 24px; }
 .pagination .button { font-size: 13px; padding: 9px 14px; }

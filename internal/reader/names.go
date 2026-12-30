@@ -62,6 +62,7 @@ type namesView struct {
 	Unsure                      []newsName
 	Fixes                       []nameFix
 	TopicFixes                  []topicFix
+	Splits                      []storySplit
 	Known                       []string
 }
 
@@ -636,6 +637,10 @@ func (a *App) reviewNames(w http.ResponseWriter, r *http.Request) {
 	}
 	v := namesView{Fixes: fixes}
 	if v.TopicFixes, err = a.Store.topicFixes(r.Context(), uid); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if v.Splits, err = a.Store.storySplits(r.Context(), uid); err != nil {
 		a.fail(w, r, err)
 		return
 	}

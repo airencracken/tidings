@@ -89,7 +89,7 @@ func TestStoriesGroupByHeadlineName(t *testing.T) {
 	if storyGroupOf(t, s, ids["studio2"]) != storyGroupOf(t, s, ids["studio"]) {
 		t.Fatal("two publishers' reports are apart")
 	}
-	tasteExec(t, s, "DELETE FROM story_variants; DROP TABLE followed_names; PRAGMA user_version=35")
+	tasteExec(t, s, "DELETE FROM story_variants; DROP TABLE followed_names; DROP TABLE story_splits; PRAGMA user_version=35")
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}

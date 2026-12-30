@@ -7886,5 +7886,117 @@
     "after": "\"year\": true,",
     "package": "./internal/reader",
     "run": "^TestNewYearIsNoName$"
+  },
+  {
+    "name": "separated stories stay stacked on shelves",
+    "file": "internal/reader/story_groups.go",
+    "before": "AND NOT ` + splitFrom(strconv.FormatInt(uid, 10), \"e.id,cand.id\") + ` AND ",
+    "after": "AND 0<>` + strconv.FormatInt(uid, 10) + ` AND ",
+    "package": "./internal/reader",
+    "run": "^TestSeparateAStory$"
+  },
+  {
+    "name": "a separated story still hides its stack",
+    "file": "internal/reader/story_groups.go",
+    "before": "AND NOT ` + splitFrom(\"marker.user_id\", \"e.id,peer.id\") + `)`",
+    "after": "AND 1)`",
+    "package": "./internal/reader",
+    "run": "^TestSeparatedStoriesKeepTheirOwnState$"
+  },
+  {
+    "name": "unread reaches a separated story",
+    "file": "internal/reader/story_groups.go",
+    "before": "AND (peer.id=e.id OR NOT `+splitFrom(\"marker.user_id\", \"e.id,peer.id\")+`))`",
+    "after": "AND 1)`",
+    "package": "./internal/reader",
+    "run": "^TestSeparatedStoriesKeepTheirOwnState$"
+  },
+  {
+    "name": "reading a separated story reads its stack",
+    "file": "internal/reader/story_groups.go",
+    "before": "AND NOT `+splitFrom(strconv.FormatInt(uid, 10), \"p.id\")+`\n",
+    "after": "AND 0<>`+strconv.FormatInt(uid, 10)+`\n",
+    "package": "./internal/reader",
+    "run": "^TestSeparatedStoriesKeepTheirOwnState$"
+  },
+  {
+    "name": "reading a stack reads a separated story",
+    "file": "internal/reader/story_groups.go",
+    "before": "AND NOT `+splitFrom(strconv.FormatInt(uid, 10), \"e.id\")+` AND coalesce",
+    "after": "AND 0<>`+strconv.FormatInt(uid, 10)+` AND coalesce",
+    "package": "./internal/reader",
+    "run": "^TestSeparatedStoriesKeepTheirOwnState$"
+  },
+  {
+    "name": "a muted topic reaches separated stories",
+    "file": "internal/reader/story_topics.go",
+    "before": "AND NOT ` + splitFrom(\"m.uid\", \"e.id,peer.id\") + `",
+    "after": "AND 1",
+    "package": "./internal/reader",
+    "run": "^TestSeparatedStoriesElsewhere$"
+  },
+  {
+    "name": "following a stack takes in a separated story",
+    "file": "internal/reader/story_following.go",
+    "before": "AND NOT `+splitFrom(strconv.FormatInt(uid, 10), \"e.id,peer.id\"),",
+    "after": "AND 0<>`+strconv.FormatInt(uid, 10),",
+    "package": "./internal/reader",
+    "run": "^TestSeparatedStoriesElsewhere$"
+  },
+  {
+    "name": "a separated story shares its stack's follow",
+    "file": "internal/reader/story_following.go",
+    "before": "AND NOT `+splitFrom(\"f.user_id\", \"e.id,f.seed_id\")+`)",
+    "after": "AND 1)",
+    "package": "./internal/reader",
+    "run": "^TestSeparatedStoriesElsewhere$"
+  },
+  {
+    "name": "separated stories count as one story",
+    "file": "internal/reader/story_splits.go",
+    "before": "` THEN -e.id ELSE coalesce",
+    "after": "` THEN coalesce(v.anchor_id,e.id) ELSE coalesce",
+    "package": "./internal/reader",
+    "run": "^TestSeparatedStoriesElsewhere$"
+  },
+  {
+    "name": "anyone can put a story back",
+    "file": "internal/reader/story_splits.go",
+    "before": "WHERE id=? AND user_id=?`",
+    "after": "WHERE id=? AND 0<>?`",
+    "package": "./internal/reader",
+    "run": "^TestSeparateAStory$"
+  },
+  {
+    "name": "a separated story stays read",
+    "file": "internal/reader/story_splits.go",
+    "before": "UPDATE states SET read=0 WHERE user_id=? AND entry_id=?",
+    "after": "UPDATE states SET read=read WHERE user_id=? AND entry_id=?",
+    "package": "./internal/reader",
+    "run": "^TestSeparateAStory$"
+  },
+  {
+    "name": "strangers can separate stories",
+    "file": "internal/reader/story_splits.go",
+    "before": "AND `+visible+` AND `+visibleStoryPeer+` AND NOT",
+    "after": "AND 2 IN (?,?) IN (0,1) AND 2 IN (?,?) IN (0,1) AND NOT",
+    "package": "./internal/reader",
+    "run": "^TestSeparateRefusals$"
+  },
+  {
+    "name": "one separation too many",
+    "file": "internal/reader/story_splits.go",
+    "before": "if total > maxStorySplits {",
+    "after": "if total > maxStorySplits+1 {",
+    "package": "./internal/reader",
+    "run": "^TestStorySplitLimitAndAtomicity$"
+  },
+  {
+    "name": "the wrong story is recorded as the match",
+    "file": "internal/reader/story_splits.go",
+    "before": "ORDER BY peer.id=`+storyAnchor+` DESC,",
+    "after": "ORDER BY ",
+    "package": "./internal/reader",
+    "run": "^TestDownloadSeparatedStories$"
   }
 ]
