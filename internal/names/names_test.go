@@ -246,3 +246,37 @@ func TestSettle(t *testing.T) {
 		}
 	}
 }
+
+// The net that ships knows some everyday names. Its real test is a set of
+// hand-checked names from stories, which is not public.
+func TestDefaultNet(t *testing.T) {
+	t.Parallel()
+	net, err := Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string]Kind{
+		"The company said on Monday that Nintendo will open a new studio next year.": Organization,
+		"Heavy rain is expected in Osaka and nearby towns on Tuesday.":               Place,
+		"The film was directed by Hiroshi Tanaka, who said he was pleased.":          Person,
+	} {
+		all := Find(text, net.Commonness)
+		c := net.Judge(all[len(all)-1])
+		if kind, chance := c.Best(); kind != want || chance < .75 || c[None] > .6 {
+			t.Errorf("%q: %q is kind %d at %.2f, not a name %.2f", text, all[len(all)-1].Name, kind, chance, c[None])
+		}
+	}
+}
+
+func BenchmarkStory(b *testing.B) {
+	net, err := Default()
+	if err != nil {
+		b.Fatal(err)
+	}
+	text := strings.Repeat("Prime Minister Takaichi Sanae met executives from Nintendo in Kyoto on Tuesday to discuss tariffs. ", 20)
+	for b.Loop() {
+		for _, m := range Find(text, net.Commonness) {
+			net.Judge(m)
+		}
+	}
+}
