@@ -4,6 +4,35 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.34.0
+
+You can now follow a name, more reports of the same news are stacked together,
+and you can fix a stack that is wrong.
+
+**Follow a person, organization, place or thing.** Choose **Follow a name** on
+a story, **Follow** in **Who's in the news**, or type a name under
+**Following**. Its page shows the last 30 days of stories about it from your
+sources, then those that only mention it. Your name corrections apply. You can
+follow up to 50 names, and only you see them.
+
+**Better stacks.** Two publishers often write very different headlines about
+the same news. Tidings now also stacks them when both headlines share a name
+and enough other words. Like the names and topics, this works best in English.
+
+**Not the same story?** is a new choice on every stack. Say which story does
+not belong, then choose **Different story** if they are related, or
+**Unrelated** if they have nothing to do with each other. It becomes unread and
+stands alone from then on, for you only. **Review names and topics** lists the
+stories you separated, where you can put them back or download them.
+
+A story's own page now lists the rest of its stack under **Other coverage**,
+with the same choice, even after you have read them.
+
+This release upgrades the database to schema 36, which adds tables for followed
+names and separated stories, and groups recent stories again. Stop Tidings and
+back up the data directory first; older versions cannot open it afterward. This
+release uses Comfylib 0.22.1.
+
 ## 0.33.0
 
 Tidings now works out what your stories are about, and who is in them. Two
