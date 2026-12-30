@@ -440,7 +440,7 @@ func v24(t *testing.T, db *sql.DB) {
 		"DROP TABLE frontpage_hidden", "DROP TABLE frontpage_picks", "DROP TABLE frontpage_sites", "DROP TABLE frontpage_stories",
 		"DROP TABLE frontpage_days", "DROP TABLE frontpage_sources", "ALTER TABLE instance_options DROP COLUMN frontpages",
 		// And schema 34's name corrections.
-		"DROP TABLE name_fixes",
+		"DROP TABLE name_fixes", "DROP TABLE topic_fixes", "DROP TABLE guessed_topics",
 		"PRAGMA user_version=24", "COMMIT", "PRAGMA foreign_keys=ON")
 	for _, statement := range statements {
 		if _, err := db.Exec(statement); err != nil {

@@ -107,7 +107,10 @@ var migrationV33 string
 //go:embed migration_v34.sql
 var migrationV34 string
 
-const currentSchema = 34
+//go:embed migration_v35.sql
+var migrationV35 string
+
+const currentSchema = 35
 
 type addedColumn struct{ name, definition string }
 
@@ -526,6 +529,10 @@ END;`)
 	if err == nil && version < 34 {
 		_, err = tx.Exec(migrationV34)
 	}
+	// Schema 35 adds the topics Tidings works out for itself.
+	if err == nil && version < 35 {
+		_, err = tx.Exec(migrationV35)
+	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
 	}
@@ -909,8 +916,8 @@ func readEntry(ctx context.Context, db entryQueryer, uid, id int64) (Entry, erro
 	var topics string
 	// A story sent by another member is readable on its own; ViaShare tells
 	// the story page not to offer controls that reach the rest of its source.
-	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),` + storySource + `, ` + entryTopics + `,NOT (` + visible + ` OR coalesce(st.saved,0)=1 OR coalesce(` + ownPage + `,0)),e.audio_url,e.audio_type,e.audio_duration,e.site<>'',e.page_date FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND ` + readableStory
-	err := db.QueryRowContext(ctx, q, uid, uid, uid, id, uid, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics, &e.ViaShare, &e.AudioURL, &e.AudioType, &e.AudioDuration, &e.SavedPage, &e.PageDate)
+	q := `SELECT e.id,e.feed_id,coalesce(nullif(e.original_key,''),e.key),e.title,e.url,e.body,e.body_html,e.image_url,e.published,coalesce(st.read,0),coalesce(st.saved,0),coalesce(st.skipped,0),` + storySource + `, ` + topicsFor(uid) + `,` + topicsBy(uid) + `,NOT (` + visible + ` OR coalesce(st.saved,0)=1 OR coalesce(` + ownPage + `,0)),e.audio_url,e.audio_type,e.audio_duration,e.site<>'',e.page_date FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.id=? AND ` + readableStory
+	err := db.QueryRowContext(ctx, q, uid, uid, uid, id, uid, uid, uid).Scan(&e.ID, &e.FeedID, &e.Key, &e.Title, &e.URL, &e.Body, &e.BodyHTML, &e.ImageURL, &e.Published, &e.Read, &e.Saved, &e.Skipped, &e.Source, &topics, &e.TopicsBy, &e.ViaShare, &e.AudioURL, &e.AudioType, &e.AudioDuration, &e.SavedPage, &e.PageDate)
 	if err == nil {
 		e.Topics = decodeTopics(topics)
 		var body, rich string
@@ -1271,6 +1278,9 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 				if err = saveStoryTopics(ctx, tx, id, e.Topics); err != nil {
 					return err
 				}
+			}
+			if err = guessStoryTopics(ctx, tx, id, e); err != nil {
+				return err
 			}
 
 			if !restored {

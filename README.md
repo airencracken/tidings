@@ -374,6 +374,21 @@ Open **Layout** on the reading table to choose Standard, Wide or Full width.
 Page width follows your account. Story spacing stays with this browser,
 and open articles keep their own reading width.
 
+## Topics
+
+Many publishers do not say what their stories are about. Tidings works it out
+for those, from a list of 49 topics, and shows it on the story as its guess. A
+small neural network that comes with Tidings does this on your server, and it
+sends nothing anywhere.
+
+Guessed topics work like a publisher's own in your interests, search and
+reading dashboard. A muted topic only hides a story when Tidings is very sure.
+When the publisher sends topics, those are used instead.
+
+Open **Correct topics** on a story to choose better ones, or none. Your choice
+counts for you only. **Review names and topics** lists your corrections, and
+you can download them to train the network again.
+
 ## Who's in the news
 
 **Who's in the news** lists the people, organizations, places and things that

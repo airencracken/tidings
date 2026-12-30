@@ -228,7 +228,7 @@ const storyTextLimit = 16000
 // day of recency, capped at two days.
 func (s *Store) skipFeedback(ctx context.Context, uid int64, interests []readingInterest, now time.Time) error {
 	rows, err := s.DB.QueryContext(ctx, `
-SELECT e.title, `+entryTopics+`, substr(e.body,1,`+strconv.Itoa(storyTextLimit)+`),
+SELECT e.title, `+topicsFor(uid)+`, substr(e.body,1,`+strconv.Itoa(storyTextLimit)+`),
        coalesce(substr(c.body,1,`+strconv.Itoa(storyTextLimit)+`),''), coalesce(v.anchor_id,e.id), e.url
 FROM states st JOIN entries e ON e.id=st.entry_id
 LEFT JOIN article_copies c ON c.entry_id=e.id AND c.user_id=st.user_id
@@ -337,7 +337,7 @@ WITH excluded AS (
   WHERE st.user_id=? AND st.skipped=1 AND ` + visible + `
 ), candidates AS MATERIALIZED (
   SELECT e.id, e.feed_id, e.published, e.url, e.title, f.title AS source, coalesce(v.anchor_id,e.id) AS anchor_id,
-         tidings_interest_match(e.title,` + entryTopics + `,substr(e.body,1,` + strconv.Itoa(storyTextLimit) + `),
+         tidings_interest_match(e.title,` + topicsFor(uid) + `,substr(e.body,1,` + strconv.Itoa(storyTextLimit) + `),
              coalesce(substr(c.body,1,` + strconv.Itoa(storyTextLimit) + `),''),?) AS match,
          coalesce(visit.opened>=?,0) AS recently_opened
   FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?

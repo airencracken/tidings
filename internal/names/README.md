@@ -26,7 +26,7 @@ which it was not trained on, 77% of 38,000 mentions come out exactly right.
 
 ## Training it again
 
-Corrections downloaded from **Review names** go last. The other files hold
+Corrections downloaded from **Review names and topics** go last. The other files hold
 `[sentence, [[start, end, kind, how sure], ...]]` rows:
 
     go run ./scripts/names train -out internal/names/net.bin.gz marked.json tidings-names.jsonl

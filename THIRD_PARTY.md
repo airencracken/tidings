@@ -12,6 +12,7 @@ runtime dependencies are:
 | Go x/image | Feed image decoding and resizing | BSD-3-Clause |
 | Gofrs flock | Instance and command file locks | BSD-3-Clause |
 | Modernc SQLite | SQLite without cgo | BSD-3-Clause; SQLite public domain |
+| [GloVe](https://nlp.stanford.edu/projects/glove/) | Word vectors that `internal/topics/net.bin.gz` started from | PDDL 1.0 |
 | [Few-NERD](https://ningding97.github.io/fewnerd/) | Marked sentences that trained `internal/names/net.bin.gz` | CC BY-SA 4.0 |
 | [CrossNER](https://github.com/zliucr/CrossNER) | The same | MIT |
 | [WNUT 2017](https://github.com/leondz/emerging_entities_17) | The same | CC BY 4.0 |

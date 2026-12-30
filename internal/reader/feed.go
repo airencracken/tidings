@@ -56,6 +56,7 @@ type Entry struct {
 	Source               string   `json:"source"`
 	Category             string   `json:"category"`
 	Topics               []string `json:"-"`
+	TopicsBy             string   `json:"-"`
 	RecommendationReason string   `json:"-"`
 	// ViaShare marks a story the reader can open only because another
 	// member sent it to them.

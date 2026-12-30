@@ -418,7 +418,7 @@ func TestFrontPagesMigrationFromSchema32(t *testing.T) {
 	s := testStore(t)
 	want := schemaDump(t, s.DB)
 	tasteExec(t, s, `DROP TABLE frontpage_hidden; DROP TABLE frontpage_picks; DROP TABLE frontpage_sites; DROP TABLE frontpage_stories; DROP TABLE frontpage_days; DROP TABLE frontpage_sources;
- ALTER TABLE instance_options DROP COLUMN frontpages; DROP TABLE name_fixes; PRAGMA user_version=32`)
+ ALTER TABLE instance_options DROP COLUMN frontpages; DROP TABLE name_fixes; DROP TABLE topic_fixes; DROP TABLE guessed_topics; PRAGMA user_version=32`)
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}

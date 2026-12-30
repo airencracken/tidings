@@ -608,6 +608,14 @@ db.commit()
   assert.equal(await page.getByRole('button',{name:'Mark read',exact:true}).count(),1);
 
   // Pass a story along: the recipient reads that story without following its source.
+  // Topics can be corrected without a script, and the choice shows at once.
+  await page.goto(origin+'/story/3');
+  await page.locator('#topics summary').click();
+  for(const box of await page.locator('#topics input[type=checkbox]:checked').all()) await box.uncheck();
+  await page.locator('#topics').getByLabel('Science',{exact:true}).check();
+  await Promise.all([page.waitForURL(/\/story\/3/),page.locator('#topics').getByRole('button',{name:'Save topics'}).click()]);
+  await page.getByText('(your choice)').waitFor();
+  assert.match(await page.locator('#topics > p').innerText(),/^Topics: Science/);
   await page.goto(origin+'/story/3');
   await act(page.getByLabel('alice',{exact:true}), 'check');
   await act(page.getByLabel('A short note (optional)',{exact:true}), 'fill', 'For your Sunday <b>coffee</b>');
@@ -916,7 +924,7 @@ db.commit()
     await act(page.getByLabel('Color theme',{exact:true}), 'selectOption', theme);
     for(const width of [375,768,1024,1440]) {
       await page.setViewportSize({width,height:1000});
-      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights','/listening','/reading?days=90','/sources/fetching','/source/1']) {
+      for(const route of ['/','/sources','/groups','/account','/admin','/account/invitations','/story/1','/story/6','/shared','/shared/sent','/highlights','/listening','/reading?days=90','/sources/fetching','/source/1','/names?days=7','/names/review']) {
         await page.goto(origin+route);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth+1),`${route} overflows at ${width} in ${theme}`);
         if(screenshotDir && route==='/account/invitations' && [375,1440].includes(width))await page.screenshot({path:path.join(screenshotDir,`invitations-${theme}-${width}.png`),fullPage:true});

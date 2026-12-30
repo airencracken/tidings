@@ -21,17 +21,19 @@ import (
 const (
 	maxStoryTopics = 16
 	maxTopicLength = 80
-	entryTopics    = `coalesce((SELECT labels FROM story_topics WHERE entry_id=e.id),'[]')`
+	// entryTopics are what the publisher says a story is about, or else what
+	// Tidings makes of it. topicsFor also knows what a member says.
+	entryTopics = `coalesce((SELECT labels FROM story_topics WHERE entry_id=e.id),(SELECT labels FROM guessed_topics WHERE entry_id=e.id),'[]')`
 )
 
 var storyMuted = `(EXISTS (SELECT 1 FROM source_mutes rule WHERE rule.user_id=? AND rule.feed_id=e.feed_id
   AND tidings_story_muted(e.title,json_array(e.body),rule.phrases)) OR (SELECT CASE WHEN m.topics='[]' THEN 0 ELSE
-  tidings_topic_muted(e.title,` + entryTopics + `,e.url,m.topics)
+  tidings_topic_muted(e.title,` + mutingTopics("e") + `,e.url,m.topics)
   OR EXISTS (
     SELECT 1 FROM entries peer LEFT JOIN states marker ON marker.entry_id=peer.id AND marker.user_id=?
     WHERE peer.id<>e.id AND peer.id IN (` + relatedStoryIDs + `) AND ` + visibleStoryPeer + `
-      AND tidings_topic_muted(peer.title,coalesce((SELECT labels FROM story_topics WHERE entry_id=peer.id),'[]'),peer.url,m.topics)
-  ) END FROM (SELECT json_group_array(topic) AS topics FROM muted_topics WHERE user_id=?) m))`
+      AND tidings_topic_muted(peer.title,` + mutingTopics("peer") + `,peer.url,m.topics)
+  ) END FROM (SELECT json_group_array(topic) AS topics,max(user_id) AS uid FROM muted_topics WHERE user_id=?) m))`
 
 func publisherTopics(item xmlEntry) []string {
 	var topics []string

@@ -130,8 +130,8 @@
   {
     "name": "muted topics are private to each account",
     "file": "internal/reader/story_topics.go",
-    "before": "json_group_array(topic) AS topics FROM muted_topics WHERE user_id=?",
-    "after": "json_group_array(topic) AS topics FROM muted_topics WHERE ?>0",
+    "before": "AS uid FROM muted_topics WHERE user_id=?",
+    "after": "AS uid FROM muted_topics WHERE ?>0",
     "package": "./internal/reader",
     "run": "^TestMutedTopicsHTTPContractAndShelfIsolation$"
   },
@@ -3186,8 +3186,8 @@
   {
     "name": "shelves check topic mutes without the story link",
     "file": "internal/reader/story_topics.go",
-    "before": "tidings_topic_muted(e.title,` + entryTopics + `,e.url,m.topics)",
-    "after": "tidings_topic_muted(e.title,` + entryTopics + `,'',m.topics)",
+    "before": "mutingTopics(\"e\") + `,e.url,",
+    "after": "mutingTopics(\"e\") + `,'',",
     "package": "./internal/reader",
     "run": "^TestMutedTopicsUseLinkSectionsAndSingularLabels$"
   },
@@ -7566,5 +7566,133 @@
     "after": "fixed ||",
     "package": "./internal/reader",
     "run": "^TestJoinSurnames$"
+  },
+  {
+    "name": "a guess stays beside the publisher's topics",
+    "file": "internal/reader/guessed_topics.go",
+    "before": "\tif len(e.Topics) > 0 {",
+    "after": "\tif len(e.Topics) > 99 {",
+    "package": "./internal/reader",
+    "run": "^TestFetchGuessesTopics$"
+  },
+  {
+    "name": "an unsure guess hides stories",
+    "file": "internal/reader/guessed_topics.go",
+    "before": "(SELECT sure FROM guessed_topics",
+    "after": "(SELECT labels FROM guessed_topics",
+    "package": "./internal/reader",
+    "run": "^TestMutingNeedsASureGuess$"
+  },
+  {
+    "name": "one member's topics change another's",
+    "file": "internal/reader/guessed_topics.go",
+    "before": "entry_id=e.id AND user_id=` + strconv.FormatInt(uid, 10) + `),` + entryTopics",
+    "after": "entry_id=e.id AND user_id<>-` + strconv.FormatInt(uid, 10) + `),` + entryTopics",
+    "package": "./internal/reader",
+    "run": "^TestTopicFixesArePrivate$"
+  },
+  {
+    "name": "a correction does not bring a muted story back",
+    "file": "internal/reader/guessed_topics.go",
+    "before": ".id AND user_id=m.uid)",
+    "after": ".id AND user_id=-m.uid)",
+    "package": "./internal/reader",
+    "run": "^TestMutingNeedsASureGuess$"
+  },
+  {
+    "name": "a member removes another's topic correction",
+    "file": "internal/reader/guessed_topics.go",
+    "before": "`DELETE FROM topic_fixes WHERE id=? AND user_id=?`",
+    "after": "`DELETE FROM topic_fixes WHERE id=? AND 0<>?`",
+    "package": "./internal/reader",
+    "run": "^TestTopicFixesArePrivate$"
+  },
+  {
+    "name": "any words are a topic",
+    "file": "internal/reader/guessed_topics.go",
+    "before": "!slices.Contains(topics.Names, topic) ||",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestTopicFixRejects$"
+  },
+  {
+    "name": "a publisher's topics can be replaced",
+    "file": "internal/reader/guessed_topics.go",
+    "before": "\tif e.TopicsBy == \"\" {",
+    "after": "\tif e.TopicsBy == \"never\" {",
+    "package": "./internal/reader",
+    "run": "^TestTopicFixRejects$"
+  },
+  {
+    "name": "stories an earlier net read are left alone",
+    "file": "internal/reader/guessed_topics.go",
+    "before": "WHERE entry_id=e.id AND net=?)",
+    "after": "WHERE entry_id=e.id AND 0<>?)",
+    "package": "./internal/reader",
+    "run": "^TestOldStoriesGetTopics$"
+  },
+  {
+    "name": "old stories are read once a round",
+    "file": "internal/reader/guessed_topics.go",
+    "before": "\t\tif n < oldTopicBatch {",
+    "after": "\t\tif n <= oldTopicBatch {",
+    "package": "./internal/reader",
+    "run": "^TestOldStoriesGetTopics$"
+  },
+  {
+    "name": "a sent address decides where a topic correction returns",
+    "file": "internal/reader/guessed_topics.go",
+    "before": "!strings.HasPrefix(target.Path, \"/story/\")",
+    "after": "!strings.HasPrefix(target.Path, \"/\")",
+    "package": "./internal/reader",
+    "run": "^TestTopicFixesArePrivate$"
+  },
+  {
+    "name": "a few words are enough to guess a topic",
+    "file": "internal/topics/topics.go",
+    "before": "\tif kept < enough {",
+    "after": "\tif kept < 0 {",
+    "package": "./internal/topics",
+    "run": "^TestDefaultNet$"
+  },
+  {
+    "name": "a topic net of any size is read",
+    "file": "internal/topics/topics.go",
+    "before": "len(data) != want {",
+    "after": "len(data) < want {",
+    "package": "./internal/topics",
+    "run": "^TestPackKeepsTheNet$"
+  },
+  {
+    "name": "a topic net with a wrong scale is read",
+    "file": "internal/topics/topics.go",
+    "before": "!(scale >= 0 && scale < 1e6)",
+    "after": "scale < 0",
+    "package": "./internal/topics",
+    "run": "^TestPackKeepsTheNet$"
+  },
+  {
+    "name": "the topics net reads the whole story",
+    "file": "internal/topics/topics.go",
+    "before": "\tif len(body) > opening {",
+    "after": "\tif len(body) > opening*99 {",
+    "package": "./internal/topics",
+    "run": "^TestHostileText$"
+  },
+  {
+    "name": "a match is one of the Games",
+    "file": "internal/topics/topics.go",
+    "before": "if chances[sports] >= .4 && chances[games] >= .4 {",
+    "after": "if chances[sports] >= 2 {",
+    "package": "./internal/topics",
+    "run": "^TestSportsAreNotGames$"
+  },
+  {
+    "name": "a video game is one of the Sports",
+    "file": "internal/topics/topics.go",
+    "before": "\t\tif playful.MatchString(title + \" \" + body[:min(len(body), opening)]) {",
+    "after": "\t\tif false {",
+    "package": "./internal/topics",
+    "run": "^TestSportsAreNotGames$"
   }
 ]

@@ -276,7 +276,7 @@ WHERE r.user_id=? AND r.at>=? AND r.at<? GROUP BY t.tag`, uid, from, until)
 		return d, err
 	}
 	labels, err := readingRows(ctx, s.DB, `SELECT topic.value,0,'',`+counts+` FROM reading_events r
-JOIN story_topics st ON st.entry_id=r.entry_id JOIN json_each(st.labels) topic
+JOIN entries e ON e.id=r.entry_id JOIN json_each(`+topicsFor(uid)+`) topic
 WHERE r.user_id=? AND r.at>=? AND r.at<? AND topic.type='text' GROUP BY topic.value`, uid, from, until)
 	if err != nil {
 		return d, err

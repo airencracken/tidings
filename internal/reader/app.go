@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -38,6 +39,7 @@ import (
 	"github.com/airencracken/comfylib/token"
 	"github.com/airencracken/comfylib/twofactor"
 	"github.com/airencracken/comfylib/ui"
+	"github.com/airencracken/tidings/internal/topics"
 )
 
 //go:embed templates/*.html static/* catalog.json catalog_profiles.json
@@ -302,6 +304,8 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		"nameColumn": newNamesColumn,
 		"barLeft":    barLeft,
 		"barTop":     barTop,
+		"topicNames": func() []string { return slices.Sorted(slices.Values(topics.Names)) },
+		"hasTopic":   slices.Contains[[]string],
 		"lastWho":    lastWho,
 		"host": func(s string) string {
 			u, _ := url.Parse(s)
@@ -591,6 +595,9 @@ func (a *App) routes() {
 	a.mux.HandleFunc("GET /names/fixes.jsonl", a.downloadNameFixes)
 	a.mux.HandleFunc("POST /names/fix", a.fixName)
 	a.mux.HandleFunc("POST /names/fixes/{id}/remove", a.removeNameFix)
+	a.mux.HandleFunc("POST /story/{id}/topics", a.fixTopics)
+	a.mux.HandleFunc("GET /topics/fixes.jsonl", a.downloadTopicFixes)
+	a.mux.HandleFunc("POST /topics/fixes/{id}/remove", a.removeTopicFix)
 	a.mux.HandleFunc("POST /discover/compare", a.compareSources)
 	a.mux.HandleFunc("POST /discover/follow", a.followFindings)
 	a.mux.HandleFunc("POST /discover/blogroll", a.sitesTheyRead)
@@ -1836,6 +1843,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 	a.refreshMu.Unlock()
 	a.endTrials(ctx, time.Now())
 	a.deleteDroppedPages(ctx, time.Now())
+	a.guessOldTopics(ctx)
 	a.StartRefresh(0, true)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -1849,6 +1857,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 			a.refreshMu.Unlock()
 			a.endTrials(ctx, now)
 			a.deleteDroppedPages(ctx, now)
+			a.guessOldTopics(ctx)
 			a.StartRefresh(0, true)
 			a.StartProfileRefresh(now)
 			a.StartFrontPages(now)

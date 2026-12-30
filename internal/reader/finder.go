@@ -240,7 +240,7 @@ func (a *App) similarTopics(ctx context.Context, uid int64, source Feed) ([]stri
 			terms = append(terms, item.Category)
 		}
 	}
-	rows, err := a.Store.DB.QueryContext(ctx, `SELECT e.title,`+entryTopics+` FROM entries e
+	rows, err := a.Store.DB.QueryContext(ctx, `SELECT e.title,`+topicsFor(uid)+` FROM entries e
  JOIN subscriptions s ON s.feed_id=e.feed_id
  WHERE s.user_id=? AND e.feed_id=? ORDER BY e.published DESC,e.id DESC LIMIT 24`, uid, source.ID)
 	if err != nil {

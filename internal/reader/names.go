@@ -61,6 +61,7 @@ type namesView struct {
 	People, Organizations, What []newsName
 	Unsure                      []newsName
 	Fixes                       []nameFix
+	TopicFixes                  []topicFix
 	Known                       []string
 }
 
@@ -619,6 +620,10 @@ func (a *App) reviewNames(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := namesView{Fixes: fixes}
+	if v.TopicFixes, err = a.Store.topicFixes(r.Context(), uid); err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	for _, n := range all {
 		if _, fixed := byKey[n.key]; fixed || n.Stories < 2 || len(n.uses) == 0 {
 			continue
@@ -640,7 +645,7 @@ func (a *App) reviewNames(w http.ResponseWriter, r *http.Request) {
 	})
 	v.Unsure = v.Unsure[:min(maxNamesReview, len(v.Unsure))]
 	w.Header().Set("Cache-Control", "private, no-store")
-	a.render(w, r, page{Kind: "names-review", Title: "Review names", Names: v, Notice: nameNotice(r)}, http.StatusOK)
+	a.render(w, r, page{Kind: "names-review", Title: "Review names and topics", Names: v, Notice: nameNotice(r)}, http.StatusOK)
 }
 
 // storyNames are the names in one story, those it uses most first.
