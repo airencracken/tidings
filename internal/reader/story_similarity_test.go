@@ -400,12 +400,15 @@ func TestStoryGroupingMatchesDifferentlyWordedCoverage(t *testing.T) {
 // "$2B" in another, even with a typo in the first. Reported 2026-12-17.
 func TestStoryGroupingMatchesAmountsWrittenDifferently(t *testing.T) {
 	t.Parallel()
-	s, ids := groupingFixture(t,
-		groupingStory{"bleeping", "a", "TikTok fined $2 bilion in Europe over addictive design", "The European Commission has fined TikTok a record €1.91 billion (approximately $2 billion) for breaching the EU's Digital Services Act (DSA) by", 2 * time.Hour},
-		groupingStory{"techcrunch", "b", "TikTok fined $2B by EU over harmful impact of its ‘addictive design’", "Regulators are demanding changes to features such as infinite scrolling and autoplay, which lead to \"excessive and compulsive use of its service,\" the", time.Hour},
-	)
-	if storyGroupOf(t, s, ids["b"]) != storyGroupOf(t, s, ids["a"]) {
-		t.Fatal("coverage of one fine, given as $2 bilion and $2B, was not grouped")
+	// Without a name in common, only the amount brings the second pair together.
+	for _, who := range []string{"TikTok", "Video app"} {
+		s, ids := groupingFixture(t,
+			groupingStory{"bleeping", "a", who + " fined $2 bilion in Europe over addictive design", "The European Commission has fined " + who + " a record €1.91 billion (approximately $2 billion) for breaching the EU's Digital Services Act (DSA) by", 2 * time.Hour},
+			groupingStory{"techcrunch", "b", who + " fined $2B by EU over harmful impact of its ‘addictive design’", "Regulators are demanding changes to features such as infinite scrolling and autoplay, which lead to \"excessive and compulsive use of its service,\" the", time.Hour},
+		)
+		if storyGroupOf(t, s, ids["b"]) != storyGroupOf(t, s, ids["a"]) {
+			t.Errorf("%s: coverage of one fine, given as $2 bilion and $2B, was not grouped", who)
+		}
 	}
 }
 
