@@ -24,8 +24,10 @@ import (
 // to read it, and link to the stories themselves.
 
 const (
-	// frontFeedEvery is how often each feed is read.
+	// frontFeedEvery is how often a feed is read, and frontBusyEvery how
+	// often one whose stories change through the day is.
 	frontFeedEvery = 6 * time.Hour
+	frontBusyEvery = time.Hour
 	// tildesVotes is how many votes a Tildes story needs to count, which
 	// about half reach. Its feed goes back days, so late ones still do.
 	tildesVotes = 10
@@ -39,6 +41,8 @@ type frontFeed struct {
 	// Few marks a feed short enough to read whole. A member who follows it
 	// has all its stories already, so the shelf leaves it out for them.
 	Few bool
+	// Busy marks a feed read every hour.
+	Busy bool
 	// story finds an entry's id there, the story's address and its votes;
 	// an empty id leaves the entry out.
 	story func(Entry) (key, address string, points int)
@@ -46,12 +50,20 @@ type frontFeed struct {
 
 var frontFeeds = []frontFeed{
 	// Lobsters asks programs not to crawl its pages; the feed is allowed.
-	{Source: frontLobsters, Name: "Lobsters", URL: "https://lobste.rs/rss", Sites: []string{"lobste.rs"}, story: lobstersStory},
-	{Source: "tildes", Name: "Tildes", URL: "https://tildes.net/topics.rss", Sites: []string{"tildes.net", "tild.es"}, story: tildesStory},
+	{Source: frontLobsters, Name: "Lobsters", URL: "https://lobste.rs/rss", Sites: []string{"lobste.rs"}, Busy: true, story: lobstersStory},
+	{Source: "tildes", Name: "Tildes", URL: "https://tildes.net/topics.rss", Sites: []string{"tildes.net", "tild.es"}, Busy: true, story: tildesStory},
 	{Source: "bear", Name: "Bear Blog", URL: "https://bearblog.dev/discover/feed/", Sites: []string{"bearblog.dev"}, story: linkedStory},
 	{Source: "pinboard", Name: "Pinboard", URL: "https://feeds.pinboard.in/rss/popular/", Sites: []string{"pinboard.in", "feeds.pinboard.in"}, story: linkedStory},
 	{Source: "aldaily", Name: "Arts & Letters Daily", URL: "https://www.aldaily.com/feed/", Sites: []string{"aldaily.com"}, Few: true, story: linkedStory},
 	{Source: "longreads", Name: "Longreads", URL: "https://longreads.com/feed/", Sites: []string{"longreads.com"}, Few: true, story: longreadsStory},
+}
+
+// every is how often the feed is read.
+func (feed frontFeed) every() time.Duration {
+	if feed.Busy {
+		return frontBusyEvery
+	}
+	return frontFeedEvery
 }
 
 // frontPageSites are the front pages themselves.
@@ -225,7 +237,7 @@ func (a *App) readNextFeed(ctx context.Context, now time.Time) error {
 		if err != nil {
 			return err
 		}
-		if state.waits(now) || state.Failures == 0 && now.Sub(time.Unix(state.Checked, 0)) < frontFeedEvery {
+		if state.waits(now) || state.Failures == 0 && now.Sub(time.Unix(state.Checked, 0)) < feed.every() {
 			continue
 		}
 		return a.readFrontFeed(ctx, feed, state, now)

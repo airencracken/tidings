@@ -111,8 +111,8 @@ func TestLinkedStories(t *testing.T) {
 	}
 }
 
-// Each minute reads at most one feed, each feed is read every six hours,
-// and one that fails does not hold up the rest.
+// Each minute reads at most one feed, each feed is read when its
+// turn comes round, and one that fails does not hold up the rest.
 func TestFrontFeedsTakeTurns(t *testing.T) {
 	t.Parallel()
 	h, _ := frontHarness(t)
@@ -142,12 +142,20 @@ func TestFrontFeedsTakeTurns(t *testing.T) {
 			t.Errorf("%s was read %d times in 20 minutes, want %d", feed.Name, asked[feed.URL], want)
 		}
 	}
-	if err := h.app.readNextFeed(t.Context(), frontNow.Add(frontFeedEvery-time.Minute)); err != nil && asked[frontFeeds[0].URL] != 1 {
-		t.Error("read a feed again too soon")
+	for minute := 20; minute < 12*60; minute++ {
+		_ = h.app.readNextFeed(t.Context(), frontNow.Add(time.Duration(minute)*time.Minute))
 	}
-	_ = h.app.readNextFeed(t.Context(), frontNow.Add(frontFeedEvery+time.Minute))
-	if asked[frontFeeds[0].URL] != 2 {
-		t.Error("a feed was not read again after six hours")
+	for _, feed := range frontFeeds {
+		want := 2 // Every six hours.
+		switch feed.Source {
+		case "tildes":
+			continue // Still failing.
+		case frontLobsters:
+			want = 12
+		}
+		if asked[feed.URL] != want {
+			t.Errorf("%s was read %d times in twelve hours, want %d", feed.Name, asked[feed.URL], want)
+		}
 	}
 }
 

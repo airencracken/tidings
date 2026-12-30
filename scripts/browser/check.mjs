@@ -62,10 +62,11 @@ import datetime
 def day(back): return (datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=back)).strftime('%Y-%m-%d')
 def front(source,key,back,title,site,points): db.execute("INSERT INTO frontpage_stories VALUES(?,?,?,?,?,?,?)",(source,key,day(back),title,'https://'+site+'/'+key,site,points))
 for back in range(1,361): db.execute("INSERT INTO frontpage_days VALUES('hn',?)",(day(back),))
-for source in ('hn','lobsters','tildes','bear','pinboard','aldaily','longreads'): db.execute("INSERT INTO frontpage_sources(source,checked) VALUES(?,?)",(source,now))
+for source in ('hn','hntoday','lobsters','tildes','bear','pinboard','aldaily','longreads'): db.execute("INSERT INTO frontpage_sources(source,checked) VALUES(?,?)",(source,now))
 for back in range(1,8):
  front('hn','90%d1'%back,back,'A story everyone upvoted, number %d'%back,'popular%d.org'%back,1200)
  front('hn','90%d2'%back,back,'Understanding our tools and the ideas behind them, part %d'%back,'workshop%d.org'%back,240)
+front('hn','9002',0,'Understanding our tools as the day goes on','workshop0.org',60)
 for n,(site,title) in enumerate([('toolnotes.org','Tool notes'),('smallideas.net','Small ideas')]):
  for month in range(6): front('hn','8%d%d'%(n,month),month*30+12,'Discoveries about everyday tools %d'%month,site,300+month)
  db.execute("INSERT INTO frontpage_sites VALUES(?,?,?,?,?)",(site,now,'https://'+site+'/feed.xml',title,'{"terms":[{"word":"tools","weight":0.8},{"word":"ideas","weight":0.5}],"weekly":2,"headlines":["A better workbench"],"stories":12,"profiled":"2026-12-29"}'))
@@ -149,6 +150,8 @@ db.commit()
   assert.equal(await page.locator('.front-day').count(),7);
   const shelf=await page.locator('main').innerText();
   assert.match(shelf,/A story everyone upvoted, number 1/);
+  assert.match(shelf,/Today so far[\s\S]*Understanding our tools as the day goes on/i);
+  assert.match(shelf,/The most upvoted stories join once/);
   assert.equal(await page.getByRole('button',{name:'Save for later A story everyone upvoted, number 1',exact:true}).count(),1);
   for(const width of [320,1280]) for(const route of ['/front-pages','/discover/recurring']){
     await page.setViewportSize({width,height:900});

@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,14 +20,17 @@ import (
 // Hacker News, Lobsters and the like are useful in two ways: a few of a day's stories
 // are worth reading, and a site that keeps reaching the front page is worth
 // following. Neither needs the pages themselves, which reshuffle all day.
-// This server asks once a day which stories did well on Hacker News the day
-// before, and a few times a day which are in the others' feeds, and keeps
-// the answers for a year. Members' picks and suggestions are worked out here;
+// This server asks every hour which of the day's stories are doing well on
+// Hacker News, once more when the day has settled, and a few times a day
+// which are in the others' feeds, and keeps the answers for a year. Members' picks and suggestions are worked out here;
 // what they read is never sent anywhere.
 
 const (
 	frontHN       = "hn"
 	frontLobsters = "lobsters"
+	// frontHNToday is when the days not yet settled were last read. The
+	// stories themselves belong to frontHN.
+	frontHNToday = "hntoday"
 
 	// hnSearch is Hacker News' own search, which needs no account. It is the
 	// only way to ask about a finished day in one request.
@@ -35,6 +39,12 @@ const (
 	// frontPoints is how many points a Hacker News story needs to count;
 	// about 45 stories a day reach it.
 	frontPoints = 100
+	// While a day is open, a story also counts once it has frontRising
+	// points and gains frontPace an hour. Most of those reach frontPoints.
+	frontRising = 40
+	frontPace   = 10
+	// frontHNEvery is how often the open days are read.
+	frontHNEvery = time.Hour
 	// frontSettles is how long after a day ends its stories are read, so
 	// late ones had time to collect points.
 	frontSettles = 12 * time.Hour
@@ -51,6 +61,18 @@ const (
 type frontStory struct {
 	Source, Key, Day, Title, URL, Site string
 	Points                             int
+	// Posted is when it was posted, where the front page says. It is not
+	// stored.
+	Posted time.Time
+}
+
+// pace is how many points a story gained an hour. The first hour counts as
+// a whole one, so a few quick votes are not a rush.
+func (f frontStory) pace(now time.Time) float64 {
+	if f.Posted.IsZero() {
+		return 0
+	}
+	return float64(f.Points) / max(1, now.Sub(f.Posted).Hours())
 }
 
 // Discussion is the story's comments page, or "" where there are none.
@@ -114,12 +136,12 @@ func newFrontStory(source, key, title, address string, points int, day time.Time
 }
 
 // hnDays reads the Hacker News stories posted on days first to last, both
-// included, that reached frontPoints. whole is false when there were more
+// included, that reached the least points. whole is false when there were more
 // than one answer holds.
-func (f *Fetcher) hnDays(ctx context.Context, first, last time.Time) (stories []frontStory, whole bool, err error) {
+func (f *Fetcher) hnDays(ctx context.Context, first, last time.Time, least int) (stories []frontStory, whole bool, err error) {
 	from, to := first.Unix(), last.AddDate(0, 0, 1).Unix()
 	q := url.Values{"tags": {"story"}, "hitsPerPage": {strconv.Itoa(frontAnswers)},
-		"numericFilters":       {fmt.Sprintf("created_at_i>=%d,created_at_i<%d,points>=%d", from, to, frontPoints)},
+		"numericFilters":       {fmt.Sprintf("created_at_i>=%d,created_at_i<%d,points>=%d", from, to, least)},
 		"attributesToRetrieve": {"title,url,points,created_at_i"}, "attributesToHighlight": {""}}
 	body, _, err := f.readPage(ctx, hnSearch+"?"+q.Encode(), "application/json")
 	if err != nil {
@@ -141,10 +163,11 @@ func (f *Fetcher) hnDays(ctx context.Context, first, last time.Time) (stories []
 		return nil, false, errors.New("read Hacker News search: the answer has no stories list")
 	}
 	for _, hit := range *answer.Hits {
-		if hit.Posted < from || hit.Posted >= to || hit.Points < frontPoints {
+		if hit.Posted < from || hit.Posted >= to || hit.Points < least {
 			continue
 		}
 		if story, ok := newFrontStory(frontHN, hit.ID, hit.Title, hit.URL, hit.Points, time.Unix(hit.Posted, 0)); ok {
+			story.Posted = time.Unix(hit.Posted, 0)
 			stories = append(stories, story)
 		}
 	}
@@ -245,6 +268,11 @@ func missingDays(have map[string]bool, now time.Time) (first, last time.Time, ok
 	return first, last, ok
 }
 
+// openSince is the start of the oldest day that has not settled.
+func openSince(now time.Time) time.Time {
+	return now.UTC().Add(-frontSettles).Truncate(24 * time.Hour)
+}
+
 func (s *Store) frontDays(ctx context.Context, source string) (map[string]bool, error) {
 	rows, err := s.DB.QueryContext(ctx, "SELECT day FROM frontpage_days WHERE source=?", source)
 	if err != nil {
@@ -296,17 +324,20 @@ func (a *App) readHN(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	if asked, err := a.readHNToday(ctx, now); err != nil || asked {
+		return err
+	}
 	first, last, missing := missingDays(have, now)
 	if !missing {
 		return nil
 	}
 	fetchCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	stories, whole, err := a.Fetcher.hnDays(fetchCtx, first, last)
+	stories, whole, err := a.Fetcher.hnDays(fetchCtx, first, last, frontPoints)
 	if err == nil && !whole && first.Before(last) {
 		// Too many for one answer: take the newest day alone.
 		first = last
-		stories, _, err = a.Fetcher.hnDays(fetchCtx, first, last)
+		stories, _, err = a.Fetcher.hnDays(fetchCtx, first, last, frontPoints)
 	}
 	if err != nil {
 		if ctx.Err() != nil {
@@ -319,6 +350,49 @@ func (a *App) readHN(ctx context.Context, now time.Time) error {
 		days = append(days, d.Format(dayLayout))
 	}
 	return a.Store.saveFrontStories(ctx, frontHN, stories, days, "", "", now)
+}
+
+// readHNToday reads the days that have not settled, once an hour. asked is
+// false when that was not due, which leaves this minute to the past.
+func (a *App) readHNToday(ctx context.Context, now time.Time) (asked bool, err error) {
+	state, err := a.Store.frontSource(ctx, frontHNToday)
+	if err != nil || state.waits(now) || state.Failures == 0 && now.Sub(time.Unix(state.Checked, 0)) < frontHNEvery {
+		return false, err
+	}
+	first, last := openSince(now), now.UTC().Truncate(24*time.Hour)
+	fetchCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	stories, _, err := a.Fetcher.hnDays(fetchCtx, first, last, frontRising)
+	if err != nil {
+		if ctx.Err() != nil {
+			return true, ctx.Err()
+		}
+		return true, errors.Join(err, a.Store.frontSourceFailed(ctx, frontHNToday, now))
+	}
+	// One that counted while it was climbing keeps its points up to date.
+	known := map[string]bool{}
+	for d := first; !d.After(last); d = d.AddDate(0, 0, 1) {
+		stored, err := a.Store.frontStories(ctx, d.Format(dayLayout))
+		if err != nil {
+			return true, err
+		}
+		for _, f := range stored {
+			known[f.Source+f.Key] = true
+		}
+	}
+	posted := map[string]time.Time{}
+	var counted []frontStory
+	for _, f := range stories {
+		if f.Points >= frontPoints || f.pace(now) >= frontPace || known[f.Source+f.Key] {
+			counted = append(counted, f)
+			posted[f.Key] = f.Posted
+		}
+	}
+	if err := a.Store.saveFrontStories(ctx, frontHNToday, counted, nil, "", "", now); err != nil {
+		return true, err
+	}
+	a.frontPosted.Store(&posted)
+	return true, nil
 }
 
 // frontStatus is what the owner sees about the checks.
@@ -344,7 +418,10 @@ func (s *Store) frontStatus(ctx context.Context) (frontStatus, error) {
 		if err := rows.Scan(&source); err != nil {
 			return st, err
 		}
-		if name := frontName(source); name != "" {
+		if source == frontHNToday {
+			source = frontHN
+		}
+		if name := frontName(source); name != "" && !slices.Contains(st.Failing, name) {
 			st.Failing = append(st.Failing, name)
 		}
 	}

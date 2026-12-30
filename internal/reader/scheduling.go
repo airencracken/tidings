@@ -16,6 +16,10 @@ import (
 
 const minPoll = 5 * time.Minute
 const maxPoll = 24 * time.Hour
+
+// quietPoll is the longest wait for a source with nothing new. A source that
+// seldom posts is often one a reader least wants to miss.
+const quietPoll = 6 * time.Hour
 const initialPoll = 30 * time.Minute
 
 func pollDelay(previous time.Duration, checked, now int64, added int) time.Duration {
@@ -23,7 +27,7 @@ func pollDelay(previous time.Duration, checked, now int64, added int) time.Durat
 		previous = initialPoll
 	}
 	if checked == 0 {
-		return previous
+		return min(quietPoll, previous)
 	}
 	interval := previous * 2
 	if added > 0 {
@@ -31,7 +35,7 @@ func pollDelay(previous time.Duration, checked, now int64, added int) time.Durat
 		target := max(minPoll, min(maxPoll, elapsed/time.Duration(added)))
 		interval = (previous + target) / 2
 	}
-	return max(minPoll, min(maxPoll, interval))
+	return max(minPoll, min(quietPoll, interval))
 }
 
 // A source that posted in the last postingWindow is checked by how often it
@@ -39,10 +43,10 @@ func pollDelay(previous time.Duration, checked, now int64, added int) time.Durat
 // waits on average an eighth of that gap, and never less often than
 // activePoll. Quiet nights do not stretch the wait, since a check that finds
 // nothing costs the publisher a conditional request. Only a source silent
-// for the whole window backs off further, toward maxPoll.
+// for the whole window backs off further, toward quietPoll.
 const postingWindow = 14 * 24 * time.Hour
-const activePoll = 2 * time.Hour
-const busyPoll = 15 * time.Minute
+const activePoll = time.Hour
+const busyPoll = 10 * time.Minute
 
 // postingDelay is the wait between checks of a source that published the
 // given number of stories in the last postingWindow, and false when it

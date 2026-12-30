@@ -14,6 +14,9 @@ import (
 	"time"
 )
 
+// wholeDay is the room of a settled day.
+var wholeDay = pickRoom{forYou: picksForYou, top: picksTop}
+
 func plainReader() pickReader {
 	return pickReader{space: catalogSpace(), has: map[string]bool{}, follows: map[string]bool{}, muted: func(frontStory) bool { return false }}
 }
@@ -54,13 +57,13 @@ func TestChoosePicks(t *testing.T) {
 	reader.has["https://read-example.org/1"] = true
 	reader.follows["followed-example.org"] = true
 	reader.muted = func(f frontStory) bool { return f.Site == "muted-example.org" }
-	picks := choosePicks(stories, reader)
+	picks := choosePicks(stories, reader, nil, wholeDay, frontNow)
 	if got := pickedKeys(picks); got != "*3 *2 ^1 ^4" && got != "*2 *3 ^1 ^4" {
 		t.Errorf("chose %q", got)
 	}
 	// A shared host is many people, so following one of them hides nothing.
 	reader.follows["github.com"] = true
-	if got := pickedKeys(choosePicks([]frontStory{frontTitle(1, "A darkroom timer", "https://github.com/a/timer", 150)}, reader)); got != "*1" {
+	if got := pickedKeys(choosePicks([]frontStory{frontTitle(1, "A darkroom timer", "https://github.com/a/timer", 150)}, reader, nil, wholeDay, frontNow)); got != "*1" {
 		t.Errorf("chose %q", got)
 	}
 }
@@ -87,7 +90,7 @@ func TestChoosePicksNeedsMoreThanAStrayWord(t *testing.T) {
 		like[stem] /= float64(sources)
 	}
 	reader.taste = reader.space.weigh(like)
-	got := choosePicks([]frontStory{frontTitle(1, "Office software used by Korean IT workers abroad", "https://a-example.org/", 117)}, reader)
+	got := choosePicks([]frontStory{frontTitle(1, "Office software used by Korean IT workers abroad", "https://a-example.org/", 117)}, reader, nil, wholeDay, frontNow)
 	if pickedKeys(got) != "^1" {
 		t.Errorf("a stray word matched: %+v", got)
 	}
@@ -110,8 +113,8 @@ func TestChoosePicksProperties(t *testing.T) {
 				reader.has[f.URL] = true
 			}
 		}
-		picks := choosePicks(stories, reader)
-		if !reflect.DeepEqual(picks, choosePicks(stories, reader)) {
+		picks := choosePicks(stories, reader, nil, wholeDay, frontNow)
+		if !reflect.DeepEqual(picks, choosePicks(stories, reader, nil, wholeDay, frontNow)) {
 			t.Fatal("the same day chose differently")
 		}
 		close, top := 0, 0
@@ -224,21 +227,34 @@ func TestStoriesFromYourSourcesAreLeftOut(t *testing.T) {
 func TestPicksAreChosenOnce(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
-	results := make([][]frontPick, 8)
+	results := make([]dayPicks, 8)
 	var wg sync.WaitGroup
 	for i := range results {
 		wg.Go(func() {
-			results[i], _ = s.keepPicks(t.Context(), 2, "2026-12-28", []frontPick{{Source: frontHN, Key: fmt.Sprint(i)}})
+			results[i], _ = s.keepPicks(t.Context(), 2, "2026-12-28", dayPicks{}, dayPicks{Picks: []frontPick{{Source: frontHN, Key: fmt.Sprint(i)}}})
 		})
 	}
 	wg.Wait()
 	for _, got := range results {
-		if len(got) != 1 || !reflect.DeepEqual(got, results[0]) {
+		if len(got.Picks) != 1 || !reflect.DeepEqual(got, results[0]) {
 			t.Fatalf("two choices stand: %+v", results)
 		}
 	}
-	if got, err := s.keepPicks(t.Context(), 3, "2026-12-28", []frontPick{}); err != nil || len(got) != 0 {
+	if got, err := s.keepPicks(t.Context(), 3, "2026-12-28", dayPicks{}, dayPicks{Final: true}); err != nil || len(got.Picks) != 0 || !got.Final {
 		t.Errorf("an empty day became %+v, %v", got, err)
+	}
+	// The page that saw the standing choice adds to it; one that saw an
+	// older choice does not.
+	add := func(before dayPicks, key string) dayPicks {
+		got, err := s.keepPicks(t.Context(), 2, "2026-12-28", before, dayPicks{Picks: append([]frontPick{{Source: frontHN, Key: key}}, before.Picks...)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	second := add(results[0], "second")
+	if len(second.Picks) != 2 || !reflect.DeepEqual(add(results[0], "stale"), second) {
+		t.Errorf("a page that saw an older choice replaced %+v", second)
 	}
 	tasteExec(t, s, "DELETE FROM users WHERE id=3")
 	if n := frontCount(t, s, "SELECT count(*) FROM frontpage_picks WHERE user_id=3"); n != 0 {
@@ -267,7 +283,7 @@ func TestPicksAreNotKeptForLong(t *testing.T) {
 	t.Parallel()
 	s := testStore(t)
 	keep := func(uid int64, back int) {
-		if _, err := s.keepPicks(t.Context(), uid, frontDate(back), []frontPick{{Source: frontHN, Key: "1", Reason: "Close to your reading: darkroom"}}); err != nil {
+		if _, err := s.keepPicks(t.Context(), uid, frontDate(back), dayPicks{}, dayPicks{Final: true, Picks: []frontPick{{Source: frontHN, Key: "1", Reason: "Close to your reading: darkroom"}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -308,11 +324,11 @@ func TestChosenFrontPagesNeedLess(t *testing.T) {
 		}
 		return []frontStory{f}
 	}
-	got := choosePicks(story("aldaily"), reader)
+	got := choosePicks(story("aldaily"), reader, nil, wholeDay, frontNow)
 	if len(got) != 1 || !strings.HasSuffix(got[0].Reason, ": neanderthals") {
 		t.Errorf("an edited page's story was not picked: %+v", got)
 	}
-	if got := choosePicks(story("pinboard"), reader); len(got) != 0 {
+	if got := choosePicks(story("pinboard"), reader, nil, wholeDay, frontNow); len(got) != 0 {
 		t.Errorf("a busy page's story was picked on one word: %+v", got)
 	}
 }

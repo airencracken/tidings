@@ -51,7 +51,7 @@ func TestFeedChecksRecordEachRefresh(t *testing.T) {
 	t.Parallel()
 	h := webHarness(t)
 	f := testSource(t, h.store, 2, "checks", false)
-	if _, err := h.store.DB.Exec("UPDATE feeds SET checked=?,poll_interval=21600 WHERE id=?", time.Now().Add(-8*time.Hour).Unix(), f.ID); err != nil {
+	if _, err := h.store.DB.Exec("UPDATE feeds SET checked=?,poll_interval=21600 WHERE id=?", time.Now().Add(-2*time.Hour).Unix(), f.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -66,9 +66,9 @@ func TestFeedChecksRecordEachRefresh(t *testing.T) {
 	if err := h.store.DB.QueryRow("SELECT next_check FROM feeds WHERE id=?", f.ID).Scan(&next); err != nil {
 		t.Fatal(err)
 	}
-	// Without the gap the next check would be about 3h40m away; with it,
-	// a quarter of the eight hours since the last check, give or take 10%.
-	if wait := time.Until(time.Unix(next, 0)); wait > 2*time.Hour+13*time.Minute || wait < time.Hour+45*time.Minute {
+	// Without the gap the next check would be about an hour away; with it,
+	// a quarter of the two hours since the last check, give or take 10%.
+	if wait := time.Until(time.Unix(next, 0)); wait > 34*time.Minute || wait < 26*time.Minute {
 		t.Fatalf("after a possible gap the next check is %v away", wait)
 	}
 

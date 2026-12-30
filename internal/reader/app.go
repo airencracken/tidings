@@ -93,9 +93,12 @@ type App struct {
 	refreshNextCheck    time.Time
 	profileCache        profileCache
 	frontRunning        sync.Mutex
-	ctx                 context.Context
-	wg                  sync.WaitGroup
-	Catalog             []Suggestion
+	// frontPosted is when the open days' Hacker News stories were posted, by
+	// key. It is only used to see what is climbing, so a restart may lose it.
+	frontPosted atomic.Pointer[map[string]time.Time]
+	ctx         context.Context
+	wg          sync.WaitGroup
+	Catalog     []Suggestion
 }
 type requestContext struct {
 	User          User
@@ -270,11 +273,12 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		"byteSize":   func(n int) string { return ui.Size(int64(n)) },
 		"roughWait":  roughDuration,
 		"plural":     plural,
-		"frontNames": frontNames, "frontHosts": frontHosts, "frontStoryRow": func(csrf string, story pickedStory) any {
+		"frontNames": frontNames, "frontHosts": frontHosts, "frontNew": frontNew, "frontAdded": frontAdded, "frontStoryRow": func(csrf string, story pickedStory, open bool) any {
 			return struct {
 				CSRF  string
 				Story pickedStory
-			}{csrf, story}
+				Open  bool
+			}{csrf, story, open}
 		},
 		"profileDate": func(day string) string {
 			t, err := time.Parse("2006-01-02", day)

@@ -25,7 +25,9 @@ func TestAdaptivePollBounds(t *testing.T) {
 		{"quiet", initialPoll, now - 1800, 0, time.Hour},
 		{"busy", initialPoll, now - 1800, 6, 17*time.Minute + 30*time.Second},
 		{"fast lower bound", minPoll, now - 300, 1000, minPoll},
-		{"quiet upper bound", maxPoll, now - 86400, 0, maxPoll},
+		{"quiet upper bound", maxPoll, now - 86400, 0, quietPoll},
+		{"slow source", initialPoll, now - 86400, 1, quietPoll},
+		{"kept from an older version", maxPoll, 0, 0, quietPoll},
 		{"invalid previous", 0, 0, 0, initialPoll},
 		{"future date", minPoll, now + 900, 2, minPoll},
 	} {

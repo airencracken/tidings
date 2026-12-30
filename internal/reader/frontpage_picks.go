@@ -5,7 +5,10 @@ package reader
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"slices"
@@ -13,15 +16,21 @@ import (
 	"time"
 )
 
-// The Front pages shelf offers a few of each finished day's stories: the
-// ones closest to the member's reading, and the most upvoted whatever they
-// are about. A day's stories are chosen once and stay, so the shelf never
-// reshuffles, and a story the member already has from a source is left out.
+// The Front pages shelf offers a few of each day's stories: the ones closest
+// to the member's reading, and the most upvoted whatever they are about.
+// While a day is open, room for the first kind opens little by little, so the
+// morning does not use it all. When the day has settled, a last look fills
+// the rest and adds the most upvoted, and the day is final. A story once
+// shown stays, so the shelf only ever grows, newest first, and one the member
+// already has from a source is left out.
 
 const (
-	picksForYou = 5
+	picksForYou = 8
 	picksTop    = 2
-	picksDays   = 7
+	// picksAlike is how many stories a day may share one reason, so a busy
+	// subject does not fill the shelf.
+	picksAlike = 3
+	picksDays  = 7
 	// pickFit is how close a headline must be to the member's reading, out
 	// of 60. A headline has few words, so one shared by chance scores high;
 	// a story must share two, or fit much better than that.
@@ -30,6 +39,17 @@ const (
 	// pickFitChosen is enough for a front page whose editors choose a few
 	// stories a day, where one shared word is seldom chance.
 	pickFitChosen = 1.5
+	// picksOpen is how often a day gets room for one more story for them. One
+	// that fits at least pickFitEarly and gains pickPaceEarly points an hour
+	// may take the next place early. A saved interest in the headline is 8.
+	picksOpen     = 3 * time.Hour
+	pickFitEarly  = 8
+	pickPaceEarly = 30
+	// picksLook is how long a choice stands before an open day is looked at
+	// again. What there is to choose from changes about once an hour.
+	picksLook = 10 * time.Minute
+	// picksNew is how long an added story is marked new.
+	picksNew = 30 * time.Minute
 )
 
 // frontPick is one story chosen for a member, as stored.
@@ -39,27 +59,74 @@ type frontPick struct {
 	// Reason says what in the member's reading it is close to; a story
 	// chosen for its points alone has none.
 	Reason string `json:"reason,omitempty"`
+	// Added is when it joined the shelf, or 0 for what was there on the
+	// member's first visit.
+	Added int64 `json:"added,omitempty"`
+}
+
+// dayPicks is a member's choice for one day, as stored. Tidings 0.32 stored
+// the picks alone, always of a finished day.
+type dayPicks struct {
+	Final  bool        `json:"final"`
+	Looked int64       `json:"looked"`
+	Picks  []frontPick `json:"picks"`
+	// stored is the row this was read from, or "" when there is none.
+	stored string
+}
+
+func readDayPicks(stored string) (dayPicks, error) {
+	d := dayPicks{stored: stored}
+	if strings.HasPrefix(strings.TrimSpace(stored), "[") {
+		d.Final = true
+		return d, json.Unmarshal([]byte(stored), &d.Picks)
+	}
+	return d, json.Unmarshal([]byte(stored), &d)
 }
 
 type pickedStory struct {
 	frontStory
 	Reason string
+	Added  int64
 	// Also is the same story on another front page with comments.
 	Also *frontStory
 }
 
 type frontDay struct {
-	Day         string
+	Day string
+	// Open says stories may still be added, and Today that it is the newest.
+	Open, Today bool
 	ForYou, Top []pickedStory
 }
 
 // Label is the day in words.
 func (d frontDay) Label() string {
+	if d.Today {
+		return "Today so far"
+	}
 	day, err := time.Parse(dayLayout, d.Day)
 	if err != nil {
 		return d.Day
 	}
 	return day.Format("Monday, January 2")
+}
+
+// frontNew says whether a story was added on this visit or just before it.
+func frontNew(added int64) bool {
+	return added > 0 && time.Since(time.Unix(added, 0)) < picksNew
+}
+
+// frontAdded says how long ago a story was added.
+func frontAdded(added int64) string {
+	switch hours := int(time.Since(time.Unix(added, 0)).Hours()); {
+	case added <= 0:
+		return ""
+	case hours < 1:
+		return "Added within the hour"
+	case hours == 1:
+		return "Added an hour ago"
+	default:
+		return fmt.Sprintf("Added %d hours ago", hours)
+	}
 }
 
 type frontPagesView struct {
@@ -80,6 +147,8 @@ type pickReader struct {
 	// whole are the front pages they follow and can read in full.
 	whole map[string]bool
 	muted func(frontStory) bool
+	// shown are the stories the shelf shows on other days.
+	shown map[string]bool
 }
 
 // fitNeeded is how close a story sharing some words must be to count.
@@ -93,21 +162,55 @@ func fitNeeded(source string, shared int) float64 {
 	return pickFitAlone
 }
 
-// choosePicks picks a day's stories for a member, for them first.
-func choosePicks(stories []frontStory, reader pickReader) []frontPick {
+// pickRoom is how many stories a day may hold.
+type pickRoom struct {
+	forYou, top int
+	// early lets one outstanding story take a place before it opens.
+	early bool
+}
+
+// roomAt is the room a day has at a time.
+func roomAt(day, now time.Time, settled bool) pickRoom {
+	if settled {
+		return pickRoom{forYou: picksForYou, top: picksTop}
+	}
+	open := 1 + int(now.Sub(day)/picksOpen)
+	return pickRoom{forYou: max(0, min(picksForYou, open)), early: open < picksForYou}
+}
+
+// choosePicks picks the stories a day has room for beside those it had, for
+// the member first.
+func choosePicks(stories []frontStory, reader pickReader, had []frontPick, room pickRoom, now time.Time) []frontPick {
 	type rated struct {
 		frontStory
 		score  float64
+		pace   float64
 		reason string
 	}
 	var close, rest []rated
-	seen := map[string]bool{}
+	seen, sites := map[string]bool{}, map[string]bool{}
+	forYou, top := 0, 0
+	alike := map[string]int{}
+	for _, pick := range had {
+		if pick.Reason == "" {
+			top++
+		} else {
+			forYou++
+			alike[pick.Reason]++
+		}
+		for _, f := range stories {
+			if f.Source == pick.Source && f.Key == pick.Key {
+				seen[f.URL] = true
+				sites[f.Site] = sites[f.Site] || pick.Reason != ""
+			}
+		}
+	}
 	for _, f := range stories {
-		if seen[f.URL] || reader.whole[f.Source] || reader.has[f.URL] || reader.follows[f.Site] && !sharedSites[f.Site] || reader.muted(f) {
+		if reader.shown[f.URL] || seen[f.URL] || reader.whole[f.Source] || reader.has[f.URL] || reader.follows[f.Site] && !sharedSites[f.Site] || reader.muted(f) {
 			continue
 		}
 		seen[f.URL] = true
-		r := rated{frontStory: f}
+		r := rated{frontStory: f, pace: f.pace(now)}
 		if total, matched := interestsScore(reader.topics, storyFields(f.Title, nil, "", "")); total > 0 {
 			r.score, r.reason = float64(total), interestsReason(matched)
 		}
@@ -131,23 +234,25 @@ func choosePicks(stories []frontStory, reader pickReader) []frontPick {
 			rest = append(rest, r)
 		}
 	}
-	// Points only settle near ties: ten times the points is worth one.
-	weight := func(r rated) float64 { return r.score + math.Log10(float64(r.Points+1)) }
+	// Points only settle near ties: ten times the points is worth one. A
+	// young story counts for what half a day at its pace would bring.
+	weight := func(r rated) float64 { return r.score + math.Log10(max(float64(r.Points), 12*r.pace)+1) }
 	slices.SortStableFunc(close, func(a, b rated) int { return cmp.Compare(weight(b), weight(a)) })
 	picks := []frontPick{}
-	sites := map[string]bool{}
 	for _, r := range close {
-		if len(picks) == picksForYou || sites[r.Site] && !sharedSites[r.Site] {
+		early := room.early && forYou == room.forYou && r.score >= pickFitEarly && r.pace >= pickPaceEarly
+		if forYou >= room.forYou && !early || alike[r.reason] == picksAlike || sites[r.Site] && !sharedSites[r.Site] {
 			rest = append(rest, r)
 			continue
 		}
 		sites[r.Site] = true
 		picks = append(picks, frontPick{Source: r.Source, Key: r.Key, Reason: r.reason})
+		alike[r.reason]++
+		forYou++
 	}
 	slices.SortStableFunc(rest, func(a, b rated) int { return cmp.Compare(b.Points, a.Points) })
-	top := 0
 	for _, r := range rest {
-		if top == picksTop || r.Points == 0 {
+		if top >= room.top || r.Points == 0 {
 			break
 		}
 		picks = append(picks, frontPick{Source: r.Source, Key: r.Key})
@@ -276,49 +381,52 @@ func (s *Store) frontMutes(ctx context.Context, uid int64) (func(frontStory) boo
 	}, nil
 }
 
-// storedPicks returns a member's stories for a day, or found false when
-// they have not been chosen.
-func (s *Store) storedPicks(ctx context.Context, uid int64) (map[string][]frontPick, error) {
+// storedPicks returns a member's choices by day.
+func (s *Store) storedPicks(ctx context.Context, uid int64) (map[string]dayPicks, error) {
 	rows, err := s.DB.QueryContext(ctx, "SELECT day,picks FROM frontpage_picks WHERE user_id=?", uid)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	stored := map[string][]frontPick{}
+	stored := map[string]dayPicks{}
 	for rows.Next() {
 		var day, data string
 		if err := rows.Scan(&day, &data); err != nil {
 			return nil, err
 		}
-		picks := []frontPick{}
-		if err := json.Unmarshal([]byte(data), &picks); err != nil {
+		if stored[day], err = readDayPicks(data); err != nil {
 			return nil, err
 		}
-		stored[day] = picks
 	}
 	return stored, rows.Err()
 }
 
-// keepPicks stores a day's choice unless one was made meanwhile, and
-// returns the one that stands.
-func (s *Store) keepPicks(ctx context.Context, uid int64, day string, picks []frontPick) ([]frontPick, error) {
-	data, err := json.Marshal(picks)
+// keepPicks replaces the choice before was read from with next, unless
+// another page did so meanwhile, and returns the one that stands.
+func (s *Store) keepPicks(ctx context.Context, uid int64, day string, before, next dayPicks) (dayPicks, error) {
+	if next.Picks == nil {
+		next.Picks = []frontPick{}
+	}
+	data, err := json.Marshal(next)
 	if err != nil {
-		return nil, err
+		return dayPicks{}, err
 	}
 	var kept string
-	if err := s.DB.QueryRowContext(ctx, `INSERT INTO frontpage_picks(user_id,day,picks) VALUES(?,?,?)
- ON CONFLICT(user_id,day) DO UPDATE SET picks=picks RETURNING picks`, uid, day, string(data)).Scan(&kept); err != nil {
-		return nil, err
+	err = s.DB.QueryRowContext(ctx, `INSERT INTO frontpage_picks(user_id,day,picks) VALUES(?,?,?)
+ ON CONFLICT(user_id,day) DO UPDATE SET picks=excluded.picks WHERE picks=? RETURNING picks`, uid, day, string(data), before.stored).Scan(&kept)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = s.DB.QueryRowContext(ctx, "SELECT picks FROM frontpage_picks WHERE user_id=? AND day=?", uid, day).Scan(&kept)
 	}
-	var standing []frontPick
-	return standing, json.Unmarshal([]byte(kept), &standing)
+	if err != nil {
+		return dayPicks{}, err
+	}
+	return readDayPicks(kept)
 }
 
 // frontPagesFor is a member's shelf: the last week, newest day first.
 func (a *App) frontPagesFor(ctx context.Context, uid int64, now time.Time) ([]frontDay, error) {
-	days, err := a.Store.frontDaysReady(ctx, now, picksDays)
-	if err != nil || len(days) == 0 {
+	ready, err := a.Store.frontDaysReady(ctx, now, picksDays)
+	if err != nil {
 		return nil, err
 	}
 	stored, err := a.Store.storedPicks(ctx, uid)
@@ -329,27 +437,81 @@ func (a *App) frontPagesFor(ctx context.Context, uid int64, now time.Time) ([]fr
 	if err != nil {
 		return nil, err
 	}
-	var reader *pickReader
-	var out []frontDay
-	for _, day := range days {
-		stories, err := a.Store.frontStories(ctx, day)
-		if err != nil {
+	type shelfDay struct {
+		start         time.Time
+		stories       []frontStory
+		settled, open bool
+	}
+	var days []shelfDay
+	shown := map[string]bool{}
+	today, since := now.UTC().Truncate(24*time.Hour), openSince(now)
+	for back := 0; back <= picksDays && len(days) < picksDays; back++ {
+		d := shelfDay{start: today.AddDate(0, 0, -back)}
+		name := d.start.Format(dayLayout)
+		d.settled = slices.Contains(ready, name)
+		d.open = !d.settled && !d.start.Before(since)
+		choice, chosen := stored[name]
+		// A day whose last reading is late still shows what it had.
+		if !d.settled && !d.open && !chosen {
+			continue
+		}
+		if d.stories, err = a.Store.frontStories(ctx, name); err != nil {
 			return nil, err
 		}
-		picks, chosen := stored[day]
-		if !chosen {
+		if d.open && len(d.stories) == 0 {
+			continue
+		}
+		for _, pick := range choice.Picks {
+			if i := slices.IndexFunc(d.stories, func(f frontStory) bool { return f.Source == pick.Source && f.Key == pick.Key }); i >= 0 {
+				shown[d.stories[i].URL] = true
+			}
+		}
+		days = append(days, d)
+	}
+	posted := a.frontPosted.Load()
+	var reader *pickReader
+	var out []frontDay
+	for _, d := range days {
+		name := d.start.Format(dayLayout)
+		choice := stored[name]
+		room := roomAt(d.start, now, d.settled)
+		due := d.settled && !choice.Final || d.open && now.Sub(time.Unix(choice.Looked, 0)) >= picksLook
+		if due {
 			if reader == nil {
 				gathered, err := a.pickReader(ctx, uid, now)
 				if err != nil {
 					return nil, err
 				}
+				gathered.shown = shown
 				reader = &gathered
 			}
-			if picks, err = a.Store.keepPicks(ctx, uid, day, choosePicks(stories, *reader)); err != nil {
+			if d.open && posted != nil {
+				for i := range d.stories {
+					if d.stories[i].Source == frontHN {
+						d.stories[i].Posted = (*posted)[d.stories[i].Key]
+					}
+				}
+			}
+			added := choosePicks(d.stories, *reader, choice.Picks, room, now)
+			// On a first visit everything is new, which says nothing.
+			if len(stored) > 0 {
+				for i := range added {
+					added[i].Added = now.Unix()
+				}
+			}
+			next := dayPicks{Final: d.settled, Looked: now.Unix(), Picks: append(added, choice.Picks...)}
+			if choice, err = a.Store.keepPicks(ctx, uid, name, choice, next); err != nil {
 				return nil, err
 			}
+			for _, f := range d.stories {
+				if slices.ContainsFunc(choice.Picks, func(p frontPick) bool { return p.Source == f.Source && p.Key == f.Key }) {
+					shown[f.URL] = true
+				}
+			}
 		}
-		out = append(out, layOutDay(day, stories, picks, muted))
+		day := layOutDay(name, d.stories, choice.Picks, muted)
+		day.Open, day.Today = d.open, d.open && d.start.Equal(today)
+		out = append(out, day)
 	}
 	return out, nil
 }
@@ -363,7 +525,7 @@ func layOutDay(day string, stories []frontStory, picks []frontPick, muted func(f
 		if i < 0 || muted(stories[i]) {
 			continue
 		}
-		story := pickedStory{frontStory: stories[i], Reason: pick.Reason}
+		story := pickedStory{frontStory: stories[i], Reason: pick.Reason, Added: pick.Added}
 		if j := slices.IndexFunc(stories, func(f frontStory) bool { return f.URL == story.URL && f.Source != story.Source && f.Discussion() != "" }); j >= 0 {
 			story.Also = &stories[j]
 		}

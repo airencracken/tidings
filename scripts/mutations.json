@@ -6850,8 +6850,8 @@
   {
     "name": "a finished day settles before it is read",
     "file": "internal/reader/frontpages.go",
-    "before": "now.UTC().Add(-frontSettles).Truncate(",
-    "after": "now.UTC().Truncate(",
+    "before": "\tday := now.UTC().Add(-frontSettles).Truncate(",
+    "after": "\tday := now.UTC().Truncate(",
     "package": "./internal/reader",
     "run": "^TestMissingDaysProperty$"
   },
@@ -6893,7 +6893,7 @@
     "before": "hit.Posted < from || hit.Posted >= to || hit.Points",
     "after": "hit.Points",
     "package": "./internal/reader",
-    "run": "^TestReadingHackerNewsFillsTheYearThenAsksOnceADay$"
+    "run": "^TestReadingHackerNewsFillsTheYearThenAsksHourly$"
   },
   {
     "name": "a story id is a plain word",
@@ -7010,8 +7010,8 @@
   {
     "name": "a day is chosen once",
     "file": "internal/reader/frontpage_picks.go",
-    "before": "ON CONFLICT(user_id,day) DO UPDATE SET picks=picks RETURNING",
-    "after": "ON CONFLICT(user_id,day) DO UPDATE SET picks=excluded.picks RETURNING",
+    "before": "DO UPDATE SET picks=excluded.picks WHERE picks=? RETURNING",
+    "after": "DO UPDATE SET picks=excluded.picks WHERE ?<>'x' RETURNING",
     "package": "./internal/reader",
     "run": "^TestPicksAreChosenOnce$"
   },
@@ -7080,10 +7080,10 @@
     "run": "^TestLinkedStories$"
   },
   {
-    "name": "front page feeds are read every six hours",
+    "name": "front page feeds wait their turn",
     "file": "internal/reader/frontpage_feeds.go",
-    "before": " || state.Failures == 0 && now.Sub(time.Unix(state.Checked, 0)) < frontFeedEvery {",
-    "after": " {",
+    "before": " < feed.every() {",
+    "after": " < 0 {",
     "package": "./internal/reader",
     "run": "^TestFrontFeedsTakeTurns$"
   },
@@ -7126,5 +7126,189 @@
     "after": "{\"frontpages\", \"INTEGER NOT NULL DEFAULT 1 ",
     "package": "./internal/reader",
     "run": "^TestFrontPagesStartOff$"
+  },
+  {
+    "name": "today counts only what is climbing",
+    "file": "internal/reader/frontpages.go",
+    "before": "f.Points >= frontPoints || f.pace(now) >= frontPace ||",
+    "after": "f.Points >= frontRising ||",
+    "package": "./internal/reader",
+    "run": "^TestTodayCountsWhatIsClimbing$"
+  },
+  {
+    "name": "a story that counted keeps its points current",
+    "file": "internal/reader/frontpages.go",
+    "before": " || known[f.Source+f.Key] {",
+    "after": " {",
+    "package": "./internal/reader",
+    "run": "^TestTodayCountsWhatIsClimbing$"
+  },
+  {
+    "name": "today is read once an hour",
+    "file": "internal/reader/frontpages.go",
+    "before": "state.Failures == 0 && now.Sub(time.Unix(state.Checked, 0)) < frontHNEvery",
+    "after": "false",
+    "package": "./internal/reader",
+    "run": "^TestTodayCountsWhatIsClimbing$"
+  },
+  {
+    "name": "yesterday stays open until it settles",
+    "file": "internal/reader/frontpages.go",
+    "before": "return now.UTC().Add(-frontSettles).Truncate(24 * time.Hour)",
+    "after": "return now.UTC().Truncate(24 * time.Hour)",
+    "package": "./internal/reader",
+    "run": "^TestOpenSince$"
+  },
+  {
+    "name": "a failing front page is named once",
+    "file": "internal/reader/frontpages.go",
+    "before": " && !slices.Contains(st.Failing, name)",
+    "after": " && !slices.Contains([]string{}, name)",
+    "package": "./internal/reader",
+    "run": "^TestAdminFrontPagesSwitch$"
+  },
+  {
+    "name": "busy front pages are read hourly",
+    "file": "internal/reader/frontpage_feeds.go",
+    "before": "\tif feed.Busy {",
+    "after": "\tif false {",
+    "package": "./internal/reader",
+    "run": "^TestFrontFeedsTakeTurns$"
+  },
+  {
+    "name": "room opens through the day",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "open := 1 + int(now.Sub(day)/picksOpen)",
+    "after": "open := picksForYou",
+    "package": "./internal/reader",
+    "run": "^TestRoomOpensThroughTheDay$"
+  },
+  {
+    "name": "an open day has no most upvoted yet",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "return pickRoom{forYou: max(0, min(picksForYou, open)),",
+    "after": "return pickRoom{top: picksTop, forYou: max(0, min(picksForYou, open)),",
+    "package": "./internal/reader",
+    "run": "^TestRoomOpensThroughTheDay$"
+  },
+  {
+    "name": "only one story comes early",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "room.early && forYou == room.forYou &&",
+    "after": "room.early &&",
+    "package": "./internal/reader",
+    "run": "^TestAnOutstandingStoryDoesNotWait$"
+  },
+  {
+    "name": "only a fast story comes early",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": " && r.pace >= pickPaceEarly",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestAnOutstandingStoryDoesNotWait$"
+  },
+  {
+    "name": "pace settles ties",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "max(float64(r.Points), 12*r.pace)",
+    "after": "float64(r.Points)",
+    "package": "./internal/reader",
+    "run": "^TestPaceSettlesTies$"
+  },
+  {
+    "name": "stories shown another day are not repeated",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "if reader.shown[f.URL] || seen",
+    "after": "if seen",
+    "package": "./internal/reader",
+    "run": "^TestTheShelfOnlyGrows$"
+  },
+  {
+    "name": "stories already picked are not picked again",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "\t\t\t\tseen[f.URL] = true\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestAPickedStoryIsNotPickedAgain$"
+  },
+  {
+    "name": "an open day is not looked at constantly",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": " && now.Sub(time.Unix(choice.Looked, 0)) >= picksLook",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestASettledDayGetsOneLastLook$"
+  },
+  {
+    "name": "a settled day is final",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "d.settled && !choice.Final ||",
+    "after": "d.settled ||",
+    "package": "./internal/reader",
+    "run": "^TestASettledDayGetsOneLastLook$"
+  },
+  {
+    "name": "newer stories go on top",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "append(added, choice.Picks...)",
+    "after": "append(choice.Picks, added...)",
+    "package": "./internal/reader",
+    "run": "^TestTheShelfOnlyGrows$"
+  },
+  {
+    "name": "a first visit marks nothing new",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "if len(stored) > 0 {",
+    "after": "if true {",
+    "package": "./internal/reader",
+    "run": "^TestASettledDayGetsOneLastLook$"
+  },
+  {
+    "name": "older picks are of finished days",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "\t\td.Final = true\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestPicksFromAnOlderVersionStand$"
+  },
+  {
+    "name": "the new mark goes away",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "added > 0 && time.Since(time.Unix(added, 0)) < picksNew",
+    "after": "added > 0",
+    "package": "./internal/reader",
+    "run": "^TestNewStoriesAreMarkedInWords$"
+  },
+  {
+    "name": "a quiet source waits at most six hours",
+    "file": "internal/reader/scheduling.go",
+    "before": "min(quietPoll, interval)",
+    "after": "min(maxPoll, interval)",
+    "package": "./internal/reader",
+    "run": "^TestAdaptivePollBounds$"
+  },
+  {
+    "name": "a long wait from an older version is cut",
+    "file": "internal/reader/scheduling.go",
+    "before": "return min(quietPoll, previous)",
+    "after": "return previous",
+    "package": "./internal/reader",
+    "run": "^TestAdaptivePollBounds$"
+  },
+  {
+    "name": "one subject does not fill the day",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": " || alike[r.reason] == picksAlike",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestOneSubjectDoesNotFillTheDay$"
+  },
+  {
+    "name": "what is there already counts toward a subject",
+    "file": "internal/reader/frontpage_picks.go",
+    "before": "\t\t\talike[pick.Reason]++\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestOneSubjectDoesNotFillTheDay$"
   }
 ]

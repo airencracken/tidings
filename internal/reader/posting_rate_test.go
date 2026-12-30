@@ -74,14 +74,14 @@ func TestActiveSourcesStayCheckedThroughQuietSpells(t *testing.T) {
 		f.ID, "future", "Future", "https://example.org/steady/future", "", now.Add(48*time.Hour).Unix()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB.Exec("UPDATE feeds SET checked=?,poll_interval=1800 WHERE id=?", now.Add(-time.Hour).Unix(), f.ID); err != nil {
+	if _, err := s.DB.Exec("UPDATE feeds SET checked=?,poll_interval=3600 WHERE id=?", now.Add(-time.Hour).Unix(), f.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.ApplyFetch(t.Context(), f, FetchResult{Unchanged: true}); err != nil {
 		t.Fatal(err)
 	}
 	var interval int64
-	if err := s.DB.QueryRow("SELECT poll_interval FROM feeds WHERE id=?", f.ID).Scan(&interval); err != nil || interval != 3600 {
+	if err := s.DB.QueryRow("SELECT poll_interval FROM feeds WHERE id=?", f.ID).Scan(&interval); err != nil || interval != 7200 {
 		t.Fatalf("a quiet source should double its wait, got %ds: %v", interval, err)
 	}
 }

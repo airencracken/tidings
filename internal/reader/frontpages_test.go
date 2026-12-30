@@ -35,12 +35,13 @@ type frontServer struct {
 	mu    sync.Mutex
 	asked []*url.URL
 	hits  func(from, to int64) []hnHit
+	least []string
 	fails bool
 	feed  string
 	sites map[string]string
 }
 
-var hnWindow = regexp.MustCompile(`^created_at_i>=(\d+),created_at_i<(\d+),points>=100$`)
+var hnWindow = regexp.MustCompile(`^created_at_i>=(\d+),created_at_i<(\d+),points>=(\d+)$`)
 
 func (f *frontServer) RoundTrip(r *http.Request) (*http.Response, error) {
 	f.mu.Lock()
@@ -61,6 +62,7 @@ func (f *frontServer) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 		from, _ := strconv.ParseInt(m[1], 10, 64)
 		to, _ := strconv.ParseInt(m[2], 10, 64)
+		f.least = append(f.least, m[3])
 		body, _ := json.Marshal(map[string]any{"hits": append([]hnHit{}, f.hits(from, to)...)})
 		return reply(200, "application/json", string(body))
 	case r.URL.Host == "lobste.rs":
@@ -196,7 +198,7 @@ func TestMissingDaysProperty(t *testing.T) {
 	}
 }
 
-func TestReadingHackerNewsFillsTheYearThenAsksOnceADay(t *testing.T) {
+func TestReadingHackerNewsFillsTheYearThenAsksHourly(t *testing.T) {
 	t.Parallel()
 	h, server := frontHarness(t)
 	server.hits = func(from, to int64) []hnHit {
@@ -213,22 +215,25 @@ func TestReadingHackerNewsFillsTheYearThenAsksOnceADay(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := server.count("hn.algolia.com"); n != 52 {
-		t.Errorf("%d requests for a year, want 52", n)
+	if n := server.count("hn.algolia.com"); n != 53 {
+		t.Errorf("%d requests, want one for today and 52 for the year", n)
 	}
-	if n := frontCount(t, h.store, "SELECT count(*) FROM frontpage_stories"); n != frontHistory {
+	if n := frontCount(t, h.store, "SELECT count(*) FROM frontpage_stories"); n != frontHistory+1 {
 		t.Errorf("%d stories kept, want one a day", n)
 	}
-	if n := frontCount(t, h.store, "SELECT count(*) FROM frontpage_stories WHERE day=?", frontDate(0)); n != 0 {
-		t.Error("read a day that is not over")
+	if n := frontCount(t, h.store, "SELECT count(*) FROM frontpage_stories WHERE day=?", frontDate(0)); n != 1 {
+		t.Error("did not read today")
 	}
-	for hour := range 24 {
-		if err := h.app.readHN(t.Context(), frontNow.Add(time.Duration(hour)*time.Hour)); err != nil {
+	if have, err := h.store.frontDays(t.Context(), frontHN); err != nil || have[frontDate(0)] || !have[frontDate(1)] {
+		t.Errorf("today was marked complete, or yesterday was not: %v", err)
+	}
+	for step := range 24 * 6 {
+		if err := h.app.readHN(t.Context(), frontNow.Add(time.Duration(step)*10*time.Minute)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if n := server.count("hn.algolia.com"); n != 53 {
-		t.Errorf("%d requests after another day, want 53", n)
+	if n := server.count("hn.algolia.com"); n != 53+23+1 {
+		t.Errorf("%d requests after another day, want 23 more for the open days and one for the day that settled", n)
 	}
 	q := server.asked[0].Query()
 	if len(q) != 5 || q.Get("tags") != "story" {
@@ -252,8 +257,10 @@ func TestReadingHackerNewsNarrowsAFullAnswer(t *testing.T) {
 		}
 		return hits
 	}
-	if err := h.app.readHN(t.Context(), frontNow); err != nil {
-		t.Fatal(err)
+	for range 2 { // The first reads today.
+		if err := h.app.readHN(t.Context(), frontNow); err != nil {
+			t.Fatal(err)
+		}
 	}
 	have, err := h.store.frontDays(t.Context(), frontHN)
 	if err != nil || len(have) != 1 || !have[frontDate(1)] {
@@ -269,6 +276,10 @@ func TestFrontPageFailuresBackOffAndKeepWhatWasRead(t *testing.T) {
 	if h.app.readHN(t.Context(), frontNow) == nil || h.app.readNextFeed(t.Context(), frontNow) == nil {
 		t.Fatal("a failure was not reported")
 	}
+	// Today and the past are asked for apart, so the past fails once too.
+	if h.app.readHN(t.Context(), frontNow) == nil {
+		t.Fatal("a failure was not reported")
+	}
 	for minute := range 9 {
 		at := frontNow.Add(time.Duration(minute) * time.Minute)
 		if err := h.app.readHN(t.Context(), at); err != nil {
@@ -277,17 +288,19 @@ func TestFrontPageFailuresBackOffAndKeepWhatWasRead(t *testing.T) {
 		// Each minute tries the next feed, so these fail too.
 		_ = h.app.readNextFeed(t.Context(), at)
 	}
-	if hn, lobsters := server.count("hn.algolia.com"), server.count("lobste.rs"); hn != 1 || lobsters != 1 {
+	if hn, lobsters := server.count("hn.algolia.com"), server.count("lobste.rs"); hn != 2 || lobsters != 1 {
 		t.Fatalf("asked %d and %d times within ten minutes of failing", hn, lobsters)
 	}
 	server.fails = false
-	if err := h.app.readHN(t.Context(), frontNow.Add(11*time.Minute)); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := h.app.readHN(t.Context(), frontNow.Add(11*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if n := frontCount(t, h.store, "SELECT count(*) FROM frontpage_stories WHERE title='Kept'"); n != 1 {
 		t.Error("a failure lost a story")
 	}
-	if n := frontCount(t, h.store, "SELECT failures FROM frontpage_sources WHERE source='hn'"); n != 0 {
+	if n := frontCount(t, h.store, "SELECT sum(failures) FROM frontpage_sources WHERE source LIKE 'hn%'"); n != 0 {
 		t.Error("still counted as failing")
 	}
 	for _, state := range []frontSourceState{{Failures: 1 << 40, Checked: frontNow.Unix()}} {
@@ -302,8 +315,10 @@ func TestReadingHackerNewsRefusesAnAnswerWithoutStories(t *testing.T) {
 	for _, body := range []string{"", "{}", `{"hits":null}`, `[]`, `{"hits":[{"objectID":7}]}`, "<html>"} {
 		h, _ := frontHarness(t)
 		h.app.Fetcher.Client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) { return interestResponse(r, 200, body), nil })
-		if err := h.app.readHN(t.Context(), frontNow); err == nil {
-			t.Errorf("%q was read as an answer", body)
+		for range 2 {
+			if err := h.app.readHN(t.Context(), frontNow); err == nil {
+				t.Errorf("%q was read as an answer", body)
+			}
 		}
 		if n := frontCount(t, h.store, "SELECT count(*) FROM frontpage_days"); n != 0 {
 			t.Errorf("%q marked %d days complete", body, n)
@@ -432,6 +447,10 @@ func TestAdminFrontPagesSwitch(t *testing.T) {
 	tasteExec(t, h.store, "INSERT INTO frontpage_sources(source,checked,failures) VALUES('lobsters',1,3)")
 	if !strings.Contains(h.request(1, "GET", "/admin", nil).Body.String(), "Lobsters has not answered") {
 		t.Error("the owner is not told Lobsters is failing")
+	}
+	tasteExec(t, h.store, "INSERT INTO frontpage_sources(source,checked,failures) VALUES('hn',1,3),('hntoday',1,3)")
+	if got, err := h.store.frontStatus(t.Context()); err != nil || !slices.Equal(got.Failing, []string{"Hacker News", "Lobsters"}) {
+		t.Errorf("failing: %v %v", got.Failing, err)
 	}
 	if w := h.request(2, "POST", "/admin/front-pages", url.Values{}); w.Code != http.StatusForbidden {
 		t.Errorf("a member changed the switch: %d", w.Code)

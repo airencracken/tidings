@@ -142,9 +142,9 @@ Choose a language explicitly to see only that language.
 
 New sources fetch right away. After that, Tidings checks each source on its own
 schedule, set by how often it published over the last two weeks: about four
-times per average gap between its stories, from every 15 minutes to every two
-hours. A source that published nothing in two weeks is checked less often, up
-to once a day. **Refresh feeds** checks your sources now, skipping any checked
+times per average gap between its stories, from every ten minutes to every
+hour. A source that published nothing in two weeks is checked less often, down
+to every six hours. A publisher that asks for longer waits gets them. **Refresh feeds** checks your sources now, skipping any checked
 in the last five minutes.
 
 Tidings fetches politely. It sends each source's `ETag` and `Last-Modified`
@@ -400,10 +400,18 @@ pages**, because your server then contacts the sites below.
 
 **Front pages** on the reading shelves offers a few stories a day from Hacker
 News, Lobsters, Tildes, Bear Blog, Pinboard, Arts & Letters Daily and
-Longreads. Each day is chosen once, after it is over, and does not
-change, so nothing reshuffles while you read. A day has up to five stories
-close to your reading, each with the reason, and the two most upvoted
-whatever they are about. A Tildes story needs 10 votes to count. Stories you
+Longreads. Stories join through the day, newest first, and one that is on
+the shelf stays where it is, so nothing reshuffles while you read. A day has
+up to eight stories close to your reading, each with the reason, and at most
+three for the same one. Room for one
+more opens every three hours, so the morning does not use it all; one that
+fits very well and is climbing fast does not have to wait. Stories added since
+your last look are marked **New**.
+
+A day settles at noon UTC the day after. Then late stories fill any room left,
+the two most upvoted join whatever they are about, and the day no longer
+changes. A Hacker News story needs 100 points to count, or while the day is
+open 40 points and 10 more an hour. A Tildes story needs 10 votes. Stories you
 already get from your sources are left
 out, and so are your muted topics and words. **Save for later** keeps a story
 on your Saved shelf. The last seven days are shown.
@@ -414,9 +422,9 @@ so one busy week does not count, and it needs a feed with a story from the
 last year. Large news outlets and hosts shared by many people, such as GitHub
 and YouTube, are left out. Choose **Not for me** to stop seeing a site.
 
-No account is needed. While front pages are on, your server asks Hacker News' search for stories with
-100 points or more about once a day, at `hn.algolia.com`, and reads the other
-sites' public feeds every six hours. It also visits the sites that keep coming back,
+No account is needed. While front pages are on, your server asks
+Hacker News' search, at `hn.algolia.com`, about once an hour. It reads the
+public feeds of Lobsters and Tildes every hour and the others every six hours. It also visits the sites that keep coming back,
 to look for a feed. A new server first reads the last year from Hacker News,
 over about an hour. The others only offer their current stories, so their
 history starts with your server. The stories take about 3 MiB.

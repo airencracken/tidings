@@ -594,7 +594,7 @@ func TestRekeyedStoriesAreNotAGap(t *testing.T) {
 	if err := h.store.DB.QueryRow("SELECT next_check FROM feeds WHERE id=?", f.ID).Scan(&next); err != nil {
 		t.Fatal(err)
 	}
-	if wait := time.Until(time.Unix(next, 0)); wait < time.Hour {
+	if wait := time.Until(time.Unix(next, 0)); wait < activePoll*8/10 {
 		t.Fatalf("same ten stories with churning guids: next check in %s", wait.Round(time.Second))
 	}
 	// Genuinely new stories alongside re-keyed ones are counted, and a feed
