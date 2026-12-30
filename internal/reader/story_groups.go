@@ -11,8 +11,11 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
+
+	"github.com/airencracken/tidings/internal/names"
 )
 
 const (
@@ -57,6 +60,46 @@ type repeatCandidate struct {
 	url, title, body            string
 	terms, qualifiers           map[string]bool
 	stems, bodyStems            map[string]bool
+	publisher                   string
+	// headlineNames are the people, organizations and things the headline
+	// names. They take the net a moment, so only close pairs ask.
+	headlineNames func() map[string]bool
+}
+
+// namesInHeadline finds them in a story as its feed sent it. Places are left
+// out, since much that happens in one place is not one story.
+func namesInHeadline(title, body string) func() map[string]bool {
+	return sync.OnceValue(func() map[string]bool {
+		found := map[string]bool{}
+		net, err := names.Default()
+		if err != nil {
+			return found
+		}
+		text := names.StoryText(title, body)
+		for _, n := range names.Settle(net.InStory(text), text, nil) {
+			kind, show := names.Decide(n.Key, n.Uses, nil)
+			if show && kind != names.None && kind != names.Place && inHeadline(title, n.Key) {
+				found[n.Key] = true
+			}
+		}
+		return found
+	})
+}
+
+// sharedHeadlineName says whether two publishers' headlines name the same
+// person, organization or thing. One publisher often has several stories
+// about a name, so there it says little.
+func sharedHeadlineName(a, b repeatCandidate) bool {
+	if a.publisher == b.publisher || a.headlineNames == nil || b.headlineNames == nil {
+		return false
+	}
+	other := b.headlineNames()
+	for name := range a.headlineNames() {
+		if other[name] {
+			return true
+		}
+	}
+	return false
 }
 
 func storyTerms(title string) (words, qualifiers map[string]bool) {
@@ -131,6 +174,10 @@ const (
 	// at least this close to the group's first story, so a group cannot
 	// drift from one story to the next.
 	looseStoryMatch = 0.3
+	// Two publishers that name the same person, organization or thing in the
+	// headline need a little less, but more of the same headline.
+	namedStoryMatch = 0.4
+	namedStoryWords = 4
 )
 
 // sameStory is likelyRepeat plus the weighted match across feeds.
@@ -259,7 +306,8 @@ func rareWordMatch(a, b repeatCandidate, rarity storyRarity, loose bool) bool {
 		if loose {
 			return shared >= weightedStoryWords && similarity >= looseStoryMatch
 		}
-		return shared >= weightedStoryWords && similarity >= weightedStoryMatch
+		return shared >= weightedStoryWords && similarity >= weightedStoryMatch ||
+			shared >= namedStoryWords && similarity >= namedStoryMatch && sharedHeadlineName(a, b)
 	}
 	// Without summaries, a number only one headline mentions (a year, a
 	// count) is too likely to mark a different story.
@@ -392,8 +440,8 @@ func sharedStoryPassage(a, b repeatCandidate) bool {
 // recent shelf across feeds.
 func matchStoryVersions(ctx context.Context, tx *sql.Tx, feedID int64, sample string, args ...any) error {
 	rows, err := tx.QueryContext(ctx, `SELECT recent.id,recent.feed_id,recent.published,recent.title,recent.url,recent.body,
-  coalesce(v.anchor_id,0),EXISTS(SELECT 1 FROM story_variants member WHERE member.anchor_id=recent.id)
-  FROM (`+sample+`) recent LEFT JOIN story_variants v ON v.entry_id=recent.id
+  coalesce(v.anchor_id,0),EXISTS(SELECT 1 FROM story_variants member WHERE member.anchor_id=recent.id),source.url
+  FROM (`+sample+`) recent JOIN feeds source ON source.id=recent.feed_id LEFT JOIN story_variants v ON v.entry_id=recent.id
   ORDER BY recent.published,recent.id`, args...)
 	if err != nil {
 		return err
@@ -401,10 +449,12 @@ func matchStoryVersions(ctx context.Context, tx *sql.Tx, feedID int64, sample st
 	var stories []repeatCandidate
 	for rows.Next() {
 		var e repeatCandidate
-		if err := rows.Scan(&e.id, &e.feed, &e.published, &e.title, &e.url, &e.body, &e.anchor, &e.members); err != nil {
+		if err := rows.Scan(&e.id, &e.feed, &e.published, &e.title, &e.url, &e.body, &e.anchor, &e.members, &e.publisher); err != nil {
 			rows.Close()
 			return err
 		}
+		e.publisher = hostDomain(e.publisher)
+		e.headlineNames = namesInHeadline(e.title, e.body)
 		stories = append(stories, e)
 	}
 	if err := rows.Close(); err != nil {

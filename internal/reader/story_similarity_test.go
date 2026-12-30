@@ -348,6 +348,7 @@ func groupingFixture(t *testing.T, stories ...groupingStory) (*Store, map[string
 	for _, story := range append(slices.Clone(groupingBackground), stories...) {
 		if _, ok := feeds[story.feed]; !ok {
 			feeds[story.feed] = recommendationSource(t, s, 2, story.feed, false)
+			tasteExec(t, s, "UPDATE feeds SET url=? WHERE id=?", "https://"+story.feed+".example/feed", feeds[story.feed].ID)
 			order = append(order, story.feed)
 		}
 		batches[story.feed] = append(batches[story.feed], Entry{Key: story.key, Title: story.title, Body: story.body,

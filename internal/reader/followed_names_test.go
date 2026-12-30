@@ -198,6 +198,12 @@ func TestFillFollowedName(t *testing.T) {
 	if len(f.About)+len(f.Mentions) != 0 {
 		t.Error("a name corrected away has stories")
 	}
+	// A follow from before a correction finds the stories under the new name.
+	f = followedName{Name: "htmx", key: "htmx"}
+	f.fill(stories, map[string]*newsName{"hypermedia": {key: "hypermedia", stories: map[int64]bool{4: true}}}, map[string]names.Fix{"htmx": {Name: "htmx", SameAs: "Hypermedia"}})
+	if len(f.About) != 0 || !slices.Equal(ids(f.Mentions), []int64{4}) {
+		t.Errorf("a corrected name: about %v, mentions %v", ids(f.About), ids(f.Mentions))
+	}
 	// A surname counted with the whole name is still found.
 	all := map[string]*newsName{"ada lovelace": {key: "ada lovelace", also: []string{"lovelace"}, stories: map[int64]bool{2: true, 3: true}, about: map[int64]bool{2: true}}}
 	f = followedName{Name: "Lovelace", key: "lovelace"}

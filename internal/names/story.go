@@ -46,6 +46,8 @@ professor prof captain general officer secretary ceo cto cfo chairman director d
 	holidays = map[string]bool{
 		"christmas": true, "christmas eve": true, "christmas day": true, "merry christmas": true, "xmas": true, "boxing day": true,
 		"new year": true, "new year's": true, "new year's eve": true, "new year's day": true, "new years": true, "happy new year": true,
+		// What is left when the net starts late in "New Year's Eve".
+		"year": true, "eve": true,
 		"easter": true, "halloween": true, "thanksgiving": true, "black friday": true, "cyber monday": true, "hanukkah": true,
 		"ramadan": true, "valentine's day": true, "mother's day": true, "father's day": true, "happy holidays": true,
 	}

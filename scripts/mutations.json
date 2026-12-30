@@ -7749,7 +7749,7 @@
     "before": "\t\tkey = names.Key(fix.SameAs)\n",
     "after": "\t\t_ = key\n",
     "package": "./internal/reader",
-    "run": "^TestFollowedNameHonorsCorrections$"
+    "run": "^TestFillFollowedName$"
   },
   {
     "name": "words marked as no name keep their stories",
@@ -7787,7 +7787,7 @@
     "name": "follows of joined names are not marked",
     "file": "internal/reader/followed_names.go",
     "before": "id = cmp.Or(id, follows[key])",
-    "after": "_ = key",
+    "after": "id = cmp.Or(id, follows[key+\"?\"])",
     "package": "./internal/reader",
     "run": "^TestFillFollowedName$"
   },
@@ -7814,5 +7814,77 @@
     "after": "",
     "package": "./internal/reader",
     "run": "^TestJoinKeepsKeysAndAbout$"
+  },
+  {
+    "name": "stories group without a shared headline name",
+    "file": "internal/reader/story_groups.go",
+    "before": "similarity >= namedStoryMatch && sharedHeadlineName(a, b)",
+    "after": "similarity >= namedStoryMatch",
+    "package": "./internal/reader",
+    "run": "^TestPublishersSharingAHeadlineName$"
+  },
+  {
+    "name": "one publisher groups by a shared name",
+    "file": "internal/reader/story_groups.go",
+    "before": "if a.publisher == b.publisher || a.headlineNames == nil",
+    "after": "if a.headlineNames == nil",
+    "package": "./internal/reader",
+    "run": "^TestPublishersSharingAHeadlineName$"
+  },
+  {
+    "name": "a shared name needs too few headline words",
+    "file": "internal/reader/story_groups.go",
+    "before": "\tnamedStoryWords = 4\n",
+    "after": "\tnamedStoryWords = 3\n",
+    "package": "./internal/reader",
+    "run": "^TestPublishersSharingAHeadlineName$"
+  },
+  {
+    "name": "a shared name needs too little similarity",
+    "file": "internal/reader/story_groups.go",
+    "before": "\tnamedStoryMatch = 0.4\n",
+    "after": "\tnamedStoryMatch = 0.2\n",
+    "package": "./internal/reader",
+    "run": "^TestPublishersSharingAHeadlineName$"
+  },
+  {
+    "name": "places count as shared names",
+    "file": "internal/reader/story_groups.go",
+    "before": "kind != names.None && kind != names.Place && inHeadline",
+    "after": "kind != names.None && inHeadline",
+    "package": "./internal/reader",
+    "run": "^TestNamesInHeadline$"
+  },
+  {
+    "name": "names only in the summary count",
+    "file": "internal/reader/story_groups.go",
+    "before": "kind != names.Place && inHeadline(title, n.Key)",
+    "after": "kind != names.Place",
+    "package": "./internal/reader",
+    "run": "^TestNamesInHeadline$"
+  },
+  {
+    "name": "grouping never learns the names",
+    "file": "internal/reader/story_groups.go",
+    "before": "\t\te.headlineNames = namesInHeadline(e.title, e.body)\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestStoriesGroupByHeadlineName$"
+  },
+  {
+    "name": "upgrading to schema 36 leaves stories apart",
+    "file": "internal/reader/store.go",
+    "before": "if err == nil && version < 36 && version >= 28 {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestStoriesGroupByHeadlineName$"
+  },
+  {
+    "name": "New Year's Eve leaves Eve as a name",
+    "file": "internal/names/story.go",
+    "before": "\"year\": true, \"eve\": true,",
+    "after": "\"year\": true,",
+    "package": "./internal/reader",
+    "run": "^TestNewYearIsNoName$"
   }
 ]

@@ -540,6 +540,10 @@ END;`)
 	if err == nil && version < 36 {
 		_, err = tx.Exec(migrationV36)
 	}
+	// Names in headlines now help group stories, so look at recent ones again.
+	if err == nil && version < 36 && version >= 28 {
+		err = regroupRecentStories(context.Background(), tx)
+	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
 	}
