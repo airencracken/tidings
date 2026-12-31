@@ -316,7 +316,7 @@ func (w *smallWeb) named(names []string) []*webSite {
 	return out
 }
 
-var errWanderAddress = errors.New("That address is not right.")
+var errWanderAddress = errors.New("that address is not right")
 
 // wanderStep reads which day's walk and how far along it. An address without
 // either starts today's.
@@ -347,13 +347,13 @@ func wanderStep(q url.Values, today string) (day string, step int, err error) {
 func (a *App) wander(w http.ResponseWriter, r *http.Request) {
 	q, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
-		a.bad(w, r, errWanderAddress.Error())
+		a.bad(w, r, "That address is not right.")
 		return
 	}
 	now, uid := time.Now(), current(r).User.ID
 	day, step, err := wanderStep(q, now.UTC().Format(time.DateOnly))
 	if err != nil {
-		a.bad(w, r, err.Error())
+		a.bad(w, r, "That address is not right.")
 		return
 	}
 	web, reader, ok := a.openWeb(w, r, uid, now)
