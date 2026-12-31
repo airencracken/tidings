@@ -27,8 +27,8 @@ func follow(t *testing.T, h *harness, uid int64, name string) string {
 func TestFollowAName(t *testing.T) {
 	t.Parallel()
 	h, ids := nameWorld(t)
-	if page := shelfTitles(t, h, 2, "/names"); !strings.Contains(page, `aria-label="Follow Osaka"`) {
-		t.Fatal("Who's in the news does not offer to follow")
+	if page := shelfTitles(t, h, 2, "/news"); !strings.Contains(page, `aria-label="Follow Osaka"`) {
+		t.Fatal("In the news does not offer to follow")
 	}
 	path := follow(t, h, 2, "  Osaka ")
 	if again := follow(t, h, 2, "osaka"); again != path {
@@ -52,7 +52,7 @@ func TestFollowAName(t *testing.T) {
 	if page := shelfTitles(t, h, 2, "/following"); !strings.Contains(page, "1 unread story ·") {
 		t.Error("a read story still counts")
 	}
-	for _, at := range []string{"/names", fmt.Sprintf("/story/%d", ids[0])} {
+	for _, at := range []string{"/news", fmt.Sprintf("/story/%d", ids[0])} {
 		if page := shelfTitles(t, h, 2, at); !strings.Contains(page, `<a href="`+path+`">Following`) {
 			t.Errorf("%s offers the name again", at)
 		}

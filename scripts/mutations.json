@@ -7474,7 +7474,7 @@
   {
     "name": "the correction form can send members to another site",
     "file": "internal/reader/names.go",
-    "before": "!strings.HasPrefix(target.Path, \"/names\") && !strings.HasPrefix(target.Path, \"/story/\")",
+    "before": "target.Path != \"/news\" && !strings.HasPrefix(target.Path, \"/names\") && !strings.HasPrefix(target.Path, \"/story/\")",
     "after": "false",
     "package": "./internal/reader",
     "run": "^TestNameFixesApplyAtOnce$"
@@ -8230,5 +8230,13 @@
     "after": "\t\t\t\tcase false:\n",
     "package": "./internal/reader",
     "run": "^TestDiscoverReasonsSayWhereTheWordsComeFrom$"
+  },
+  {
+    "name": "the old address of In the news loses its filters",
+    "file": "internal/reader/names.go",
+    "before": "RawQuery: r.URL.RawQuery}).String()",
+    "after": "RawQuery: \"\"}).String()",
+    "package": "./internal/reader",
+    "run": "^TestNewsKeepsItsOldAddress$"
   }
 ]

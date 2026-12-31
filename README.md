@@ -394,14 +394,14 @@ Open **Correct topics** on a story to choose better ones, or none. Your choice
 counts for you only. **Review names and topics** lists your corrections, and
 you can download them to train the network again.
 
-## Who's in the news
+## In the news
 
-**Who's in the news** lists the people, organizations, places and things that
+**In the news** lists the people, organizations, places and things that
 two or more of your sources wrote about in the last day or week. A name that
 stories only mention in passing is left out. Names that
 come up more than usual come first, in columns for people, organizations, and
 things and places. Small bars show the last two weeks. Open a name for its
-stories and the names it comes up with, or to add it to your interests. Every story also shows **Who's in it**.
+stories and the names it comes up with, or to add it to your interests. Every story lists its own under **In this story**.
 
 Tidings finds names with a small neural network and a few rules. Both are
 part of the program and run on your server, so no story is sent anywhere. They

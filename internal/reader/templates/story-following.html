@@ -5,7 +5,7 @@
 {{if .FollowedNames}}<ul class="following-list">{{range .FollowedNames}}<li class="paper"><div>
   <h3><a href="/following/names/{{.ID}}">{{.Name}}</a></h3>
   <p>{{if .Unread}}{{.Unread}} unread {{if eq .Unread 1}}story{{else}}stories{{end}}{{else if or .About .Mentions}}Nothing unread{{else}}No stories in the last 30 days{{end}}{{if .About}} · {{with index .About 0}}Latest: {{.Story}}{{end}}{{end}}</p>
-</div></li>{{end}}</ul>{{else}}<p class="paper empty-state">Follow a name here or from <a href="/names">Who’s in the news</a> to keep its stories in one place.</p>{{end}}
+</div></li>{{end}}</ul>{{else}}<p class="paper empty-state">Follow a name here or from <a href="/news">In the news</a> to keep its stories in one place.</p>{{end}}
 </section>
 <h2>Stories</h2>
 {{if .Following}}<ul class="following-list">

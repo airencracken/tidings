@@ -9,9 +9,9 @@
 
 {{define "names"}}
 {{$v := .Names}}{{$p := .}}
-<div class="page-heading"><h1>Who’s in the news</h1><a href="/names/review">Review names and topics</a></div>
+<div class="page-heading"><h1>In the news</h1><a href="/names/review">Review names and topics</a></div>
 <section class="paper finder-search">
-  <form method="get" action="/names">
+  <form method="get" action="/news">
     <div class="finder-row names-filter">
       <label>Published in <select name="days"><option value="1" {{if eq $v.Days "1"}}selected{{end}}>Last 24 hours</option><option value="7" {{if eq $v.Days "7"}}selected{{end}}>Last week</option></select></label>
       <label>First <select name="order"><option value="new">More than usual</option><option value="most" {{if eq $v.Order "most"}}selected{{end}}>Most mentioned</option></select></label>
@@ -26,7 +26,7 @@
 {{template "names-column" (nameColumn $p "Organizations" $v.Organizations)}}
 {{template "names-column" (nameColumn $p "Things and places" $v.What)}}
 </div>{{else}}
-<section class="paper finder-search"><h2>No names yet</h2><p>A name shows up here once two of your sources mention it. Try the last week.</p><a href="/names">Show the last week</a></section>
+<section class="paper finder-search"><h2>No names yet</h2><p>A name shows up here once two of your sources mention it. Try the last week.</p><a href="/news">Show the last week</a></section>
 {{end}}
 {{end}}
 
@@ -47,7 +47,7 @@
 {{define "name-kind"}}{{if eq . "person"}}Person{{else if eq . "organization"}}Organization{{else if eq . "place"}}Place{{else}}Thing{{end}}{{end}}
 
 {{define "story-names"}}<section class="story-names" id="names" aria-labelledby="names-title">
-<h2 id="names-title">{{if and .StoryNames (not (index .StoryNames 0).Who)}}What’s in it{{else}}Who’s in it{{end}}</h2>
+<h2 id="names-title">In this story</h2>
 {{if .StoryNames}}<ul class="name-list">{{range $i, $n := .StoryNames}}{{with $n}}{{if lastWho $.StoryNames $i}}</ul><h3 class="names-part">Things and places</h3><ul class="name-list">{{end}}<li><a href="/?view=search&amp;q={{.Name}}">{{.Name}}</a>{{if .Kind}} <small>{{template "name-kind" .Kind}}</small>{{end}}</li>{{end}}{{end}}</ul>{{else}}<p class="field-help">Tidings found no names in this story.</p>{{end}}
 {{if .StoryNames}}<details class="name-correct"><summary>Follow a name</summary><ul class="name-list name-follows">{{range .StoryNames}}<li>{{if .Follow}}<a href="/following/names/{{.Follow}}">Following {{.Name}}</a>{{else}}<form method="post" action="/names/follow"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}"><button class="text-button">Follow {{.Name}}</button></form>{{end}}</li>{{end}}</ul></details>
 {{end}}<details class="name-correct" data-name-fixes><summary>Correct names</summary>
@@ -65,7 +65,7 @@
 
 {{define "names-review"}}
 {{$v := .Names}}{{$p := .}}
-<div class="page-heading"><h1>Review names and topics</h1><a href="/names">Who’s in the news</a></div>
+<div class="page-heading"><h1>Review names and topics</h1><a href="/news">In the news</a></div>
 <section class="paper" id="unsure"><h2>Names Tidings is unsure of</h2>
 {{if $v.Unsure}}<p>From your last week of stories. Correct any you like and leave the rest.</p>
 <datalist id="known-names">{{range $v.Unsure}}<option value="{{.Name}}"></option>{{end}}</datalist>
@@ -75,7 +75,7 @@
 {{if $v.Fixes}}<p>They apply to your stories only. The download holds each correction with the sentence you saw it in, ready to train the names net. Tidings sends it nowhere.</p>
 <p><a class="button secondary" href="/names/fixes.jsonl" download hx-boost="false">Download {{len $v.Fixes}} {{if eq (len $v.Fixes) 1}}correction{{else}}corrections{{end}}</a></p>
 <ul class="name-review">{{range $v.Fixes}}<li><strong>{{.Name}}</strong> {{if .SameAs}}is the same as <strong>{{.SameAs}}</strong>{{else if eq .Kind "none"}}is not a name{{else}}<small>{{template "name-kind" .Kind}}</small>{{end}}{{if .Marked}}<p>{{.Before}}<mark>{{.Marked}}</mark>{{.After}}</p>{{end}}<form method="post" action="/names/fixes/{{.ID}}/remove"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><button class="text-button" aria-label="Undo correction for {{.Name}}">Undo</button></form></li>{{end}}</ul>
-{{else}}<p>None yet. You can correct names on any story, on <a href="/names">Who’s in the news</a>, or above.</p>{{end}}</section>
+{{else}}<p>None yet. You can correct names on any story, on <a href="/news">In the news</a>, or above.</p>{{end}}</section>
 <section class="paper" id="topic-corrections"><h2>Your topic corrections</h2>
 {{if $v.TopicFixes}}<p>They apply to you only. The download holds each one with the start of the story, ready to train the topics net. Tidings sends it nowhere.</p>
 <p><a class="button secondary" href="/topics/fixes.jsonl" download hx-boost="false">Download {{len $v.TopicFixes}} {{if eq (len $v.TopicFixes) 1}}correction{{else}}corrections{{end}}</a></p>

@@ -424,6 +424,11 @@ func (n *newsName) join(o *newsName) {
 	n.Publishers = len(n.publishers)
 }
 
+// movedToNews keeps links to the page's old address, with its filters.
+func movedToNews(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, (&url.URL{Path: "/news", RawQuery: r.URL.RawQuery}).String(), http.StatusPermanentRedirect)
+}
+
 func (a *App) newsNames(w http.ResponseWriter, r *http.Request) {
 	q, err := url.ParseQuery(r.URL.RawQuery)
 	for k, v := range q {
@@ -515,7 +520,7 @@ func (a *App) newsNames(w http.ResponseWriter, r *http.Request) {
 	}
 	v.meet()
 	w.Header().Set("Cache-Control", "private, no-store")
-	a.render(w, r, page{Kind: "names", Title: "Who’s in the news", Names: v, Notice: nameNotice(r)}, http.StatusOK)
+	a.render(w, r, page{Kind: "names", Title: "In the news", Names: v, Notice: nameNotice(r)}, http.StatusOK)
 }
 
 // nameForm is what the correction form needs beside the page's own data.
@@ -832,10 +837,10 @@ func (a *App) fixName(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 	default:
 		target, _ := url.Parse(back(r))
-		if target == nil || !strings.HasPrefix(target.Path, "/names") && !strings.HasPrefix(target.Path, "/story/") {
-			target = &url.URL{Path: "/names"}
+		if target == nil || target.Path != "/news" && !strings.HasPrefix(target.Path, "/names") && !strings.HasPrefix(target.Path, "/story/") {
+			target = &url.URL{Path: "/news"}
 		}
-		if strings.HasPrefix(target.Path, "/names") {
+		if !strings.HasPrefix(target.Path, "/story/") {
 			q := target.Query()
 			q.Set("notice", "fixed")
 			target.RawQuery, target.Fragment = q.Encode(), ""
