@@ -440,8 +440,8 @@ func rankDirectory(catalog []Suggestion, enabled, followed map[string]bool, v fi
 				case fit <= score:
 				case len(fits.names) > 0:
 					why, subject = "Close to "+listWords(fits.names), fits.names[0]
-				case len(shared) > 0 && ranking.taste.fromReading:
-					why, subject = "Close to your reading: "+listWords(shared), shared[0]
+				case len(shared) > 0:
+					why, subject = ranking.taste.reason(shared), shared[0]
 				}
 				if why != "" {
 					score += fit
@@ -452,10 +452,7 @@ func rankDirectory(catalog []Suggestion, enabled, followed map[string]bool, v fi
 			theirs := ranking.space.weigh(profile.vector())
 			if fit := int(math.Round(tasteScore(taste, avoid, theirs))); fit >= 3 {
 				if shared := ranking.space.sharedWords(taste, theirs, 3); fit > score && len(shared) > 0 {
-					why, subject = "Close to what you follow: "+listWords(shared), shared[0]
-					if ranking.taste.fromReading {
-						why = "Close to your reading: " + listWords(shared)
-					}
+					why, subject = ranking.taste.reason(shared), shared[0]
 				}
 				score += fit
 			}

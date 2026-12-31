@@ -165,6 +165,37 @@ func TestDiscoverLandingPageLearnsFromReading(t *testing.T) {
 	}
 }
 
+// A source close to no one source still says which words it shares, and says
+// they come from reading only when they do. That holds for a source with a
+// place on the map and for one too new to have one.
+func TestDiscoverReasonsSayWhereTheWordsComeFrom(t *testing.T) {
+	t.Parallel()
+	const address = "https://chips.example/rss"
+	catalog := []Suggestion{{Title: "Chip Blog", Category: "Tech", Language: "English", URL: address}}
+	words := termVector{"coprocessor": 1}
+	for _, reading := range []bool{true, false} {
+		for name, fits := range map[string]map[string]sourceFit{"new": nil, "placed": {address: {score: 3}}} {
+			ranking := directoryRanking{
+				profiles: map[string]TopicProfile{address: {Terms: []ProfileTerm{{Stem: "coprocessor", Word: "coprocessor", Weight: 0.5}}, Stories: 4}},
+				taste:    readingTaste{like: words, fromReading: reading},
+				space:    catalogSpace(),
+				fits:     fits,
+			}
+			results := rankDirectory(catalog, map[string]bool{"Tech": true}, nil, finderView{}, nil, ranking)
+			if len(results) != 1 {
+				t.Fatalf("%s: %d results", name, len(results))
+			}
+			want := "Close to what you follow: coprocessor"
+			if reading {
+				want = "Close to your reading: coprocessor"
+			}
+			if got := results[0].Reason; got != want {
+				t.Errorf("%s, from reading %v: reason %q, want %q", name, reading, got, want)
+			}
+		}
+	}
+}
+
 // Search also finds sources by what their stories are about, after
 // matches on their names and blurbs.
 func TestDiscoverSearchMatchesStoryWords(t *testing.T) {

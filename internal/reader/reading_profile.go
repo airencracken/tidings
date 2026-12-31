@@ -31,6 +31,15 @@ type readingTaste struct {
 	liked []likedStory
 }
 
+// reason says which words a source shares, and whether they come from what the
+// member read or only from the sources they follow.
+func (t readingTaste) reason(shared []string) string {
+	if t.fromReading {
+		return "Close to your reading: " + listWords(shared)
+	}
+	return "Close to what you follow: " + listWords(shared)
+}
+
 type likedStory struct {
 	feed int64
 	Entry

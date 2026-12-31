@@ -5193,11 +5193,11 @@
   },
   {
     "name": "landing reasons say the taste came from reading",
-    "file": "internal/reader/finder.go",
-    "before": "if ranking.taste.fromReading {",
-    "after": "if false {",
+    "file": "internal/reader/reading_profile.go",
+    "before": "\tif t.fromReading {",
+    "after": "\tif false {",
     "package": "./internal/reader",
-    "run": "^TestDiscoverLandingPageLearnsFromReading$"
+    "run": "^TestDiscoverReasonsSayWhereTheWordsComeFrom$"
   },
   {
     "name": "landing page shows different subjects first",
@@ -8222,5 +8222,13 @@
     "after": "",
     "package": "./internal/reader",
     "run": "^TestRadarSitesLeaveOutPlacesEveryoneLinksTo$"
+  },
+  {
+    "name": "a source close to no one source gives no reason",
+    "file": "internal/reader/finder.go",
+    "before": "\t\t\t\tcase len(shared) > 0:\n",
+    "after": "\t\t\t\tcase false:\n",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverReasonsSayWhereTheWordsComeFrom$"
   }
 ]
