@@ -31,8 +31,10 @@ as `172.18.0.1`, so reading tokens and Overlook connections work. To find it,
 run `docker network inspect tidings_default` (Compose names the network after
 your project folder) and look for `Gateway`.
 
-To upgrade, back up, change the image version in `docker-compose.yml`, then run
-`docker compose pull` and `docker compose up -d`. Named volumes survive
+To upgrade, change the image version in `docker-compose.yml`, then run
+`docker compose pull` and `docker compose up -d`. Tidings
+[backs up its database](automatic-backups.md#before-an-upgrade) before changing
+it; keep a copy on another machine too. Named volumes survive
 `docker compose down`; `docker compose down --volumes` deletes them.
 
 See the [hosting guide](deployment.md) for settings and

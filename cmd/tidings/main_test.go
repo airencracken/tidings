@@ -144,7 +144,7 @@ func TestBackupRestoreAndProxyCommands(t *testing.T) {
 }
 
 func TestHelpListsEveryCommandAndSetting(t *testing.T) {
-	for _, name := range append([]string{"TIDINGS_DATA_DIR", "tidings serve", "tidings setup", "tidings create-owner", "tidings set-password", "tidings backup", "tidings restore", "tidings proxy-config", "tidings --version"}, serviceSettings...) {
+	for _, name := range append([]string{"TIDINGS_DATA_DIR", "tidings serve", "tidings setup", "tidings create-owner", "tidings set-password", "tidings backup", "tidings restore", "tidings upgrade-database", "tidings proxy-config", "tidings --version"}, serviceSettings...) {
 		if !strings.Contains(helpText, name) {
 			t.Errorf("help does not mention %s", name)
 		}

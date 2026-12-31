@@ -833,7 +833,7 @@ and [OPML News Feeds](https://github.com/ajdelaguila/opml-news-feeds).
 | `TIDINGS_SEARXNG_ENGINES` | unset | Comma-separated SearXNG engine names to offer as individual choices |
 | `TIDINGS_BRAVE_API_KEY` | unset | Brave Web Search API key for finding feeds by interest |
 | `TIDINGS_KAGI_API_KEY` | unset | Kagi v1 Search API key for finding feeds by interest |
-| `TIDINGS_BACKUP_INTERVAL` | `24h` | Automatic backup interval; `0` turns backups off |
+| `TIDINGS_BACKUP_INTERVAL` | `24h` | Automatic backup interval; `0` turns daily backups off, but not the one before an upgrade |
 | `TIDINGS_BACKUP_KEEP` | `7` | Automatic backups to keep (1–30) |
 | `TIDINGS_BACKUP_MAX_BYTES` | `10737418240` | Total size cap for automatic backups |
 | `TIDINGS_BACKUP_COPY_MAX_BYTES` | `5368709120` | Size cap for one uncompressed snapshot |
@@ -858,8 +858,9 @@ Things to know:
   networks and cloud metadata addresses are blocked, including after redirects.
   A feed fetch reads at most 4 MiB and 1,000 entries.
 - `/healthz` answers without signing in and shows no data.
-- Upgrades migrate the database on startup. Back up first; an older version
-  cannot open a migrated database.
+- Upgrades migrate the database on startup, after making a
+  [verified backup](docs/automatic-backups.md#before-an-upgrade) of it. An older
+  version cannot open a migrated database. Keep a copy on another machine too.
 
 ## Read over SSH
 

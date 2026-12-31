@@ -1,8 +1,9 @@
 # Tidings releases
 
 Each release lists what members and owners will notice, then notes for the
-person who runs the server. Back up the stopped data directory before any
-upgrade, and keep that copy if you might return to an older version.
+person who runs the server. Versions after 0.35.0 back up an older
+database before changing it. Going to 0.35.0 or earlier, back up the stopped data
+directory yourself. Either way, keep a recent copy on another machine.
 
 ## 0.35.0
 

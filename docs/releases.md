@@ -46,9 +46,11 @@ later on 1.26, or 1.27.5 or later on 1.27, and use only the modules pinned in
 
 ## Upgrades
 
-Back up, stop the service, install the new version and start it again. Startup
-migrates the database. An older version cannot open a migrated database; to roll
-back, restore your pre-upgrade backup into a new directory.
+Stop the service, install the new version and start it again. Startup makes a
+verified backup of an older database, then migrates it. An older version cannot
+open a migrated database; to roll back, restore
+[that backup](automatic-backups.md#before-an-upgrade) into a new directory. It is
+on the same disk, so keep a copy on another machine too.
 
 ## Rebuild a release tag
 

@@ -65,7 +65,7 @@ func accountCommand(command string, args []string, in io.Reader, out io.Writer, 
 	if err != nil {
 		return err
 	}
-	s, err := reader.OpenStore(*data)
+	s, err := openInstance(context.Background(), *data, false)
 	if err != nil {
 		return err
 	}
