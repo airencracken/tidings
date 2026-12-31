@@ -58,6 +58,12 @@
 </section>
 {{end}}
 
+{{if $v.Landing}}
+<section class="paper wander-door" aria-labelledby="wander-title">
+  <div><h2 id="wander-title">Wander</h2><p>See one good page from a small site you don’t follow, then another. Follow the trail to the sites its writer reads.</p></div>
+  <a class="button" href="/wander">Start wandering</a>
+</section>
+{{end}}
 {{if and $v.Landing $v.Cited}}
 <section class="finder-cited" aria-labelledby="cited-title">
   <div class="catalog-heading">

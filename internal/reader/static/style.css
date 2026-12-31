@@ -609,6 +609,22 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .recurring-sites .finder-card h2 { font-size: 1.1rem; margin: 0; overflow-wrap: anywhere; }
 .recurring-hidden { margin-top: 24px; }
 .recurring-hidden li { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.wander-door { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 28px; padding: 20px; }
+.wander-door > div { flex: 1 1 18rem; }
+.wander-door :is(h2,p) { margin: 0; }
+.wander-stop { padding: 24px; max-width: 46rem; overflow-wrap: anywhere; }
+.wander-stop h2 { font-size: 26px; margin: 6px 0 10px; }
+.wander-stop p { margin: 0 0 10px; }
+.wander-why, .wander-site { color: var(--muted); }
+.wander-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.wander-actions form { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
+.wander-neighbors { margin-top: 28px; }
+.wander-neighbors h2 { margin: 0; }
+.wander-neighbors ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 12px; }
+.wander-neighbors li { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 14px 16px; min-width: 0; overflow-wrap: anywhere; }
+.wander-neighbors li a { font-weight: 600; }
+.wander-neighbors li small { color: var(--muted); font-size: .87rem; }
+.wander-neighbors li span { font-size: 14px; }
 .finder-more { margin-top: 32px; }
 .finder-more .finder-ideas { margin: 8px 0 16px; }
 .finder-profile { display: grid; gap: 6px; }

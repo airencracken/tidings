@@ -42,7 +42,7 @@ import (
 	"github.com/airencracken/tidings/internal/topics"
 )
 
-//go:embed templates/*.html static/* catalog.json catalog_profiles.json
+//go:embed templates/*.html static/* catalog.json catalog_profiles.json small_web.json
 var assets embed.FS
 
 type Config struct {
@@ -70,6 +70,7 @@ type App struct {
 	articleSlots        chan struct{}
 	articleSites        *articleBackoff
 	previewSlots        chan struct{}
+	smallWeb            func() (*smallWeb, error)
 	interestSearch      *interestSearch
 	config              Config
 	templates           *displaytime.Templates
@@ -128,6 +129,7 @@ type page struct {
 	FrontPagesOn     bool
 	FrontStatus      frontStatus
 	Recurring        recurringView
+	Wander           wanderView
 	FollowingNew     int64
 	StoryFollowing   int64
 	Following        []followedStory
@@ -255,7 +257,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 4), articleSites: newArticleBackoff(), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, senses: newSenseCache(), ctx: ctx, mux: http.NewServeMux()}
+	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 4), articleSites: newArticleBackoff(), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, senses: newSenseCache(), smallWeb: loadSmallWeb, ctx: ctx, mux: http.NewServeMux()}
 	funcs := template.FuncMap{"calendarSize": calendarSize, "partialStoryNote": partialStoryNote, "excerptOnly": excerptOnly, "sourceFetchBadge": sourceFetchBadge, "sourceFetchHint": sourceFetchHint, "autoReadSeconds": func() int { return storyAutoReadSeconds }, "storyCoverage": storyCoverage, "versionsBeyond": versionsBeyond, "storyStackShown": func() int { return storyStackShown }, "readingSection": readingSectionView, "readingRow": readingRowView, "backLabel": backLabel, "episodeClock": clock, "speeds": func() []int { return listeningSpeeds }, "speedLabel": speedLabel, "speedValue": func(percent int) string { return strings.TrimSuffix(speedLabel(percent), "x") }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render, "backupNotice": admin.BackupNotice, "backupDetails": admin.BackupDetails,
 		"themePicker": func() template.HTML { return ui.ThemePicker(true) },
 		"palettes":    ui.Palettes,
@@ -265,6 +267,8 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		"article":         renderArticle,
 		"storyLocation":   storyLocation,
 		"lower":           strings.ToLower,
+		"neighborList":    neighborListView,
+		"trailOf":         a.trailOf,
 		"cleanLink":       CleanArticleURL,
 		"catalogLocation": catalogLocation,
 		"catalogCategory": func(f catalogFilter, category string, group bool) string {
@@ -605,6 +609,8 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /account/refresh", a.forceRefresh)
 	a.mux.HandleFunc("POST /account/suggestions", a.saveSuggestions)
 	a.mux.HandleFunc("GET /discover", a.findSources)
+	a.mux.HandleFunc("GET "+wanderPath, a.wander)
+	a.mux.HandleFunc("GET "+wanderPath+"/{site}", a.trail)
 	a.mux.HandleFunc("GET /radar", a.radar)
 	a.mux.HandleFunc("GET /news", a.newsNames)
 	a.mux.HandleFunc("GET /names", movedToNews)

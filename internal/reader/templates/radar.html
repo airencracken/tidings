@@ -29,6 +29,7 @@
     <small>{{.Domain}} · {{.Publishers}} {{if eq .Publishers 1}}publisher{{else}}publishers{{end}} · {{.Stories}} {{if eq .Stories 1}}story{{else}}stories{{end}}{{if .Saves}} · {{.Saves}} saved{{end}}{{if .Topic}} · Matches “{{.Topic}}”{{end}}</small>
     <h2><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a></h2>
     {{range .Sources}}<div class="radar-via">Via {{.Publisher}} · <a href="/story/{{.ID}}">{{.Story}}</a> · <time datetime="{{isoDate .Published}}">{{date .Published}}</time></div>{{end}}
+    {{if $v.Sites}}{{with trailOf .Domain}}<a class="radar-trail" href="{{.}}">Who recommends it</a>{{end}}{{end}}
   </div>
   {{if $v.Sites}}
   <label class="check"><input type="checkbox" name="pick" value="{{.URL}}"> Select <span class="sr-only">{{.Domain}}</span></label>
