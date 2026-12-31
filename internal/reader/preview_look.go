@@ -50,8 +50,9 @@ func (a *App) PreviewReady(ctx context.Context, now time.Time) error {
 }
 
 // PreviewSet picks stories to judge for a member, in an order that gives away
-// nothing about where each came from.
-func (a *App) PreviewSet(ctx context.Context, uid int64, now time.Time) (interests []string, set []PreviewStory, err error) {
+// nothing about where each came from. Stories whose address is in judged were
+// answered before and are left out.
+func (a *App) PreviewSet(ctx context.Context, uid int64, now time.Time, judged map[string]bool) (interests []string, set []PreviewStory, err error) {
 	r, err := a.lookReader(ctx, uid, now)
 	if err != nil {
 		return nil, nil, err
@@ -63,6 +64,10 @@ func (a *App) PreviewSet(ctx context.Context, uid int64, now time.Time) (interes
 		}
 		interests = append(interests, name)
 	}
+	before := map[string]bool{}
+	for address := range judged {
+		before[lookKey(0, address)] = true
+	}
 	at := map[string]int{}
 	add := func(s lookStory, by string) {
 		if i, ok := at[s.Key]; ok {
@@ -72,7 +77,7 @@ func (a *App) PreviewSet(ctx context.Context, uid int64, now time.Time) (interes
 		at[s.Key] = len(set)
 		set = append(set, PreviewStory{ID: s.ID, Title: s.Title, Opening: cardExcerpt(lookOpening(strings.TrimSuffix(s.Body, "…"))), Source: s.Source, URL: s.URL, Reason: s.RecommendationReason, Followed: s.ID != 0, Published: s.Published, Picked: []string{by}})
 	}
-	view, err := a.lookStories(ctx, uid, now, 0)
+	view, err := a.lookWithout(ctx, uid, now, 0, func(key string) bool { return before[key] })
 	if err != nil {
 		return nil, nil, err
 	}
@@ -86,6 +91,9 @@ func (a *App) PreviewSet(ctx context.Context, uid int64, now time.Time) (interes
 	}
 	for _, e := range old {
 		s := lookStory{Entry: e, Key: lookKey(e.ID, e.URL)}
+		if before[s.Key] {
+			continue
+		}
 		var topics, body, article string
 		if err := a.Store.DB.QueryRowContext(ctx, `SELECT `+topicsFor(uid)+`,substr(e.body,1,16000),
  coalesce((SELECT substr(c.body,1,16000) FROM article_copies c WHERE c.entry_id=e.id AND c.user_id=?),'') FROM entries e WHERE e.id=?`, uid, e.ID).Scan(&topics, &body, &article); err != nil {
@@ -105,7 +113,7 @@ func (a *App) PreviewSet(ctx context.Context, uid int64, now time.Time) (interes
 		s.RecommendationReason = lookMatch{interest: lookInterest{readingInterest: rule.Interest, About: about}, rule: rule}.reason()
 		add(s, "old")
 	}
-	near, err := a.previewNear(ctx, uid, r, now)
+	near, err := a.previewNear(ctx, uid, r, now, before)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -123,7 +131,7 @@ func (a *App) PreviewSet(ctx context.Context, uid int64, now time.Time) (interes
 
 // previewNear are up to six unread stories just short of the cutoff that no
 // rule matches, spread over the member's interests.
-func (a *App) previewNear(ctx context.Context, uid int64, r lookReader, now time.Time) ([]lookStory, error) {
+func (a *App) previewNear(ctx context.Context, uid int64, r lookReader, now time.Time, before map[string]bool) ([]lookStory, error) {
 	where, args := entryWhere(uid, Filter{View: interestView})
 	rows, err := a.Store.DB.QueryContext(ctx, `SELECT e.id,e.title,e.url,e.published,f.title,substr(e.body,1,16000),`+topicsFor(uid)+`
  FROM entries e JOIN feeds f ON f.id=e.feed_id LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=? WHERE e.published>=? AND `+where,
@@ -148,8 +156,7 @@ func (a *App) previewNear(ctx context.Context, uid int64, r lookReader, now time
 				s.rank, s.subject, s.RecommendationReason = near, i.Words, lookMatch{interest: i}.reason()
 			}
 		}
-		if s.subject != "" {
-			s.Key = lookKey(s.ID, s.URL)
+		if s.Key = lookKey(s.ID, s.URL); s.subject != "" && !before[s.Key] {
 			all = append(all, s)
 		}
 	}

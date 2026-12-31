@@ -8250,10 +8250,10 @@
   {
     "name": "Worth a look leaves no room for new places",
     "file": "internal/reader/look.go",
-    "before": "\tpick(lookKnown)\n\tpick(lookLimit)",
-    "after": "\tpick(lookLimit)",
+    "before": "pick(lookKnown, turn+1, false)",
+    "after": "pick(lookLimit, turn+1, false)",
     "package": "./internal/reader",
-    "run": "^TestChooseStoriesIsVaried$"
+    "run": "^TestTurnsLeaveRoomForNewPlaces$"
   },
   {
     "name": "Worth a look lets one source fill the page",
@@ -8454,5 +8454,85 @@
     "after": "if err := r.Err(); err != nil {",
     "package": "./internal/meaning",
     "run": "^TestDamagedFilesAreRefused$"
+  },
+  {
+    "name": "a few stories already say what a member thinks of a source",
+    "file": "internal/reader/look_habits.go",
+    "before": "if liked+skipped < habitLeast {",
+    "after": "if liked+skipped < 2 {",
+    "package": "./internal/reader",
+    "run": "^TestHabitProperty$"
+  },
+  {
+    "name": "one skip outweighs a member who likes everything",
+    "file": "internal/reader/look_habits.go",
+    "before": "usual = min(0.8, max(0.2, usual))",
+    "after": "usual = min(0.999, max(0.001, usual))",
+    "package": "./internal/reader",
+    "run": "^TestHabitProperty$"
+  },
+  {
+    "name": "a source can go down without end",
+    "file": "internal/reader/look_habits.go",
+    "before": "min(habitMost, max(-habitMost, math.Log(odds(share)/odds(usual))))",
+    "after": "math.Log(odds(share)/odds(usual))",
+    "package": "./internal/reader",
+    "run": "^TestHabitProperty$"
+  },
+  {
+    "name": "other members' visits count as a member's habits",
+    "file": "internal/reader/look_habits.go",
+    "before": "FROM story_visits WHERE user_id=?",
+    "after": "FROM story_visits WHERE user_id>=? OR 1",
+    "package": "./internal/reader",
+    "run": "^TestLookLearnsEachMembersSources$"
+  },
+  {
+    "name": "old stories still count as habits",
+    "file": "internal/reader/look_habits.go",
+    "before": "    AND e.published>=?",
+    "after": "    AND e.published>=?*0",
+    "package": "./internal/reader",
+    "run": "^TestLookLearnsEachMembersSources$"
+  },
+  {
+    "name": "stories marked as read count as habits",
+    "file": "internal/reader/look_habits.go",
+    "before": "(saved=1 OR skipped=1)",
+    "after": "(saved=1 OR skipped=1 OR read=1)",
+    "package": "./internal/reader",
+    "run": "^TestReadStoriesAreNoHabitAndChoicesAre$"
+  },
+  {
+    "name": "leaving out a source counts as a habit",
+    "file": "internal/reader/look_habits.go",
+    "before": "kind IN ('less','skip')",
+    "after": "kind IN ('less','skip','source')",
+    "package": "./internal/reader",
+    "run": "^TestReadStoriesAreNoHabitAndChoicesAre$"
+  },
+  {
+    "name": "habits do not change the list",
+    "file": "internal/reader/look.go",
+    "before": "all[i].rank += habits[all[i].SourceKey]",
+    "after": "_ = habits[all[i].SourceKey]",
+    "package": "./internal/reader",
+    "run": "^TestLookLearnsEachMembersSources$"
+  },
+  {
+    "name": "no room is kept for stories found by meaning",
+    "file": "internal/reader/look.go",
+    "before": "\tpick(lookKnown, 1, true)\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestChooseStoriesTakesTurnsAndKeepsRoomForMeaning$"
+  },
+  {
+    "name": "one interest gets all its stories first",
+    "file": "internal/reader/look.go",
+    "before": "pick(lookKnown, turn+1, false)",
+    "after": "pick(lookKnown, max(turn, lookPerInterest), false)",
+    "package": "./internal/reader",
+    "run": "^TestChooseStoriesTakesTurnsAndKeepsRoomForMeaning$"
   }
 ]

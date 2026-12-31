@@ -31,7 +31,11 @@ const (
 	lookKnown = 8
 	// lookPerSource and lookPerInterest keep the page varied.
 	lookPerSource   = 2
-	lookPerInterest = 4
+	lookPerInterest = 3
+	// lookMeant is how many places are kept for stories that are about a saved
+	// interest without using its words. Word matches score higher and would
+	// take them all.
+	lookMeant = 3
 	// lookAside is how many stories can be there for another reason than an
 	// interest.
 	lookAside = 3
@@ -112,8 +116,9 @@ type lookStory struct {
 	sense                  meaning.Sense
 	// subject is the interest it is there for, or "" for another reason.
 	subject string
-	// learned says the interest came from reading, next to saved ones.
-	learned bool
+	// learned says the interest came from reading, next to saved ones, and
+	// meant that only the net found the story.
+	learned, meant bool
 }
 
 // lookView is what the pages show.
@@ -124,6 +129,8 @@ type lookView struct {
 	Did *lookChoice
 	// LeftOut says the member's choices leave stories out.
 	LeftOut bool
+	// Habits says what the member opens, saves and skips changed the order.
+	Habits  bool
 	Choices []lookChoice
 	// Learned are topics from the member's reading that they could save.
 	Learned []string
@@ -328,7 +335,7 @@ ORDER BY e.published DESC,e.id DESC`, args...)
 }
 
 func (s *lookStory) found(m lookMatch, now time.Time) {
-	s.subject, s.learned, s.RecommendationReason = m.interest.Words, m.interest.Learned, m.reason()
+	s.subject, s.learned, s.meant, s.RecommendationReason = m.interest.Words, m.interest.Learned, m.rule.Score == 0, m.reason()
 	s.rank = m.score - lookFade*now.Sub(time.Unix(s.Published, 0)).Hours()/24
 }
 
@@ -590,22 +597,21 @@ func chooseStories(stories []lookStory) []lookStory {
 	var out []lookStory
 	taken := make([]bool, len(stories))
 	count := map[string]int{}
-	pick := func(known int) {
+	// pick adds the best stories left, until each interest has turns of them.
+	pick := func(known, turns int, meant bool) {
 		for i, s := range stories {
-			if len(out) == lookLimit {
+			if len(out) == lookLimit || meant && count["meant"] >= lookMeant {
 				return
 			}
 			where, limit := "known", known
 			if s.ID == 0 {
 				where, limit = "new", lookNew
 			}
-			why, most := "about "+s.subject, lookPerInterest
+			why, most := "about "+s.subject, turns
 			if s.subject == "" {
-				why, most = "aside", lookAside
-			} else if len(subjects) < lookLimit/lookPerInterest {
-				most = lookLimit
+				why, most = "aside", min(turns, lookAside)
 			}
-			if s.learned && saved && count["learned"] >= lookLearned {
+			if meant && !s.meant || s.learned && saved && count["learned"] >= lookLearned {
 				continue
 			}
 			if taken[i] || count[where] >= limit || count[why] >= most || count["from "+s.SourceKey] >= lookPerSource ||
@@ -619,17 +625,33 @@ func chooseStories(stories []lookStory) []lookStory {
 			if s.learned {
 				count["learned"]++
 			}
+			if s.meant {
+				count["meant"]++
+			}
 			out = append(out, s)
 		}
 	}
-	pick(lookKnown)
-	pick(lookLimit)
+	pick(lookKnown, 1, true)
+	// Each interest gets one story before any gets a second.
+	for turn := range lookPerInterest {
+		pick(lookKnown, turn+1, false)
+	}
+	pick(lookLimit, lookPerInterest, false)
+	if len(subjects) < lookLimit/lookPerInterest {
+		pick(lookKnown, lookLimit, false)
+		pick(lookLimit, lookLimit, false)
+	}
 	slices.SortStableFunc(out, func(a, b lookStory) int { return cmp.Compare(b.rank, a.rank) })
 	return out
 }
 
 // lookStories makes a member's page. did is a choice they just made, or 0.
 func (a *App) lookStories(ctx context.Context, uid int64, now time.Time, did int64) (lookView, error) {
+	return a.lookWithout(ctx, uid, now, did, nil)
+}
+
+// lookWithout is lookStories without the stories whose key leave names.
+func (a *App) lookWithout(ctx context.Context, uid int64, now time.Time, did int64, leave func(string) bool) (lookView, error) {
 	var v lookView
 	r, err := a.lookReader(ctx, uid, now)
 	if err != nil {
@@ -661,12 +683,20 @@ func (a *App) lookStories(ctx context.Context, uid int64, now time.Time, did int
 	}
 	all := applyLookChoices(append(known, other...), choices)
 	v.LeftOut = len(choices) > 0
+	habits, err := a.Store.lookHabits(ctx, uid, now)
+	if err != nil {
+		return v, err
+	}
+	for i := range all {
+		all[i].rank += habits[all[i].SourceKey]
+	}
+	v.Habits = len(habits) > 0
 	for i := range choices {
 		if choices[i].ID == did && did != 0 {
 			v.Did = &choices[i]
 		}
 	}
-	v.Stories = chooseStories(all)
+	v.Stories = chooseStories(slices.DeleteFunc(all, func(s lookStory) bool { return leave != nil && leave(s.Key) }))
 	return v, nil
 }
 

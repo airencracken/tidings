@@ -41,7 +41,7 @@
 </li>
 {{end}}
 </ul>
-<p class="field-help look-end">That’s all of them.{{if $v.LeftOut}} Your <a href="/worth-a-look/choices">choices</a> leave some stories out.{{end}} To look for sources yourself, go to <a href="/discover">Discover</a>.</p>
+<p class="field-help look-end">That’s all of them.{{if $v.LeftOut}} Your <a href="/worth-a-look/choices">choices</a> leave some stories out.{{end}}{{if $v.Habits}} Sources you open or save stories from come higher, and ones you skip come lower.{{end}} To look for sources yourself, go to <a href="/discover">Discover</a>.</p>
 {{else}}
 <div class="paper empty-state"><h2>Nothing to show yet</h2>
 <p>{{if $v.Interests}}No recent story fits your interests.{{else}}Add an interest or two to get stories about them. Following a few sources helps too, because Tidings can then look for places close to them.{{end}}{{if $v.LeftOut}} Your <a href="/worth-a-look/choices">choices</a> also leave some out.{{end}}</p>

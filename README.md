@@ -205,6 +205,11 @@ source**. The list is made on your server from stories it already has, and
 making it contacts nobody. It can be short or empty. Opening it marks nothing as
 read.
 
+Every interest gets a story before any gets a second one, and up to three places
+are kept for stories the words alone would miss. Sources whose stories you open
+or save come higher, and ones you skip come lower. That uses only your own
+reading, from five stories on, and changes nobody else's list.
+
 Add interests such as “landscape photography” under the list. Tidings looks for
 the words, and a small neural network looks for stories on the same subject in
 other words. It reads English. If a word has two meanings, open **Which

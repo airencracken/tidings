@@ -97,7 +97,15 @@ func (p *previewAnswers) keep(rounds []previewRound) error {
 
 func (p *previewAnswers) make(a *App, r *http.Request) error {
 	now := time.Now()
-	interests, stories, err := a.PreviewSet(r.Context(), current(r).User.ID, now)
+	judged := map[string]bool{}
+	for _, round := range p.Rounds {
+		for _, s := range round.Stories {
+			if s.About != "" || s.Want != "" {
+				judged[s.URL] = true
+			}
+		}
+	}
+	interests, stories, err := a.PreviewSet(r.Context(), current(r).User.ID, now, judged)
 	if err != nil {
 		return err
 	}

@@ -104,6 +104,11 @@ func TestAnswersStartWithInterestsAndAreKept(t *testing.T) {
 	if w := h.request(2, "POST", "/answers/new", nil); w.Code != 303 {
 		t.Fatal(w.Code)
 	}
+	for _, s := range readAnswers(t, file)[1].Stories {
+		if s.URL == got.URL {
+			t.Error("a judged story is asked about again")
+		}
+	}
 	again := webHarness(t)
 	if err := again.app.PreviewAnswers(file); err != nil {
 		t.Fatal(err)
