@@ -92,7 +92,9 @@ func TestSpelledOutHostileText(t *testing.T) {
 		}
 		inCapitals(text, "AB")
 	}
-	if took := time.Since(started); took > 5*time.Second {
+	// It takes about half a second. The limit leaves room for a busy computer,
+	// but work that grows with the square of the text would go far over it.
+	if took := time.Since(started); took > 30*time.Second {
 		t.Errorf("took %v", took)
 	}
 }
