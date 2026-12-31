@@ -9,13 +9,14 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"hash/crc32"
 	"io"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/airencracken/comfylib/smallnet"
 )
 
 const (
@@ -43,7 +44,7 @@ func (n *Net) Commonness(word string) float64 {
 	return .3
 }
 
-func bucket(clue string) uint32 { return crc32.ChecksumIEEE([]byte(clue)) % buckets }
+func bucket(clue string) uint32 { return smallnet.Bucket(clue, buckets) }
 
 // shape shows a word's pattern of capitals and digits: Xx, X or X-0.
 func shape(w string) string {
@@ -242,42 +243,42 @@ func (n *Net) Write(w io.Writer) error {
 	return z.Close()
 }
 
-const mostWords = 1 << 18
+const (
+	mostWords = 1 << 18
+	// largest is the size of an unpacked net with as many and as long words
+	// as Read takes.
+	largest = len(magic) + 4*width + buckets*width + 4*hidden*(width+1) + 4*int(kinds)*(hidden+1) + 4 + mostWords*(2+math.MaxUint8)
+)
 
 // Read loads a net that Write saved.
 func Read(r io.Reader) (*Net, error) {
-	z, err := gzip.NewReader(r)
+	data, err := smallnet.Inflate(r, largest)
 	if err != nil {
 		return nil, fmt.Errorf("read names net: %w", err)
 	}
-	head := make([]byte, len(magic))
-	if _, err := io.ReadFull(z, head); err != nil || string(head) != magic {
-		return nil, errors.New("read names net: not a names net this version knows")
-	}
+	file := smallnet.NewReader(data, magic)
 	n := newNet()
-	scale, small := make([]float32, width), make([]int8, len(n.table))
-	var count uint32
-	for _, part := range []any{scale, small, n.first, n.second, &count} {
-		if err := binary.Read(z, binary.LittleEndian, part); err != nil {
-			return nil, fmt.Errorf("read names net: %w", err)
-		}
+	scale, small := file.Floats(width), file.Bytes(len(n.table))
+	n.first, n.second = file.Floats(len(n.first)), file.Floats(len(n.second))
+	count := file.Uint32()
+	if err := file.Err(); err != nil {
+		return nil, fmt.Errorf("read names net: %w", err)
 	}
 	for i, v := range small {
-		n.table[i] = float32(v) * scale[i%width]
+		n.table[i] = float32(int8(v)) * scale[i%width]
 	}
 	if count > mostWords {
 		return nil, errors.New("read names net: too many words")
 	}
-	var size [2]byte
 	for range count {
-		if _, err := io.ReadFull(z, size[:]); err != nil {
-			return nil, fmt.Errorf("read names net: %w", err)
+		size := file.Bytes(2)
+		if size == nil {
+			break
 		}
-		word := make([]byte, size[1])
-		if _, err := io.ReadFull(z, word); err != nil {
-			return nil, fmt.Errorf("read names net: %w", err)
-		}
-		n.common[string(word)] = min(size[0], 10)
+		n.common[string(file.Bytes(int(size[1])))] = min(size[0], 10)
+	}
+	if err := file.Finish(); err != nil {
+		return nil, fmt.Errorf("read names net: %w", err)
 	}
 	return n, nil
 }

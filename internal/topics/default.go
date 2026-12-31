@@ -4,10 +4,10 @@ package topics
 
 import (
 	"bytes"
-	"compress/gzip"
 	_ "embed"
-	"io"
 	"sync"
+
+	"github.com/airencracken/comfylib/smallnet"
 )
 
 //go:embed net.bin.gz
@@ -15,11 +15,7 @@ var trained []byte
 
 // Default is the net that comes with Tidings, loaded on first use.
 var Default = sync.OnceValues(func() (*Net, error) {
-	small, err := gzip.NewReader(bytes.NewReader(trained))
-	if err != nil {
-		return nil, err
-	}
-	data, err := io.ReadAll(io.LimitReader(small, 1<<24))
+	data, err := smallnet.Inflate(bytes.NewReader(trained), 1<<24)
 	if err != nil {
 		return nil, err
 	}
