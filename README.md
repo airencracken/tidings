@@ -208,7 +208,8 @@ read.
 Every interest gets a story before any gets a second one, and up to three places
 are kept for stories the words alone would miss. Sources whose stories you open
 or save come higher, and ones you skip come lower. That uses only your own
-reading, from five stories on, and changes nobody else's list.
+reading, from five stories on, and changes nobody else's list. **Less like
+this** is about the subject and doesn't count against the source.
 
 Add interests such as “landscape photography” under the list. Tidings looks for
 the words, and a small neural network looks for stories on the same subject in

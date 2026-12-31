@@ -25,7 +25,8 @@ new page. The filters that Interest matches had are gone.
 - Sources you open or save stories from come higher, and ones you skip come
   lower. Only your own reading counts, and nobody else's list changes.
 - **Less like this** hides a story and up to ten that are very close to it, on
-  this page only. You can look over your choices and undo them.
+  this page only. It doesn't count against the source. You can look over your
+  choices and undo them.
 
 The list is made on your server, from stories it already has.
 

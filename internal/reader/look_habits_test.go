@@ -145,9 +145,9 @@ func TestReadStoriesAreNoHabitAndChoicesAre(t *testing.T) {
 		t.Error("stories marked as read count", got, err)
 	}
 	// Sources a member doesn't follow have only the choices made on the page.
-	for i, kind := range []string{"less", "skip", "less", "skip", "source", "less"} {
+	for i, kind := range []string{"skip", "less", "skip", "source", "skip", "less", "skip", "less", "skip"} {
 		if got, err := h.store.lookHabits(t.Context(), 2, time.Now()); err != nil || len(got) != 0 {
-			t.Error("too few choices count, or leaving out a source does", i, got, err)
+			t.Error("too few skips count, or another choice does", i, got, err)
 		}
 		tasteExec(t, h.store, "INSERT INTO look_choices(user_id,kind,key,title,opening,source,source_key,created) VALUES(2,?,?,'','','',?,?)", kind, "https://away.example.net/"+strconv.Itoa(i), "https://away.example.net/feed", time.Now().Unix())
 	}

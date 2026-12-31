@@ -42,7 +42,8 @@ func habit(liked, skipped int, usual float64) float64 {
 
 // lookHabits is how much higher or lower each source comes for a member, by
 // the source's address. A story marked as read says nothing, because Tidings
-// marks some itself.
+// marks some itself. Asking for less like a story is about its subject, so it
+// doesn't count against the source either.
 func (s *Store) lookHabits(ctx context.Context, uid int64, now time.Time) (map[string]float64, error) {
 	since := now.AddDate(0, 0, -habitDays).Unix()
 	rows, err := s.DB.QueryContext(ctx, `SELECT source,sum(NOT skipped),sum(skipped) FROM (
@@ -50,7 +51,7 @@ func (s *Store) lookHabits(ctx context.Context, uid int64, now time.Time) (map[s
   LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
   WHERE e.id IN (SELECT entry_id FROM story_visits WHERE user_id=? UNION SELECT entry_id FROM states WHERE user_id=? AND (saved=1 OR skipped=1))
     AND e.published>=?
-  UNION ALL SELECT source_key,1 FROM look_choices WHERE user_id=? AND kind IN ('less','skip') AND source_key<>'' AND created>=?
+  UNION ALL SELECT source_key,1 FROM look_choices WHERE user_id=? AND kind='skip' AND source_key<>'' AND created>=?
 ) GROUP BY source`, uid, uid, uid, since, uid, since)
 	if err != nil {
 		return nil, err

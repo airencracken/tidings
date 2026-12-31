@@ -8490,8 +8490,8 @@
   {
     "name": "leaving out a source counts as a habit",
     "file": "internal/reader/look_habits.go",
-    "before": "kind IN ('less','skip')",
-    "after": "kind IN ('less','skip','source')",
+    "before": "kind='skip'",
+    "after": "kind IN ('skip','source')",
     "package": "./internal/reader",
     "run": "^TestReadStoriesAreNoHabitAndChoicesAre$"
   },
@@ -8590,5 +8590,13 @@
     "after": "err != nil || locked && !locked {",
     "package": "./cmd/tidings",
     "run": "^TestUpgradeDatabaseCommand$"
+  },
+  {
+    "name": "less like this counts against the source",
+    "file": "internal/reader/look_habits.go",
+    "before": "kind='skip'",
+    "after": "kind IN ('skip','less')",
+    "package": "./internal/reader",
+    "run": "^TestReadStoriesAreNoHabitAndChoicesAre$"
   }
 ]
