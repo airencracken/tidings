@@ -148,13 +148,18 @@ type wanderStop struct {
 	// LedFrom names sites that lead here.
 	LedFrom   string
 	Following bool
+	Hidden    bool
 	Story     webStory
+}
+
+func (r webReader) turnedDown(s *webSite) bool {
+	return slices.Contains(r.hidden, s.Site)
 }
 
 // stop describes a site to one member. Stories they muted are left out, and
 // ok is false when that leaves none.
 func (w *smallWeb) stop(s *webSite, r webReader, pick uint64) (stop wanderStop, ok bool) {
-	stop = wanderStop{webSite: s, ComesUp: r.comesUp[s.Site], LedFrom: w.ledFrom(s), Following: r.follows[s.Feed]}
+	stop = wanderStop{webSite: s, ComesUp: r.comesUp[s.Site], LedFrom: w.ledFrom(s), Following: r.follows[s.Feed], Hidden: r.turnedDown(s)}
 	var open []webStory
 	for _, story := range s.Stories {
 		if !r.muted(lookStory{Entry: Entry{Title: story.Title, URL: story.URL}}) {
@@ -205,7 +210,7 @@ func (w *smallWeb) path(uid int64, day string, r webReader) []wanderStop {
 	}
 	var near, far []placed
 	for _, s := range w.sites {
-		if !s.Small || r.follows[s.Feed] || slices.Contains(r.hidden, s.Site) {
+		if !s.Small || r.follows[s.Feed] || r.turnedDown(s) {
 			continue
 		}
 		order := wanderHash(uid, day, s.Site)
@@ -275,9 +280,14 @@ type trailLeg struct {
 	Number int
 	// How says how the site before it leads here, and Back returns here.
 	How, Back string
-	Groups    []trailGroup
-	Last      bool
+	// Without is where hiding this site leads: the trail before it, or the walk.
+	Without string
+	Groups  []trailGroup
+	Last    bool
 }
+
+// Before is the number of the leg before this one.
+func (l trailLeg) Before() int { return l.Number - 1 }
 
 type wanderView struct {
 	// Another is the next step of the walk, empty at its end.
@@ -287,11 +297,16 @@ type wanderView struct {
 	// Site is set on a site's own page, which is not part of a walk.
 	Site bool
 	Legs []trailLeg
+	// Hidden are the sites the member turned down, here or on the front pages.
+	Hidden []string
 }
 
 func (w *smallWeb) neighbors(list []*webSite, r webReader) []neighbor {
 	var out []neighbor
 	for _, s := range list {
+		if r.turnedDown(s) {
+			continue
+		}
 		out = append(out, neighbor{webSite: s, Following: r.follows[s.Feed], Leads: len(s.Recommends) + len(w.recommendedBy[s.Site])})
 	}
 	// Small sites that lead somewhere first.
@@ -371,6 +386,7 @@ func (w *smallWeb) legs(trail []*webSite, r webReader, href func(n int, more str
 		stop, _ := w.stop(s, r, 0)
 		leg := trailLeg{Stop: stop, Number: i + 1, Last: i == len(trail)-1, Back: href(i+1, "")}
 		if i > 0 {
+			leg.Without = href(i, "")
 			leg.How = w.how(trail[i-1], s)
 		}
 		for _, g := range []struct {
@@ -485,10 +501,11 @@ func (a *App) wander(w http.ResponseWriter, r *http.Request) {
 		q.Set("trail", strings.Join(sites, ","))
 		return wanderPath + "?" + q.Encode() + "#leg-" + strconv.Itoa(len(sites))
 	}
-	var v wanderView
+	v := wanderView{Hidden: reader.hidden}
 	walk := web.path(uid, day, reader)
 	// The site shown stays when the member has just followed it, though that
 	// takes it off the walk and moves the next one up to its place.
+	// Bringing a hidden site back moves the walk the other way.
 	at := web.bySite[q.Get("site")]
 	if q.Has("site") && at == nil {
 		a.bad(w, r, "That address is not right.")
@@ -498,8 +515,13 @@ func (a *App) wander(w http.ResponseWriter, r *http.Request) {
 		at = trail[0]
 	}
 	next := step + 1
-	if at != nil && reader.follows[at.Feed] {
-		next = step
+	if at != nil {
+		switch slices.IndexFunc(walk, func(s wanderStop) bool { return s.Site == at.Site }) {
+		case -1:
+			next = step
+		case step + 1:
+			next = step + 2
+		}
 	}
 	if next < len(walk) {
 		v.Another = href(next)
@@ -508,7 +530,7 @@ func (a *App) wander(w http.ResponseWriter, r *http.Request) {
 	if len(trail) > 0 {
 		// Following a site takes it off the walk, but not off this trail.
 		v.Legs = web.legs(trail, reader, func(n int, more string) string { return href(step, trailNames(trail[:n], more)...) })
-		v.Legs[0].Stop.Reason = web.near(v.Legs[0].Stop, reader)
+		v.Legs[0].Stop.Reason, v.Legs[0].Without = web.near(v.Legs[0].Stop, reader), href(step)
 	} else if at != nil || step < len(walk) {
 		var stop wanderStop
 		if at == nil {
@@ -518,9 +540,12 @@ func (a *App) wander(w http.ResponseWriter, r *http.Request) {
 			stop.Reason = web.near(stop, reader)
 		}
 		from = wanderPath + "?" + url.Values{"day": {day}, "step": {strconv.Itoa(step)}, "site": {stop.Site}}.Encode()
-		v.Legs = []trailLeg{{Stop: stop, Number: 1}}
+		v.Legs = []trailLeg{{Stop: stop, Number: 1, Without: href(step)}}
 		if stop.LedFrom != "" || len(stop.Recommends)+len(stop.Mentions) > 0 {
 			v.Trail = href(step, stop.Site)
+		}
+		if strings.HasPrefix(stop.Reason, stop.LedFrom) {
+			v.Legs[0].Stop.LedFrom = "" // The reason already says so.
 		}
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
@@ -536,6 +561,43 @@ func trailNames(trail []*webSite, more string) []string {
 		names = append(names, more)
 	}
 	return names
+}
+
+// changeWanderSite serves POST /wander/hide and /show. A site hidden here is
+// not suggested from the front pages either.
+func (a *App) changeWanderSite(hide bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		web, err := a.smallWeb()
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		site := r.PostForm.Get("site")
+		if len(r.PostForm["site"]) != 1 || hide && web.bySite[site] == nil {
+			a.bad(w, r, "Choose a site from the list")
+			return
+		}
+		did, uid := "wander-shown", current(r).User.ID
+		if hide {
+			did = "wander-hidden"
+			_, err = a.Store.DB.ExecContext(r.Context(), "INSERT OR IGNORE INTO frontpage_hidden(user_id,site) VALUES(?,?)", uid, site)
+		} else {
+			err = a.Store.hideSite(r.Context(), uid, site, false)
+		}
+		if errors.Is(err, errNotRecurring) {
+			a.bad(w, r, "Choose a site from the list")
+			return
+		}
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		if discoveryPage(r) == "" {
+			http.Redirect(w, r, wanderPath+"?notice="+did, http.StatusSeeOther)
+			return
+		}
+		http.Redirect(w, r, afterFollowing(r, did), http.StatusSeeOther)
+	}
 }
 
 // trail serves GET /wander/{site}: a trail that starts at one site, without a
@@ -562,7 +624,7 @@ func (a *App) trail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	v := wanderView{Site: true, Legs: web.legs(trail, reader, func(n int, more string) string {
+	v := wanderView{Site: true, Hidden: reader.hidden, Legs: web.legs(trail, reader, func(n int, more string) string {
 		names := trailNames(trail[:n], more)
 		return wanderPath + "/" + s.Site + "?" + url.Values{"trail": {strings.Join(names, ",")}}.Encode() + "#leg-" + strconv.Itoa(len(names))
 	})}

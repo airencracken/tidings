@@ -8898,9 +8898,57 @@
   {
     "name": "Another skips a site after following",
     "file": "internal/reader/wander.go",
-    "before": "\tif at != nil && reader.follows[at.Feed] {\n\t\tnext = step",
-    "after": "\tif false {\n\t\tnext = step",
+    "before": "\t\tcase -1:\n\t\t\tnext = step\n",
+    "after": "\t\tcase -1:\n\t\t\tnext = step + 1\n",
     "package": "./internal/reader",
     "run": "^TestFollowingOnTheWalkStaysOnIt$"
+  },
+  {
+    "name": "Wander still shows a hidden site",
+    "file": "internal/reader/wander.go",
+    "before": "r.follows[s.Feed] || r.turnedDown(s) {",
+    "after": "r.follows[s.Feed] {",
+    "package": "./internal/reader",
+    "run": "^TestHidingASiteMovesOn$"
+  },
+  {
+    "name": "a trail still offers a hidden site",
+    "file": "internal/reader/wander.go",
+    "before": "\t\tif r.turnedDown(s) {\n\t\t\tcontinue",
+    "after": "\t\tif false {\n\t\t\tcontinue",
+    "package": "./internal/reader",
+    "run": "^TestHidingASiteStepsBackOnATrail$"
+  },
+  {
+    "name": "any site name can be hidden",
+    "file": "internal/reader/wander.go",
+    "before": "hide && web.bySite[site] == nil",
+    "after": "hide && web == nil",
+    "package": "./internal/reader",
+    "run": "^TestHidingASiteRefusesBadForms$"
+  },
+  {
+    "name": "hiding a site on a trail loses the trail",
+    "file": "internal/reader/wander.go",
+    "before": "leg.Without = href(i, \"\")",
+    "after": "leg.Without = \"\"",
+    "package": "./internal/reader",
+    "run": "^TestHidingASiteStepsBackOnATrail$"
+  },
+  {
+    "name": "bringing a site back repeats one",
+    "file": "internal/reader/wander.go",
+    "before": "\t\t\tnext = step + 2\n",
+    "after": "\t\t\tnext = step + 1\n",
+    "package": "./internal/reader",
+    "run": "^TestHidingASiteMovesOn$"
+  },
+  {
+    "name": "a trail page cannot bring a site back",
+    "file": "internal/reader/wander.go",
+    "before": "Site: true, Hidden: reader.hidden,",
+    "after": "Site: true,",
+    "package": "./internal/reader",
+    "run": "^TestHidingASiteStepsBackOnATrail$"
   }
 ]

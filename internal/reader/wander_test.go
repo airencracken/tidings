@@ -112,6 +112,9 @@ func TestWanderKnowsTheReader(t *testing.T) {
 	if reasons["muted.example"] != "" || reasons["followed.example"] != "" {
 		t.Fatal("showed a muted story or a followed site")
 	}
+	if friendly := pages[slices.Index(sites, "friend.example")]; strings.Count(friendly, "Recommended by The followed") != 1 {
+		t.Fatal("the card says who recommends it twice")
+	}
 	// Two sites are near, so they lead and surprises follow.
 	if a, b := reasons[sites[0]], reasons[sites[1]]; a == "A surprise" || b == "A surprise" {
 		t.Fatal("near sites do not lead", a, b)

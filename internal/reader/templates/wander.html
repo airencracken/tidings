@@ -28,13 +28,18 @@
       <input type="hidden" name="website" value="1">
       <button class="button secondary" name="only" value="{{.Feed}}">See its latest <span class="sr-only">from {{.Title}}</span></button>
     </form>
-    {{if .Following}}<span>You follow this</span>{{else}}
+    {{if .Following}}<span>You follow this</span>{{else if .Hidden}}<span>You turned this site down</span>{{else}}
     <form method="post" action="/discover/follow#leg-{{$leg.Number}}">
       {{template "interest-form-context" $}}
       <input type="hidden" name="website" value="1">
       <input type="hidden" name="pick" value="{{.Feed}}">
       <button class="button secondary">Follow <span class="sr-only">{{.Title}}</span></button>
       <button class="button secondary" name="trial" value="1">Try for two weeks <span class="sr-only">{{.Title}}</span></button>
+    </form>
+    <form method="post" action="/wander/hide{{if gt $leg.Number 1}}#leg-{{$leg.Before}}{{end}}">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <input type="hidden" name="from" value="{{$leg.Without}}">
+      <button class="text-button" name="site" value="{{.Site}}">Hide this site <span class="sr-only">{{.Title}}</span></button>
     </form>{{end}}
   </div>
 </article>
@@ -47,6 +52,11 @@
 {{end}}
 </div>
 <p class="field-help">Tidings doesn’t record where you wander. These stories came with this version of Tidings, so some are older; <strong>See its latest</strong> asks the site for new ones.</p>
+{{end}}
+{{if $v.Hidden}}
+<details class="recurring-hidden"><summary>Sites you turned down ({{len $v.Hidden}})</summary>
+<ul>{{range $v.Hidden}}<li><span>{{.}}</span><form method="post" action="/wander/show"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="from" value="{{$.From}}"><button class="text-button" name="site" value="{{.}}">Show again <span class="sr-only">{{.}}</span></button></form></li>{{end}}</ul>
+</details>
 {{end}}
 {{end}}
 
