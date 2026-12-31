@@ -9206,5 +9206,69 @@
     "after": "\tif true {\n",
     "package": "./internal/reader",
     "run": "^TestASiteCannotClaimAnothersFeed$"
+  },
+  {
+    "name": "Wander sends any address",
+    "file": "internal/reader/wander_send.go",
+    "before": "\tif at < 0 {\n\t\ta.bad(w, r, \"That site has newer pages now. Go back to Wander and choose again\")\n\t\treturn\n\t}\n\tstory := site.Stories[at]",
+    "after": "\tstory := webStory{URL: r.PostForm.Get(\"url\")}\n\tif at >= 0 {\n\t\tstory = site.Stories[at]\n\t}",
+    "package": "./internal/reader",
+    "run": "^TestSendFromWanderRefusesOddForms$"
+  },
+  {
+    "name": "Wander takes two pages at once",
+    "file": "internal/reader/wander_send.go",
+    "before": " || len(r.PostForm[\"url\"]) != 1",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSendFromWanderRefusesOddForms$"
+  },
+  {
+    "name": "a page is fetched before the form is checked",
+    "file": "internal/reader/wander_send.go",
+    "before": "\t\t_, err = checkShare(uid, recipients, note)\n\t}\n",
+    "after": "\t\t_ = uid\n\t}\n",
+    "package": "./internal/reader",
+    "run": "^TestSendFromWanderRefusesOddForms$"
+  },
+  {
+    "name": "a sent page stays when it could not be sent",
+    "file": "internal/reader/wander_send.go",
+    "before": "\tif err := insertShares(ctx, tx, sender, id",
+    "after": "\tif err := tx.Commit(); err != nil {\n\t\treturn err\n\t}\n\tif tx, err = s.DB.BeginTx(ctx, nil); err != nil {\n\t\treturn err\n\t}\n\tif err := insertShares(ctx, tx, sender, id",
+    "package": "./internal/reader",
+    "run": "^TestSendFromWanderIsAllOrNothing$"
+  },
+  {
+    "name": "a sent page goes on the Saved shelf",
+    "file": "internal/reader/wander_send.go",
+    "before": "Source: siteName(cmp.Or(page.Address, address)), FullStory",
+    "after": "Saved: true, Source: siteName(cmp.Or(page.Address, address)), FullStory",
+    "package": "./internal/reader",
+    "run": "^TestSendAPageFromWander$"
+  },
+  {
+    "name": "a story the sender has is fetched again",
+    "file": "internal/reader/wander_send.go",
+    "before": "if err == nil && id != 0 {",
+    "after": "if err == nil && id < 0 {",
+    "package": "./internal/reader",
+    "run": "^TestSendAStoryTheSenderHas$"
+  },
+  {
+    "name": "the sender is not told only a link went",
+    "file": "internal/reader/wander_send.go",
+    "before": "\t\t\tdid = \"wander-sent-link\"\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSendAPageThatCannotBeRead$"
+  },
+  {
+    "name": "sending loses the place in Wander",
+    "file": "internal/reader/wander_send.go",
+    "before": "\thttp.Redirect(w, r, afterFollowing(r, did), http.StatusSeeOther)",
+    "after": "\thttp.Redirect(w, r, wanderPath+\"?notice=\"+did, http.StatusSeeOther)",
+    "package": "./internal/reader",
+    "run": "^TestSendAPageFromWander$"
   }
 ]

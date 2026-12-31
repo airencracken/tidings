@@ -564,8 +564,13 @@ func (a *App) wander(w http.ResponseWriter, r *http.Request) {
 			v.Legs[0].Stop.LedFrom = "" // The reason already says so.
 		}
 	}
+	people, err := a.Store.shareRecipients(r.Context(), current(r).User.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	a.render(w, r, page{Title: "Wander", Kind: "wander", Wander: v, From: from}, http.StatusOK)
+	a.render(w, r, page{Title: "Wander", Kind: "wander", Wander: v, From: from, ShareRecipients: people}, http.StatusOK)
 }
 
 func trailNames(trail []*webSite, more string) []string {
@@ -644,8 +649,13 @@ func (a *App) trail(w http.ResponseWriter, r *http.Request) {
 		names := trailNames(trail[:n], more)
 		return wanderPath + "/" + s.Site + "?" + url.Values{"trail": {strings.Join(names, ",")}}.Encode() + "#leg-" + strconv.Itoa(len(names))
 	})}
+	people, err := a.Store.shareRecipients(r.Context(), current(r).User.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	a.render(w, r, page{Title: s.Title, Kind: "wander", Wander: v}, http.StatusOK)
+	a.render(w, r, page{Title: s.Title, Kind: "wander", Wander: v, ShareRecipients: people}, http.StatusOK)
 }
 
 func (a *App) openWeb(w http.ResponseWriter, r *http.Request, uid int64, now time.Time) (*smallWeb, webReader, bool) {

@@ -88,25 +88,31 @@ func (s *Store) shareRecipients(ctx context.Context, uid int64) ([]User, error) 
 	return out, rows.Err()
 }
 
-// shareStory sends one story to every recipient or to none of them.
-func (s *Store) shareStory(ctx context.Context, sender, entry int64, recipients []int64, note string, now time.Time) error {
+// checkShare is what can be told about a share before looking anything up.
+// It returns the note as it will be kept.
+func checkShare(sender int64, recipients []int64, note string) (string, error) {
 	if len(recipients) == 0 {
-		return errShareRecipients
+		return "", errShareRecipients
 	}
 	if len(recipients) > maxShareRecipients {
-		return errShareTooMany
+		return "", errShareTooMany
 	}
 	seen := map[int64]bool{}
 	for _, id := range recipients {
 		if id == sender {
-			return errShareSelf
+			return "", errShareSelf
 		}
 		if id < 1 || seen[id] {
-			return errShareRecipient
+			return "", errShareRecipient
 		}
 		seen[id] = true
 	}
-	note, err := cleanShareNote(note)
+	return cleanShareNote(note)
+}
+
+// shareStory sends one story to every recipient or to none of them.
+func (s *Store) shareStory(ctx context.Context, sender, entry int64, recipients []int64, note string, now time.Time) error {
+	note, err := checkShare(sender, recipients, note)
 	if err != nil {
 		return err
 	}
@@ -115,8 +121,16 @@ func (s *Store) shareStory(ctx context.Context, sender, entry int64, recipients 
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := insertShares(ctx, tx, sender, entry, recipients, note, now); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// insertShares stores a share that checkShare allowed.
+func insertShares(ctx context.Context, tx *sql.Tx, sender, entry int64, recipients []int64, note string, now time.Time) error {
 	var readable bool
-	err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM entries e LEFT JOIN states st ON st.entry_id=e.id AND st.user_id=?
  WHERE e.id=? AND `+readableStory+`) AND EXISTS(SELECT 1 FROM users WHERE id=? AND suspended=0 AND join_nonce IS NULL)`,
 		sender, entry, sender, sender, sender, sender).Scan(&readable)
 	if err != nil {
@@ -153,7 +167,7 @@ func (s *Store) shareStory(ctx context.Context, sender, entry int64, recipients 
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 // ShareStory sends a story to other members; see shareStory.
@@ -422,36 +436,50 @@ func shareNotice(r *http.Request) string {
 	}[r.URL.Query().Get("notice")]
 }
 
+var errShareNotes = errors.New("send one note at a time")
+
+// readShare is who a form sends a story to, and the note with it.
+func readShare(r *http.Request) (recipients []int64, note string, err error) {
+	if len(r.PostForm["note"]) > 1 {
+		return nil, "", errShareNotes
+	}
+	for _, raw := range r.PostForm["recipient"] {
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n < 1 {
+			return nil, "", errShareRecipient
+		}
+		recipients = append(recipients, n)
+	}
+	return recipients, r.PostFormValue("note"), nil
+}
+
+// shareFailed answers a request whose share did not go through.
+func (a *App) shareFailed(w http.ResponseWriter, r *http.Request, err error) bool {
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, sql.ErrNoRows):
+		a.problem(w, r, http.StatusNotFound, "", nil)
+	case errors.Is(err, errShareRecipients), errors.Is(err, errShareTooMany), errors.Is(err, errShareSelf), errors.Is(err, errShareNotes),
+		errors.Is(err, errShareRecipient), errors.Is(err, errShareRepeat), errors.Is(err, errShareNote), errors.Is(err, errShareFull):
+		a.bad(w, r, err.Error())
+	default:
+		a.fail(w, r, err)
+	}
+	return true
+}
+
 func (a *App) sendStory(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r)
 	if err != nil {
 		a.problem(w, r, http.StatusNotFound, "", nil)
 		return
 	}
-	if len(r.PostForm["note"]) > 1 {
-		a.bad(w, r, "send one note at a time")
-		return
+	recipients, note, err := readShare(r)
+	if err == nil {
+		err = a.Store.shareStory(r.Context(), current(r).User.ID, id, recipients, note, time.Now())
 	}
-	var recipients []int64
-	for _, raw := range r.PostForm["recipient"] {
-		n, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || n < 1 {
-			a.bad(w, r, errShareRecipient.Error())
-			return
-		}
-		recipients = append(recipients, n)
-	}
-	err = a.Store.shareStory(r.Context(), current(r).User.ID, id, recipients, r.PostFormValue("note"), time.Now())
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		a.problem(w, r, http.StatusNotFound, "", nil)
-		return
-	case errors.Is(err, errShareRecipients), errors.Is(err, errShareTooMany), errors.Is(err, errShareSelf),
-		errors.Is(err, errShareRecipient), errors.Is(err, errShareRepeat), errors.Is(err, errShareNote), errors.Is(err, errShareFull):
-		a.bad(w, r, err.Error())
-		return
-	case err != nil:
-		a.fail(w, r, err)
+	if a.shareFailed(w, r, err) {
 		return
 	}
 	target, _ := url.Parse(back(r))

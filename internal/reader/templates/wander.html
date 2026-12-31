@@ -42,6 +42,13 @@
       <button class="text-button" name="site" value="{{.Site}}">Hide this site <span class="sr-only">{{.Title}}</span></button>
     </form>{{end}}
   </div>
+  {{if and .Story.URL $.ShareRecipients}}<details class="share-story"><summary>Send to someone</summary><form method="post" action="/wander/send#leg-{{$leg.Number}}">
+    {{template "interest-form-context" $}}
+    <input type="hidden" name="site" value="{{.Site}}"><input type="hidden" name="url" value="{{.Story.URL}}">
+    <fieldset><legend>Send this page to</legend>{{range $.ShareRecipients}}<label class="checkbox"><input type="checkbox" name="recipient" value="{{.ID}}"><span>{{.Username}}</span></label>{{end}}</fieldset>
+    <label for="share-note-{{$leg.Number}}">A short note (optional)</label><textarea id="share-note-{{$leg.Number}}" name="note" maxlength="500" rows="3"></textarea>
+    <p class="field-help">Tidings gets the page from the site once, so they can read it here. You can withdraw it until they open it, under <a href="/shared/sent">Stories you sent</a>.</p>
+    <button class="button secondary" type="submit">Send page</button></form></details>{{end}}
 </article>
 {{end}}
 {{if .Last}}

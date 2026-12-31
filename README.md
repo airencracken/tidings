@@ -525,6 +525,12 @@ recommends or links to in turn. Each site you pick opens below the last, so you
 can go back up and take another way. A recommendation is a site someone lists
 as reading. A link is only a link, and not always praise.
 
+**Send to someone** passes the page to others in your household, as
+[any story](#from-your-people). Tidings gets the page from the site once, so
+they can read it there. It doesn't go on your Saved shelf, and is deleted once
+the people you sent it to are done with it. If the site won't give Tidings the
+page, they get its link.
+
 **Hide this site** works at once, for you alone, and also keeps the site out of
 **Sites that keep coming up**. Bring it back under **Sites you turned down** at
 the bottom of the page. Your muted topics and words apply here too.
