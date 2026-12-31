@@ -267,7 +267,6 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 		"article":         renderArticle,
 		"storyLocation":   storyLocation,
 		"lower":           strings.ToLower,
-		"neighborList":    neighborListView,
 		"trailOf":         a.trailOf,
 		"cleanLink":       CleanArticleURL,
 		"catalogLocation": catalogLocation,

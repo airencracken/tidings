@@ -40,7 +40,7 @@ func wanderHarness(t *testing.T, more ...*webSite) *harness {
 	return h
 }
 
-var wanderedTo = regexp.MustCompile(`href="/wander/([^"]+)">Follow the trail`)
+var wanderedTo = regexp.MustCompile(`id="leg-1">(?s:.*?)</strong> · ([^<]+)</p>`)
 
 // walk presses Another until the end and returns the sites it passed.
 func walk(t *testing.T, h *harness, uid int64) (sites, pages []string) {
@@ -172,16 +172,16 @@ func TestTrailShowsBothDirections(t *testing.T) {
 	t.Parallel()
 	h := wanderHarness(t, smallSite("hub", "site01.example", "gone.example"), smallSite("fan", "hub.example"))
 	section := func(body, id string) string {
-		_, rest, _ := strings.Cut(body, `id="`+id+`"`)
+		_, rest, _ := strings.Cut(body, `id="`+id+`-1"`)
 		rest, _, _ = strings.Cut(rest, "</section>")
 		return rest
 	}
 	hub := h.request(2, "GET", "/wander/hub.example", nil).Body.String()
-	if !strings.Contains(section(hub, "recommended-by"), `/wander/fan.example`) || !strings.Contains(section(hub, "recommends"), `/wander/site01.example`) || strings.Contains(hub, "gone.example") {
+	if !strings.Contains(section(hub, "recommended-by"), `trail=hub.example%2Cfan.example#leg-2`) || !strings.Contains(section(hub, "recommends"), `trail=hub.example%2Csite01.example#leg-2`) || strings.Contains(hub, "gone.example") {
 		t.Fatal(hub)
 	}
 	one := h.request(2, "GET", "/wander/site01.example", nil).Body.String()
-	if !strings.Contains(section(one, "recommended-by"), "/wander/hub.example") || !strings.Contains(section(one, "mentioned-by"), "/wander/big.example") || strings.Contains(section(one, "recommended-by"), "big.example") {
+	if !strings.Contains(section(one, "recommended-by"), "trail=site01.example%2Chub.example") || !strings.Contains(section(one, "mentioned-by"), "trail=site01.example%2Cbig.example") || strings.Contains(section(one, "recommended-by"), "big.example") {
 		t.Fatal("a mention counts as a recommendation, or is missing")
 	}
 	if !strings.Contains(h.request(2, "GET", "/wander/site05.example", nil).Body.String(), "The trail ends here") {
@@ -189,10 +189,54 @@ func TestTrailShowsBothDirections(t *testing.T) {
 	}
 }
 
+// A trail opens below the site it starts from, and going on keeps every fork.
+func TestTrailOpensBelowTheWalk(t *testing.T) {
+	t.Parallel()
+	h := wanderHarness(t, smallSite("hub", "site01.example", "site02.example"), smallSite("fan", "hub.example"))
+	get := func(path string) string {
+		w := h.request(2, "GET", path, nil)
+		if w.Code != http.StatusOK {
+			t.Fatal(path, w.Code)
+		}
+		return html.UnescapeString(w.Body.String())
+	}
+	order := func(body string, parts ...string) {
+		t.Helper()
+		for _, part := range parts {
+			_, rest, found := strings.Cut(body, part)
+			if !found {
+				t.Fatalf("%q is missing or out of order", part)
+			}
+			body = rest
+		}
+	}
+	const walk = "/wander?day=2026-12-31&step=3"
+	body := get(walk + "&trail=fan.example,hub.example,site02.example")
+	order(body, `id="leg-1"`, "The fan", "step=4", "Other ways from The fan", "You went this way", `id="leg-2"`, "Recommended by The fan", "Other ways from The hub", "You went this way", `id="leg-3"`, "Recommended by The hub", `id="recommended-by-3"`)
+	if strings.Count(body, "data-wander-next") != 1 || strings.Contains(body, "Follow the trail") {
+		t.Fatal("the walk's own buttons are repeated")
+	}
+	// From the last site, the way back to an earlier one shortens the trail.
+	if !strings.Contains(body, `/wander?day=2026-12-31&step=3&trail=fan.example%2Chub.example#leg-2"`) || strings.Contains(body, "hub.example%2Csite02.example%2Chub.example") {
+		t.Fatal("a trail runs in circles")
+	}
+	order(get("/wander/hub.example?trail=hub.example,site01.example"), `id="leg-1"`, `id="leg-2"`, "Recommended by The hub")
+	for _, bad := range []string{"trail=site01.example", "trail=hub.example&step=1", "trail="} {
+		if w := h.request(2, "GET", "/wander/hub.example?"+bad, nil); w.Code != http.StatusBadRequest {
+			t.Error(bad, w.Code)
+		}
+	}
+	long := make([]string, trailLimit)
+	for i := range long {
+		long[i] = fmt.Sprintf("site%02d.example", i)
+	}
+	get(walk + "&trail=" + strings.Join(long, ","))
+}
+
 func TestWanderRefusesBadAddresses(t *testing.T) {
 	t.Parallel()
 	h := wanderHarness(t)
-	for _, q := range []string{"step=-1", "step=01", "step=x", "step=999999999", "step=1&step=2", "day=today", "day=2026-02-30", "day=", "go=1", "%zz"} {
+	for _, q := range []string{"step=-1", "step=01", "step=x", "step=999999999", "step=1&step=2", "day=today", "day=2026-02-30", "day=", "go=1", "%zz", "trail=", "trail=nowhere.example", "trail=site01.example,site01.example", "trail=site01.example&trail=site02.example", "trail=" + strings.Repeat("site01.example,", 40)} {
 		if w := h.request(2, "GET", "/wander?"+q, nil); w.Code != http.StatusBadRequest {
 			t.Error(q, w.Code)
 		}
@@ -243,7 +287,7 @@ func TestDiscoverAndRadarLeadToWander(t *testing.T) {
 		t.Fatal("the radar does not lead to trails")
 	}
 	first := h.request(2, "GET", "/wander", nil).Body.String()
-	if !strings.Contains(first, "Linked by one of your sources this month") || !strings.Contains(first, "/wander/lens-notes.org") {
+	if !strings.Contains(first, "Linked by one of your sources this month") || !strings.Contains(first, "lens-notes.org") {
 		t.Fatal("a site the member's sources link to does not lead")
 	}
 	if strings.Contains(h.request(3, "GET", "/wander", nil).Body.String(), "of your sources this month") {

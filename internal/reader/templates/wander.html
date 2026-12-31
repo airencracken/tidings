@@ -1,24 +1,28 @@
 {{define "wander"}}
 {{$v := .Wander}}
 <div class="page-heading">
-  <div>{{if $v.Trail}}<p class="eyebrow">Trail</p>{{end}}<h1>{{.Title}}</h1>{{if not $v.Trail}}<p class="lede">One page at a time, from small sites that others link to.</p>{{end}}</div>
-  <a href="{{if $v.Trail}}/wander{{else}}/discover{{end}}">{{if $v.Trail}}Wander{{else}}Discover sources{{end}}</a>
+  <div>{{if $v.Site}}<p class="eyebrow">Trail</p>{{end}}<h1>{{.Title}}</h1>{{if not $v.Site}}<p class="lede">One page at a time, from small sites that others link to.</p>{{end}}</div>
+  <a href="{{if $v.Site}}/wander{{else}}/discover{{end}}">{{if $v.Site}}Wander{{else}}Discover sources{{end}}</a>
 </div>
-{{if not $v.Stop}}
+{{if not $v.Legs}}
 <section class="paper"><h2>That’s everything for today</h2><p>You’ve been past every small site Tidings knows that you don’t follow yet. <a href="/wander">Start again</a>, or come back tomorrow for a different order.</p></section>
 {{else}}
-{{with $v.Stop}}
-<article class="paper wander-stop">
-  {{if .Reason}}<p class="wander-why">{{.Reason}}</p>{{end}}
+<div class="wander-trail">
+{{range $v.Legs}}
+{{$leg := .}}
+{{with .Stop}}
+<article class="paper wander-stop" id="leg-{{$leg.Number}}">
+  {{if $leg.How}}<p class="wander-why">{{$leg.How}}</p>{{else if .Reason}}<p class="wander-why">{{.Reason}}</p>{{end}}
   {{if .Story.URL}}
   <h2><a href="{{cleanLink .Story.URL}}" target="_blank" rel="noopener noreferrer">{{.Story.Title}}</a></h2>
   {{end}}
-  <p class="wander-site">{{if $v.Trail}}<a href="{{cleanLink .URL}}" target="_blank" rel="noopener noreferrer">{{.Site}}</a>{{else}}<strong>{{.Title}}</strong> · {{.Site}}{{end}}</p>
+  <p class="wander-site"><strong><a href="{{cleanLink .URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a></strong> · {{.Site}}</p>
   {{if .About}}<p>{{.About}}</p>{{end}}
+  {{if and .LedFrom (not $leg.Groups)}}<p class="field-help">{{.LedFrom}}</p>{{end}}
   {{if .ComesUp}}<p class="field-help">{{.ComesUp}}</p>{{end}}
   <div class="wander-actions">
-    {{if $v.Another}}<a class="button" href="{{$v.Another}}" data-wander-next>Another</a>{{end}}
-    {{if not $v.Trail}}<a class="button secondary" href="/wander/{{.Site}}">Follow the trail{{if $v.Vouchers}} <small>({{plural $v.Vouchers "site recommends" "sites recommend"}} it)</small>{{end}}</a>{{end}}
+    {{if and (eq $leg.Number 1) $v.Another}}<a class="button" href="{{$v.Another}}" data-wander-next>Another</a>{{end}}
+    {{if $v.Trail}}<a class="button secondary" href="{{$v.Trail}}" data-wander-trail="{{.Site}}">Follow the trail</a>{{end}}
     <form method="post" action="/discover/compare">
       {{template "interest-form-context" $}}
       <input type="hidden" name="website" value="1">
@@ -30,33 +34,30 @@
       <input type="hidden" name="website" value="1">
       <input type="hidden" name="pick" value="{{.Feed}}">
       <button class="button secondary">Follow <span class="sr-only">{{.Title}}</span></button>
-      <button class="button secondary" name="trial" value="1">Try for two weeks</button>
+      <button class="button secondary" name="trial" value="1">Try for two weeks <span class="sr-only">{{.Title}}</span></button>
     </form>{{end}}
   </div>
 </article>
 {{end}}
-{{if $v.Trail}}
-{{template "wander-neighbors" (neighborList "recommended-by" "Recommended by" "They list it among the sites they read." $v.RecommendedBy)}}
-{{template "wander-neighbors" (neighborList "recommends" "Recommends" "Sites it lists as reading." $v.Recommends)}}
-{{template "wander-neighbors" (neighborList "mentions" "Links to" "From its recent stories. A link is not always praise." $v.Mentions)}}
-{{template "wander-neighbors" (neighborList "mentioned-by" "Linked from" "Sites whose recent stories link here." $v.MentionedBy)}}
-{{if not (or $v.RecommendedBy $v.Recommends $v.Mentions $v.MentionedBy)}}<p>The trail ends here. <a href="/wander">Wander somewhere else</a></p>{{end}}
-{{else}}
+{{if .Last}}
+<div class="wander-fork">{{range .Groups}}{{template "wander-group" .}}{{else}}<p>The trail ends here. {{if gt $leg.Number 1}}Go back up to take another way, or <a href="/wander">wander somewhere else</a>.{{else}}<a href="/wander">Wander somewhere else</a>{{end}}</p>{{end}}</div>
+{{else if .Groups}}
+<details class="wander-fork"><summary>Other ways from {{.Stop.Title}}</summary>{{range .Groups}}{{template "wander-group" .}}{{end}}</details>
+{{end}}
+{{end}}
+</div>
 <p class="field-help">Tidings doesn’t record where you wander. These stories came with this version of Tidings, so some are older; <strong>See its latest</strong> asks the site for new ones.</p>
 {{end}}
 {{end}}
-{{end}}
 
-{{define "wander-neighbors"}}
-{{if .Sites}}
+{{define "wander-group"}}
 <section class="wander-neighbors" aria-labelledby="{{.ID}}">
-  <h2 id="{{.ID}}">{{.Name}}</h2>
+  <h3 id="{{.ID}}">{{.Name}}</h3>
   <p class="field-help">{{.Help}}</p>
   <ul>{{range .Sites}}
-    <li class="paper"><a href="/wander/{{.Site}}">{{.Title}}</a>
-      <small>{{.Site}}{{if .Following}} · You follow this{{end}}</small>
+    <li class="paper"><a href="{{.Href}}">{{.Title}}</a>
+      <small>{{.Site}}{{if .Following}} · You follow this{{end}}{{if .Chosen}} · You went this way{{end}}</small>
       {{if .About}}<span>{{.About}}</span>{{else if .Stories}}<span>“{{(index .Stories 0).Title}}”</span>{{end}}</li>{{end}}
   </ul>
 </section>
-{{end}}
 {{end}}

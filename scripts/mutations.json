@@ -8658,8 +8658,32 @@
   {
     "name": "an unknown site has a trail",
     "file": "internal/reader/wander.go",
-    "before": "if s == nil {\n\t\ta.problem(w, r, http.StatusNotFound, \"\", nil)\n\t\treturn\n\t}\n\tstop, _",
-    "after": "if s == nil {\n\t\ts = web.sites[0]\n\t}\n\tstop, _",
+    "before": "if s == nil {\n\t\ta.problem(w, r, http.StatusNotFound, \"\", nil)\n\t\treturn\n\t}\n\ttrail :=",
+    "after": "if s == nil {\n\t\ts = web.sites[0]\n\t}\n\ttrail :=",
+    "package": "./internal/reader",
+    "run": "^TestWanderRefusesBadAddresses$"
+  },
+  {
+    "name": "a trail runs in circles",
+    "file": "internal/reader/wander.go",
+    "before": "at >= 0 {",
+    "after": "at >= 1000 {",
+    "package": "./internal/reader",
+    "run": "^TestTrailOpensBelowTheWalk$"
+  },
+  {
+    "name": "a trail forgets the way taken",
+    "file": "internal/reader/wander.go",
+    "before": "n.Chosen = !leg.Last && trail[i+1] == n.webSite",
+    "after": "n.Chosen = false",
+    "package": "./internal/reader",
+    "run": "^TestTrailOpensBelowTheWalk$"
+  },
+  {
+    "name": "a trail may repeat a site",
+    "file": "internal/reader/wander.go",
+    "before": "if seen[s.Site] {",
+    "after": "if false && seen[s.Site] {",
     "package": "./internal/reader",
     "run": "^TestWanderRefusesBadAddresses$"
   }

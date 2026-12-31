@@ -144,14 +144,16 @@ func (a *App) webReader(ctx context.Context, uid int64, now time.Time) (webReade
 type wanderStop struct {
 	*webSite
 	Reason, ComesUp string
-	Following       bool
-	Story           webStory
+	// LedFrom names sites that lead here.
+	LedFrom   string
+	Following bool
+	Story     webStory
 }
 
 // stop describes a site to one member. Stories they muted are left out, and
 // ok is false when that leaves none.
 func (w *smallWeb) stop(s *webSite, r webReader, pick uint64) (stop wanderStop, ok bool) {
-	stop = wanderStop{webSite: s, ComesUp: r.comesUp[s.Site], Following: r.follows[s.Feed]}
+	stop = wanderStop{webSite: s, ComesUp: r.comesUp[s.Site], LedFrom: w.ledFrom(s), Following: r.follows[s.Feed]}
 	var open []webStory
 	for _, story := range s.Stories {
 		if !r.muted(lookStory{Entry: Entry{Title: story.Title, URL: story.URL}}) {
@@ -254,23 +256,42 @@ type neighbor struct {
 	Following bool
 	// Leads is how many further sites it recommends or is recommended by.
 	Leads int
+	// Href opens it below the site it was reached from.
+	Href   string
+	Chosen bool
+}
+
+// trailGroup is one way on from a site.
+type trailGroup struct {
+	ID, Name, Help string
+	Sites          []neighbor
+}
+
+// trailLeg is one site on a trail, with the ways on from it. The last one is
+// open; the others keep the ways not taken folded away.
+type trailLeg struct {
+	Stop   wanderStop
+	Number int
+	// How says how the site before it leads here, and Back returns here.
+	How, Back string
+	Groups    []trailGroup
+	Last      bool
 }
 
 type wanderView struct {
-	Stop *wanderStop
 	// Another is the next step of the walk, empty at its end.
 	Another string
-	// Trail is set on a site's own page.
-	Trail                                            bool
-	RecommendedBy, Recommends, Mentions, MentionedBy []neighbor
-	// Vouchers is how many sites recommend this one, on Wander's own page.
-	Vouchers int
+	// Trail is where Follow the trail leads, empty once it is followed.
+	Trail string
+	// Site is set on a site's own page, which is not part of a walk.
+	Site bool
+	Legs []trailLeg
 }
 
 func (w *smallWeb) neighbors(list []*webSite, r webReader) []neighbor {
 	var out []neighbor
 	for _, s := range list {
-		out = append(out, neighbor{s, r.follows[s.Feed], len(s.Recommends) + len(w.recommendedBy[s.Site])})
+		out = append(out, neighbor{webSite: s, Following: r.follows[s.Feed], Leads: len(s.Recommends) + len(w.recommendedBy[s.Site])})
 	}
 	// Small sites that lead somewhere first.
 	slices.SortStableFunc(out, func(a, b neighbor) int {
@@ -297,13 +318,103 @@ func (a *App) trailOf(domain string) string {
 	return wanderPath + "/" + strings.TrimPrefix(domain, "www.")
 }
 
-type neighborList struct {
-	ID, Name, Help string
-	Sites          []neighbor
+// ledFrom names the sites that lead to one, for its card.
+func (w *smallWeb) ledFrom(s *webSite) string {
+	for _, way := range []struct {
+		verb string
+		from []*webSite
+	}{{"Recommended by ", w.recommendedBy[s.Site]}, {"Linked from ", w.mentionedBy[s.Site]}} {
+		if len(way.from) == 0 {
+			continue
+		}
+		var names []string
+		for _, from := range way.from[:min(2, len(way.from))] {
+			names = append(names, from.Title)
+		}
+		if more := len(way.from) - len(names); more > 0 {
+			names = append(names, fmt.Sprintf("%d more", more))
+		}
+		return way.verb + listWords(names)
+	}
+	return ""
 }
 
-func neighborListView(id, name, help string, sites []neighbor) neighborList {
-	return neighborList{id, name, help, sites}
+// trailLimit is how far one trail can go.
+const trailLimit = 30
+
+// readTrail finds the sites named in an address, in order and without repeats.
+func (w *smallWeb) readTrail(q url.Values) ([]*webSite, error) {
+	if !q.Has("trail") {
+		return nil, nil
+	}
+	names := strings.Split(q.Get("trail"), ",")
+	sites := w.named(names)
+	if len(q["trail"]) != 1 || len(names) > trailLimit || len(sites) != len(names) {
+		return nil, errWanderAddress
+	}
+	seen := map[string]bool{}
+	for _, s := range sites {
+		if seen[s.Site] {
+			return nil, errWanderAddress
+		}
+		seen[s.Site] = true
+	}
+	return sites, nil
+}
+
+// legs lays out a trail. href makes the address of the first n sites of it
+// and then one more, or none when more is empty.
+func (w *smallWeb) legs(trail []*webSite, r webReader, href func(n int, more string) string) []trailLeg {
+	var out []trailLeg
+	for i, s := range trail {
+		stop, _ := w.stop(s, r, 0)
+		leg := trailLeg{Stop: stop, Number: i + 1, Last: i == len(trail)-1, Back: href(i+1, "")}
+		if i > 0 {
+			leg.How = w.how(trail[i-1], s)
+		}
+		for _, g := range []struct {
+			id, name, help string
+			sites          []*webSite
+		}{
+			{"recommended-by", "Recommended by", "They list it among the sites they read.", w.recommendedBy[s.Site]},
+			{"recommends", "Recommends", "Sites it lists as reading.", w.named(s.Recommends)},
+			{"mentions", "Links to", "From its recent stories. A link is not always praise.", w.named(s.Mentions)},
+			{"mentioned-by", "Linked from", "Sites whose recent stories link here.", w.mentionedBy[s.Site]},
+		} {
+			group := trailGroup{ID: fmt.Sprintf("%s-%d", g.id, i+1), Name: g.name, Help: g.help, Sites: w.neighbors(g.sites, r)}
+			for j := range group.Sites {
+				n := &group.Sites[j]
+				n.Chosen = !leg.Last && trail[i+1] == n.webSite
+				if at := slices.Index(trail[:i+1], n.webSite); at >= 0 {
+					n.Href = href(at+1, "") // Back to where the trail already was.
+				} else if i+1 < trailLimit {
+					n.Href = href(i+1, n.Site)
+				} else {
+					n.Href = wanderPath + "/" + n.Site
+				}
+			}
+			if len(group.Sites) > 0 {
+				leg.Groups = append(leg.Groups, group)
+			}
+		}
+		out = append(out, leg)
+	}
+	return out
+}
+
+// how says what joins two sites on a trail.
+func (w *smallWeb) how(from, to *webSite) string {
+	switch {
+	case slices.Contains(from.Recommends, to.Site):
+		return "Recommended by " + from.Title
+	case slices.Contains(to.Recommends, from.Site):
+		return "Recommends " + from.Title
+	case slices.Contains(from.Mentions, to.Site):
+		return "Linked from " + from.Title
+	case slices.Contains(to.Mentions, from.Site):
+		return "Links to " + from.Title
+	}
+	return ""
 }
 
 func (w *smallWeb) named(names []string) []*webSite {
@@ -322,7 +433,7 @@ var errWanderAddress = errors.New("that address is not right")
 // either starts today's.
 func wanderStep(q url.Values, today string) (day string, step int, err error) {
 	for key, values := range q {
-		if key != "day" && key != "step" || len(values) != 1 {
+		if key != "day" && key != "step" && key != "trail" || len(values) != 1 {
 			return "", 0, errWanderAddress
 		}
 	}
@@ -360,20 +471,58 @@ func (a *App) wander(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	trail, err := web.readTrail(q)
+	if err != nil {
+		a.bad(w, r, "That address is not right.")
+		return
+	}
+	href := func(step int, sites ...string) string {
+		q := url.Values{"day": {day}, "step": {strconv.Itoa(step)}}
+		if len(sites) == 0 {
+			return wanderPath + "?" + q.Encode()
+		}
+		q.Set("trail", strings.Join(sites, ","))
+		return wanderPath + "?" + q.Encode() + "#leg-" + strconv.Itoa(len(sites))
+	}
 	var v wanderView
-	if walk := web.path(uid, day, reader); step < len(walk) {
-		v.Stop = &walk[step]
-		v.Vouchers = len(web.recommendedBy[v.Stop.Site])
-		if step+1 < len(walk) {
-			v.Another = wanderPath + "?" + url.Values{"day": {day}, "step": {strconv.Itoa(step + 1)}}.Encode()
+	walk := web.path(uid, day, reader)
+	if step+1 < len(walk) {
+		v.Another = href(step + 1)
+	}
+	if len(trail) > 0 {
+		// Following a site takes it off the walk, but not off this trail.
+		v.Legs = web.legs(trail, reader, func(n int, more string) string { return href(step, trailNames(trail[:n], more)...) })
+		v.Legs[0].Stop.Reason = web.near(v.Legs[0].Stop, reader)
+	} else if step < len(walk) {
+		stop := walk[step]
+		v.Legs = []trailLeg{{Stop: stop, Number: 1}}
+		if stop.LedFrom != "" || len(stop.Recommends)+len(stop.Mentions) > 0 {
+			v.Trail = href(step, stop.Site)
 		}
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	a.render(w, r, page{Title: "Wander", Kind: "wander", Wander: v}, http.StatusOK)
 }
 
-// trail serves GET /wander/{site}: who recommends a site and where it leads.
+func trailNames(trail []*webSite, more string) []string {
+	var names []string
+	for _, s := range trail {
+		names = append(names, s.Site)
+	}
+	if more != "" {
+		names = append(names, more)
+	}
+	return names
+}
+
+// trail serves GET /wander/{site}: a trail that starts at one site, without a
+// walk around it.
 func (a *App) trail(w http.ResponseWriter, r *http.Request) {
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(q) > 1 || len(q) == 1 && !q.Has("trail") {
+		a.bad(w, r, "That address is not right.")
+		return
+	}
 	web, reader, ok := a.openWeb(w, r, current(r).User.ID, time.Now())
 	if !ok {
 		return
@@ -383,14 +532,17 @@ func (a *App) trail(w http.ResponseWriter, r *http.Request) {
 		a.problem(w, r, http.StatusNotFound, "", nil)
 		return
 	}
-	stop, _ := web.stop(s, reader, 0)
-	v := wanderView{
-		Stop: &stop, Trail: true,
-		RecommendedBy: web.neighbors(web.recommendedBy[s.Site], reader),
-		Recommends:    web.neighbors(web.named(s.Recommends), reader),
-		Mentions:      web.neighbors(web.named(s.Mentions), reader),
-		MentionedBy:   web.neighbors(web.mentionedBy[s.Site], reader),
+	trail := []*webSite{s}
+	if q.Has("trail") {
+		if trail, err = web.readTrail(q); err != nil || trail[0] != s {
+			a.bad(w, r, "That address is not right.")
+			return
+		}
 	}
+	v := wanderView{Site: true, Legs: web.legs(trail, reader, func(n int, more string) string {
+		names := trailNames(trail[:n], more)
+		return wanderPath + "/" + s.Site + "?" + url.Values{"trail": {strings.Join(names, ",")}}.Encode() + "#leg-" + strconv.Itoa(len(names))
+	})}
 	w.Header().Set("Cache-Control", "private, no-store")
 	a.render(w, r, page{Title: s.Title, Kind: "wander", Wander: v}, http.StatusOK)
 }
