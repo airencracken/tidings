@@ -54,6 +54,8 @@ const (
 	webLeastWords   = 100
 	webLeastStories = 6
 	webStories      = 5
+	// webStoriesSize is what the database takes for a site's pages.
+	webStoriesSize = 20480
 	// webStoriesFor is how long the pages found by a check are shown when no
 	// later one follows it.
 	webStoriesFor = 60 * 24 * time.Hour
@@ -210,11 +212,16 @@ func (a *App) recheckWeb(ctx context.Context, now time.Time) error {
 	if next == nil {
 		return nil
 	}
-	if err := a.recheckSite(ctx, next, checks[next.Feed], web.middle(), now); err != nil {
-		return err
+	c := checks[next.Feed]
+	err = a.recheckSite(ctx, next, c, web.middle(), now)
+	if err != nil && ctx.Err() == nil {
+		// The site that waited longest goes first, so one whose result cannot
+		// be stored would hold up all the others. Count it as no answer.
+		c.checked, c.failures = now.Unix(), c.failures+1
+		err = errors.Join(err, a.Store.saveWebCheck(ctx, next.Feed, c))
 	}
 	a.forgetWeb()
-	return nil
+	return err
 }
 
 // recheckSite looks at one site and stores what it found, in one statement.
@@ -285,7 +292,13 @@ func (a *App) recheckSite(ctx context.Context, s *webSite, c webCheck, middle to
 }
 
 func (s *Store) saveWebCheck(ctx context.Context, feed string, c webCheck) error {
-	stories, err := json.Marshal(append([]webStory{}, c.stories...))
+	kept := append([]webStory{}, c.stories...)
+	stories, err := json.Marshal(kept)
+	for err == nil && len(stories) > webStoriesSize {
+		// Very long addresses. The newest pages are first.
+		kept = kept[:len(kept)-1]
+		stories, err = json.Marshal(kept)
+	}
 	if err != nil {
 		return err
 	}

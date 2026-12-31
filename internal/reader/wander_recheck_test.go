@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"slices"
@@ -287,6 +288,42 @@ func TestRecheckTakesTheLongestWaitingOneAtATime(t *testing.T) {
 	tasteExec(t, h.store, "INSERT INTO small_web_checks(feed,checked) VALUES(?,?)", breadSite, recheckTime.Add(-90*24*time.Hour).Unix())
 	if recheck(t, h, recheckTime); server.count() != 1 || server.asked[0] != breadSite {
 		t.Fatal(server.asked)
+	}
+}
+
+// Addresses can be long, and each "&" takes six characters in JSON. A site
+// with five of those is stored with fewer pages.
+func TestRecheckStoresVeryLongAddresses(t *testing.T) {
+	t.Parallel()
+	h, server := recheckHarness(t)
+	long := "https://bread-notes.org/?" + strings.Repeat("a&", 1000) + "n="
+	server.reply = func(*http.Request) (int, string) {
+		return 200, strings.ReplaceAll(named(profileFeed(recheckTime, "x", breadTitles(8)...), "Bread Notes"), "https://source.example.org/x/", html.EscapeString(long))
+	}
+	c := recheck(t, h, recheckTime)
+	if c.checked != recheckTime.Unix() || c.failures != 0 || len(c.stories) == 0 || len(c.stories) >= webStories || !strings.HasSuffix(c.stories[0].URL, "n=0") {
+		t.Fatalf("checked %d, failures %d, %d pages", c.checked, c.failures, len(c.stories))
+	}
+}
+
+// A site whose result cannot be stored does not hold up the others.
+func TestRecheckGoesOnAfterAResultItCannotStore(t *testing.T) {
+	t.Parallel()
+	h, server := recheckHarness(t)
+	tasteExec(t, h.store, "UPDATE small_web_checks SET checked=? WHERE feed='https://friend.example/feed'", recheckTime.Add(-60*24*time.Hour).Unix())
+	tasteExec(t, h.store, "CREATE TRIGGER stop BEFORE INSERT ON small_web_checks WHEN NEW.stories<>'[]' AND NEW.feed='"+breadSite+"' BEGIN SELECT RAISE(ABORT,'injected'); END")
+	if err := h.app.recheckWeb(t.Context(), recheckTime); err == nil {
+		t.Fatal("the failure is not reported")
+	}
+	if c := recheck(t, h, recheckTime.Add(time.Minute)); c.checked != recheckTime.Unix() || c.failures != 1 {
+		t.Fatalf("%+v", c)
+	}
+	if n := server.count(); n != 1 {
+		t.Fatal("asked the same site again, or another one twice", server.asked)
+	}
+	checks, err := h.store.webChecks(t.Context())
+	if err != nil || checks["https://friend.example/feed"].checked != recheckTime.Add(time.Minute).Unix() {
+		t.Fatal("the next site was not checked", err)
 	}
 }
 

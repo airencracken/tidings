@@ -9070,5 +9070,21 @@
     "after": "!inEnglish",
     "package": "./internal/reader",
     "run": "^TestRecheckKeepsASiteInItsOwnLanguage$"
+  },
+  {
+    "name": "very long addresses cannot be stored",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "len(stories) > webStoriesSize",
+    "after": "false && len(stories) > webStoriesSize",
+    "package": "./internal/reader",
+    "run": "^TestRecheckStoresVeryLongAddresses$"
+  },
+  {
+    "name": "one site holds up all the other checks",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "if err != nil && ctx.Err() == nil {\n\t\t// The",
+    "after": "if false {\n\t\t// The",
+    "package": "./internal/reader",
+    "run": "^TestRecheckGoesOnAfterAResultItCannotStore$"
   }
 ]
