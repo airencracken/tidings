@@ -873,7 +873,7 @@ Owners have an **Admin** link in the main navigation:
 - **Feed images:** off by default. When on, Tidings fetches and caches pictures
   from feeds, so readers' browsers never contact publishers. When off, each
   picture in a story leaves a link with its description.
-- **Interest search provider:** see the result of the most recent provider
+- **Web search:** set up SearXNG, Brave Search or Kagi without a restart, and see the result of the most recent provider
   request and check connectivity with a fixed test search.
 - **Feed fetching:** **Fetch all feeds now** checks every source in the
   household immediately, including ones not yet due, failing ones, and ones
@@ -920,7 +920,7 @@ work. Listening on anything other than loopback requires an HTTPS
 accounts, systemd and OpenRC, and logs. Optional app navigation and community
 sign-in are in [Comfyware connections](docs/suite.md).
 
-Configure one or more [interest search providers](docs/deployment.md#interest-search-providers)
+Configure one or more [web search services](docs/deployment.md#web-search)
 to add web-assisted feed discovery. Tidings searches only the provider selected
 by the reader, adds `RSS` to the query, and checks the returned sites for
 working RSS, Atom or JSON feeds.
