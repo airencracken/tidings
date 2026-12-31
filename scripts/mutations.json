@@ -7049,9 +7049,9 @@
   },
   {
     "name": "turning a site down is confirmed",
-    "file": "internal/reader/frontpage_sites.go",
-    "before": "Recurring: v, Notice: notice(r)}",
-    "after": "Recurring: v}",
+    "file": "internal/reader/app.go",
+    "before": "\t\tp.Notice = notice(r)\n\t}\n\tp.FactorEnabled",
+    "after": "\t}\n\tp.FactorEnabled",
     "package": "./internal/reader",
     "run": "^TestRecurringPageAndTurningASiteDown$"
   },

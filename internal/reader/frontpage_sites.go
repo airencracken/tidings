@@ -329,7 +329,7 @@ func (a *App) recurringPage(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	a.render(w, r, page{Title: "Sites that keep coming up", Kind: "recurring", Recurring: v, Notice: notice(r)}, http.StatusOK)
+	a.render(w, r, page{Title: "Sites that keep coming up", Kind: "recurring", Recurring: v}, http.StatusOK)
 }
 
 var errNotRecurring = errors.New("choose a site from the list")

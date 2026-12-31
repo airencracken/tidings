@@ -5,6 +5,51 @@ person who runs the server. Versions after 0.35.0 back up an older
 database before changing it. Going to 0.35.0 or earlier, back up the stopped data
 directory yourself. Either way, keep a recent copy on another machine.
 
+## 0.37.0
+
+**Wander** shows you small, personal sites, one page at a time, and muting a
+topic catches far more of the stories about it.
+
+**Wander**, on **Discover**, comes with several hundred small sites. **Another**
+goes to the next. Sites your sources recommend or link to, or that match your
+interests, take turns, and every third one is a surprise. Nothing about where
+you went is stored.
+
+- **Follow the trail** shows who recommends or links to a site, and where it
+  leads in turn. Each site opens below the last, so you can go back up and take
+  another way.
+- **Hide this site** works at once, for you alone. You can bring it back at the
+  bottom of the page.
+- If the owner turns it on, Wander also adds small sites that your own sources
+  link to. You only see the ones your sources lead to, so nobody learns what
+  someone else follows.
+
+**Muted topics and interests know abbreviations.** When at least two of your
+sources spell one out, as in "electric vehicle (EV)", an interest or muted topic
+matches both forms. Short plurals such as "EVs" match too.
+
+**Also hide stories that seem to be about this** is a new choice next to each
+muted topic, off until you choose it. Tidings learns which words go with the
+topic from your own stories, and hides others that use several of them. It gets
+some wrong, more so for a broad topic. A page lists what it hid and why, and
+**Bring back** returns a story for good.
+
+**Following a source keeps you where you were.** Discover, Wander, Link radar
+and the sites that keep coming up no longer send you to your Sources page.
+
+### If you run the server
+
+- **Small sites in Wander**, under **Admin**, is new and off. While it is on,
+  your server looks at each site about once a week, for newer pages, and leaves
+  out ones that have closed, moved or been taken over. It also looks at the
+  sites your members' sources link to, about one a minute. It asks for home
+  pages and feeds, never for the links in a story. They can see your server's
+  address.
+- The database needs an upgrade, which happens when the new version starts.
+  Tidings makes a verified backup first. Leave room on the disk for up to two
+  more copies of the database.
+- This release uses Comfylib 0.23.0.
+
 ## 0.36.0
 
 **Worth a look** is a new page of up to 12 stories, and every upgrade that
