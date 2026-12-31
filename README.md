@@ -512,6 +512,34 @@ picked for you, with its reason, is deleted after about a week, or when you
 clear your reading history. Turning front pages off again stops
 all of these requests.
 
+## Wander
+
+**Wander**, on **Discover**, shows one page at a time from a small site you
+don't follow. **Another** goes to the next. Sites that your sources recommend
+or link to, or that match your interests, take turns, and every third one is a
+surprise. You get your own order each day, and nothing about where you went is
+stored.
+
+**Follow the trail** shows who recommends or links to a site, and whom it
+recommends or links to in turn. Each site you pick opens below the last, so you
+can go back up and take another way. A recommendation is a site someone lists
+as reading. A link is only a link, and not always praise.
+
+**Hide this site** works at once, for you alone, and also keeps the site out of
+**Sites that keep coming up**. Bring it back under **Sites you turned down** at
+the bottom of the page. Your muted topics and words apply here too.
+
+The sites and links come with each version of Tidings, and opening Wander
+contacts nobody. To keep them current, the owner can turn on **Small sites in
+Wander** under **Admin**. It is off until then, because your server contacts
+each site, about once a week. That brings in the newest pages. It also leaves
+out a site that has not answered for about a month, now leads somewhere else,
+is no longer in English, is full of gambling or other spam, or has become about
+something else. A site has to look changed twice, a day apart. Tidings keeps
+checking, so one that recovers comes back. **Admin** lists what is left out and
+why. A takeover that keeps a site's name and stays near its subject can still
+slip through; hide it if you see one.
+
 ## Feed groups and tags
 
 Open a source by name from a story or the Sources list to see its feed address,

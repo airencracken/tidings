@@ -16,7 +16,7 @@
   {{if .Story.URL}}
   <h2><a href="{{cleanLink .Story.URL}}" target="_blank" rel="noopener noreferrer">{{.Story.Title}}</a></h2>
   {{end}}
-  <p class="wander-site"><strong><a href="{{cleanLink .URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a></strong> · {{.Site}}</p>
+  <p class="wander-site"><strong><a href="{{cleanLink .URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a></strong> · {{.Site}}{{with .Language}} · {{.}}{{end}}</p>
   {{if .About}}<p>{{.About}}</p>{{end}}
   {{if and .LedFrom (not $leg.Groups)}}<p class="field-help">{{.LedFrom}}</p>{{end}}
   {{if .ComesUp}}<p class="field-help">{{.ComesUp}}</p>{{end}}
@@ -51,7 +51,7 @@
 {{end}}
 {{end}}
 </div>
-<p class="field-help">Tidings doesn’t record where you wander. These stories came with this version of Tidings, so some are older; <strong>See its latest</strong> asks the site for new ones.</p>
+<p class="field-help">Tidings doesn’t record where you wander. {{if $v.Fresh}}Your server looks at each site about once a week{{else}}These stories came with this version of Tidings, so some are older{{end}}; <strong>See its latest</strong> asks the site for new ones.</p>
 {{end}}
 {{if $v.Hidden}}
 <details class="recurring-hidden"><summary>Sites you turned down ({{len $v.Hidden}})</summary>
@@ -66,8 +66,13 @@
   <p class="field-help">{{.Help}}</p>
   <ul>{{range .Sites}}
     <li class="paper"><a href="{{.Href}}">{{.Title}}</a>
-      <small>{{.Site}}{{if .Following}} · You follow this{{end}}{{if .Chosen}} · You went this way{{end}}</small>
+      <small>{{.Site}}{{with .Language}} · {{.}}{{end}}{{if .Following}} · You follow this{{end}}{{if .Chosen}} · You went this way{{end}}</small>
       {{if .About}}<span>{{.About}}</span>{{else if .Stories}}<span>“{{(index .Stories 0).Title}}”</span>{{end}}</li>{{end}}
   </ul>
 </section>
 {{end}}
+
+{{define "admin-wander"}}<section class="paper" id="wander"><h2>Small sites in Wander</h2><p>Off unless you turn it on. Wander’s sites come with each version of Tidings. Tidings can look at each of them about once a week, to show their newest pages and leave out any that have closed, moved or been taken over.</p><p>While it is on, your server contacts {{.WebStatus.Sites}} small sites, about one a minute the first time around. They can see your server’s address. Nothing about your members is sent. Sites someone here follows use the stories Tidings already has.</p>
+<p class="field-help">{{.WebStatus.Checked}} of {{.WebStatus.Sites}} sites checked on this server.</p>
+{{with .WebStatus.Out}}<details><summary>Left out for now ({{len .}})</summary><p class="field-help">Tidings keeps looking at these, and they come back once they are well again.</p><ul>{{range .}}<li>{{.Title}} ({{.Site}}): {{.Why}}.</li>{{end}}</ul></details>{{end}}
+<form method="post" action="/admin/wander"><input type="hidden" name="csrf" value="{{.CSRF}}"><label class="checkbox"><input type="checkbox" name="enabled" value="true" {{if .WebStatus.Enabled}}checked{{end}}><span>Check the small sites</span></label><button>Save small sites choice</button></form></section>{{end}}

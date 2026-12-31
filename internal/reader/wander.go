@@ -29,12 +29,14 @@ const trailShown = 12
 
 // webSite is one site in small_web.json, which ships with a release.
 type webSite struct {
-	Site    string     `json:"site"`
-	Title   string     `json:"title"`
-	URL     string     `json:"url"`
-	Feed    string     `json:"feed"`
-	About   string     `json:"about,omitempty"`
-	Stories []webStory `json:"stories,omitempty"`
+	Site  string `json:"site"`
+	Title string `json:"title"`
+	URL   string `json:"url"`
+	Feed  string `json:"feed"`
+	About string `json:"about,omitempty"`
+	// Language is what the site is in when that is not English.
+	Language string     `json:"language,omitempty"`
+	Stories  []webStory `json:"stories,omitempty"`
 	// Small is a site by one or a few people. Only these come up in Wander;
 	// the others are on trails because they lead to small ones.
 	Small bool `json:"small,omitempty"`
@@ -43,6 +45,8 @@ type webSite struct {
 	// not that it likes them.
 	Recommends []string `json:"recommends,omitempty"`
 	Mentions   []string `json:"mentions,omitempty"`
+	// Sense is where the topics net placed the site when the list was made.
+	Sense string `json:"sense,omitempty"`
 }
 
 type webStory struct {
@@ -96,6 +100,7 @@ type webReader struct {
 	// the link radar shows.
 	cited  map[string]int
 	hidden []string
+	fresh  bool
 }
 
 func (a *App) webReader(ctx context.Context, uid int64, now time.Time) (webReader, error) {
@@ -129,6 +134,9 @@ func (a *App) webReader(ctx context.Context, uid int64, now time.Time) (webReade
 		r.comesUp[strings.TrimPrefix(s.Site, "www.")] = s.Evidence
 	}
 	if r.hidden, err = a.Store.hiddenSites(ctx, uid); err != nil {
+		return r, err
+	}
+	if r.fresh, err = a.Store.WanderRefreshEnabled(ctx); err != nil {
 		return r, err
 	}
 	radar := radarView{Sites: true}
@@ -299,6 +307,8 @@ type wanderView struct {
 	Legs []trailLeg
 	// Hidden are the sites the member turned down, here or on the front pages.
 	Hidden []string
+	// Fresh says this server keeps the sites' pages up to date.
+	Fresh bool
 }
 
 func (w *smallWeb) neighbors(list []*webSite, r webReader) []neighbor {
@@ -327,7 +337,7 @@ func (w *smallWeb) neighbors(list []*webSite, r webReader) []neighbor {
 
 // trailOf is the address of a site's trail, or "" for a site not on the map.
 func (a *App) trailOf(domain string) string {
-	web, err := a.smallWeb()
+	web, err := a.liveWeb(a.ctx)
 	if err != nil || web.bySite[strings.TrimPrefix(domain, "www.")] == nil {
 		return ""
 	}
@@ -501,7 +511,7 @@ func (a *App) wander(w http.ResponseWriter, r *http.Request) {
 		q.Set("trail", strings.Join(sites, ","))
 		return wanderPath + "?" + q.Encode() + "#leg-" + strconv.Itoa(len(sites))
 	}
-	v := wanderView{Hidden: reader.hidden}
+	v := wanderView{Hidden: reader.hidden, Fresh: reader.fresh}
 	walk := web.path(uid, day, reader)
 	// The site shown stays when the member has just followed it, though that
 	// takes it off the walk and moves the next one up to its place.
@@ -567,7 +577,7 @@ func trailNames(trail []*webSite, more string) []string {
 // not suggested from the front pages either.
 func (a *App) changeWanderSite(hide bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		web, err := a.smallWeb()
+		web, err := a.liveWeb(r.Context())
 		if err != nil {
 			a.fail(w, r, err)
 			return
@@ -624,7 +634,7 @@ func (a *App) trail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	v := wanderView{Site: true, Hidden: reader.hidden, Legs: web.legs(trail, reader, func(n int, more string) string {
+	v := wanderView{Site: true, Hidden: reader.hidden, Fresh: reader.fresh, Legs: web.legs(trail, reader, func(n int, more string) string {
 		names := trailNames(trail[:n], more)
 		return wanderPath + "/" + s.Site + "?" + url.Values{"trail": {strings.Join(names, ",")}}.Encode() + "#leg-" + strconv.Itoa(len(names))
 	})}
@@ -633,7 +643,7 @@ func (a *App) trail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) openWeb(w http.ResponseWriter, r *http.Request, uid int64, now time.Time) (*smallWeb, webReader, bool) {
-	web, err := a.smallWeb()
+	web, err := a.liveWeb(r.Context())
 	var reader webReader
 	if err == nil {
 		reader, err = a.webReader(r.Context(), uid, now)

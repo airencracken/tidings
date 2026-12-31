@@ -71,6 +71,7 @@ type App struct {
 	articleSites        *articleBackoff
 	previewSlots        chan struct{}
 	smallWeb            func() (*smallWeb, error)
+	webCache            webCache
 	interestSearch      *interestSearch
 	config              Config
 	templates           *displaytime.Templates
@@ -119,6 +120,7 @@ type page struct {
 	Reading        *readingDashboard
 	ReadingHistory bool
 	ProfileStatus  profileStatus
+	WebStatus      webStatus
 	Finder         finderView
 	Blogroll       blogrollView
 	EndedTrials    []Feed
@@ -582,6 +584,7 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /admin/reading", a.saveReadingDashboard)
 	a.mux.HandleFunc("POST /admin/discovery", a.saveCatalogRefresh)
 	a.mux.HandleFunc("POST /admin/front-pages", a.saveFrontPages)
+	a.mux.HandleFunc("POST /admin/wander", a.saveWanderRefresh)
 	a.mux.HandleFunc("GET /front-pages", a.frontPagesPage)
 	a.mux.HandleFunc("GET "+lookPath, a.lookPage)
 	a.mux.HandleFunc("GET "+lookChoicesPath, a.lookChoicesPage)
@@ -917,7 +920,7 @@ func backToReading(r *http.Request, did string) string {
 	return u.String()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved.", "front-pages": "Your choice about front pages was saved.", "look-undone": "That choice is undone.", "interest-meaning": "Your interest was saved.", "mute-guess": "Tidings is looking through your stories for this topic. It can take a minute.", "mute-named": "Only stories that name this topic are hidden now.", "hidden-shown": "That story is back, and it will stay.", "hidden-again": "That story is hidden again.", "wander-hidden": "Tidings will not show you that site again. You can bring it back at the bottom of this page.", "wander-shown": "Tidings can show you that site again.", "site-hidden": "Tidings will not suggest that site again.", "site-shown": "Tidings can suggest that site again."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved.", "front-pages": "Your choice about front pages was saved.", "wander-refresh": "Your choice about checking small sites was saved.", "look-undone": "That choice is undone.", "interest-meaning": "Your interest was saved.", "mute-guess": "Tidings is looking through your stories for this topic. It can take a minute.", "mute-named": "Only stories that name this topic are hidden now.", "hidden-shown": "That story is back, and it will stay.", "hidden-again": "That story is hidden again.", "wander-hidden": "Tidings will not show you that site again. You can bring it back at the bottom of this page.", "wander-shown": "Tidings can show you that site again.", "site-hidden": "Tidings will not suggest that site again.", "site-shown": "Tidings can suggest that site again."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -1620,6 +1623,10 @@ func (a *App) accountPageStatus(w http.ResponseWriter, r *http.Request, kind, ti
 				a.fail(w, r, err)
 				return
 			}
+			if p.WebStatus, err = a.webStatus(r.Context()); err != nil {
+				a.fail(w, r, err)
+				return
+			}
 		}
 	}
 	a.render(w, r, p, status)
@@ -1940,6 +1947,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 			a.StartRefresh(0, true)
 			a.StartProfileRefresh(now)
 			a.StartFrontPages(now)
+			a.StartWanderRefresh(now)
 			a.StartMuteWork()
 			a.expireJoinRequests(ctx)
 		}

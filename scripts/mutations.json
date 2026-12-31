@@ -8950,5 +8950,125 @@
     "after": "Site: true,",
     "package": "./internal/reader",
     "run": "^TestHidingASiteStepsBackOnATrail$"
+  },
+  {
+    "name": "small sites are checked although it is off",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "if err != nil || !on {\n\t\treturn err\n\t}\n\tweb,",
+    "after": "if err != nil || !on && false {\n\t\treturn err\n\t}\n\tweb,",
+    "package": "./internal/reader",
+    "run": "^TestRecheckContactsNobodyWhenOff$"
+  },
+  {
+    "name": "a site is out after one bad look",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "webDoubtAfter = 2",
+    "after": "webDoubtAfter = 1",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatChanged$"
+  },
+  {
+    "name": "a site is out after one failure",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "webDownAfter = 4",
+    "after": "webDownAfter = 1",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatStopsAnswering$"
+  },
+  {
+    "name": "a moved site stays",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "case !s.leadsHome(address) && !s.storiesLeadHome(entries):",
+    "after": "case address == \"\":",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatChanged$"
+  },
+  {
+    "name": "a site in another language stays",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "case s.Language == \"\" && !inEnglish(entries):",
+    "after": "case s.Language == \"\" && false && !inEnglish(entries):",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatChanged$"
+  },
+  {
+    "name": "a spammed site stays",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "case spammy(entries):",
+    "after": "case false && spammy(entries):",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatChanged$"
+  },
+  {
+    "name": "one spam word takes a site out",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "n >= 3 && float64(n) >= webSpam*float64(len(entries))",
+    "after": "n >= 1",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatChanged$"
+  },
+  {
+    "name": "a new name and subject go unnoticed",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "renamed && like < webRenamed",
+    "after": "renamed && like < webFlipped",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatChanged$"
+  },
+  {
+    "name": "a few stories are enough to judge a subject",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "case had && len(entries) >= webLeastStories:",
+    "after": "case had:",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatChanged$"
+  },
+  {
+    "name": "a site that left still shows",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "\t\tif c.out() != \"\" {\n\t\t\tcontinue\n\t\t}\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatStopsAnswering$"
+  },
+  {
+    "name": "a followed site is asked again",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "if len(entries) == 0 {\n\t\tfetchCtx",
+    "after": "if true {\n\t\tfetchCtx",
+    "package": "./internal/reader",
+    "run": "^TestRecheckUsesFollowedStories$"
+  },
+  {
+    "name": "any member may turn small site checks on",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "WHERE id=? AND owner=1 AND",
+    "after": "WHERE id=? AND",
+    "package": "./internal/reader",
+    "run": "^TestAdminWanderSwitch$"
+  },
+  {
+    "name": "a changed feed is not asked for in full",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "c.doubts, c.etag, c.modified = c.doubts+1, \"\", \"\"",
+    "after": "c.doubts++",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatChanged$"
+  },
+  {
+    "name": "a feed kept by a service counts as moved",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "2*n > len(entries)",
+    "after": "false && 2*n > len(entries)",
+    "package": "./internal/reader",
+    "run": "^TestRecheckLeavesOutASiteThatChanged$"
+  },
+  {
+    "name": "every site has to be in English",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "s.Language == \"\" && !inEnglish",
+    "after": "!inEnglish",
+    "package": "./internal/reader",
+    "run": "^TestRecheckKeepsASiteInItsOwnLanguage$"
   }
 ]

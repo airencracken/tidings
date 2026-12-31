@@ -121,7 +121,10 @@ var migrationV37 string
 //go:embed migration_v38.sql
 var migrationV38 string
 
-const currentSchema = 38
+//go:embed migration_v39.sql
+var migrationV39 string
+
+const currentSchema = 39
 
 type addedColumn struct{ name, definition string }
 
@@ -218,6 +221,12 @@ var muteColumns = []addedColumn{
 	{"words", "TEXT NOT NULL DEFAULT '[]' CHECK(length(words)<=20480 AND json_valid(words) AND json_type(words)='array')"},
 	{"named", "INTEGER NOT NULL DEFAULT 0 CHECK(named>=0)"},
 	{"learned", "INTEGER NOT NULL DEFAULT 0 CHECK(learned>=0)"},
+}
+
+// wanderColumns are the instance_options columns schema 39 adds: the owner's
+// switch for checking the small sites in Wander, off until they turn it on.
+var wanderColumns = []addedColumn{
+	{"wander_refresh", "INTEGER NOT NULL DEFAULT 0 CHECK(wander_refresh IN(0,1))"},
 }
 
 var readingOptionColumns = []addedColumn{
@@ -636,6 +645,13 @@ END;`)
 	}
 	if err == nil && version < 38 {
 		_, err = tx.Exec(migrationV38)
+	}
+	// Schema 39 adds checks of the small sites in Wander.
+	if err == nil && version < 39 {
+		err = addMissingColumns(tx, "instance_options", wanderColumns)
+	}
+	if err == nil && version < 39 {
+		_, err = tx.Exec(migrationV39)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

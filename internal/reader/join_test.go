@@ -435,7 +435,7 @@ func v24(t *testing.T, db *sql.DB) {
 		// Schema 26's reading history came later still.
 		"DROP TABLE reading_events", "ALTER TABLE instance_options DROP COLUMN reading_dashboard",
 		// So did schema 29's directory profiles.
-		"DROP TABLE catalog_profile_stories", "DROP TABLE catalog_profiles", "ALTER TABLE instance_options DROP COLUMN catalog_refresh",
+		"DROP TABLE catalog_profile_stories", "DROP TABLE catalog_profiles", "ALTER TABLE instance_options DROP COLUMN catalog_refresh", "ALTER TABLE instance_options DROP COLUMN wander_refresh", "DROP TABLE small_web_checks",
 		// And schema 33's front pages.
 		"DROP TABLE frontpage_hidden", "DROP TABLE frontpage_picks", "DROP TABLE frontpage_sites", "DROP TABLE frontpage_stories",
 		"DROP TABLE frontpage_days", "DROP TABLE frontpage_sources", "ALTER TABLE instance_options DROP COLUMN frontpages",
