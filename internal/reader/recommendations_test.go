@@ -137,12 +137,12 @@ func TestRecommendationsLimitAndSourceVariety(t *testing.T) {
 func TestRecommendationsHTTPContract(t *testing.T) {
 	t.Parallel()
 	h := webHarness(t)
-	const shelf = "/?view=interests"
+	const shelf = lookPath
 	now := time.Now()
 	feed := recommendationSource(t, h.store, 2, "mine", false)
 	recommendationStory(t, h.store, feed.ID, 0, "A <script>radio project</script>", now.Add(-time.Second))
 	page := h.request(2, http.MethodGet, shelf, nil)
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Open a few stories or add an interest to get matches") ||
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Add an interest or two") ||
 		strings.Contains(page.Body.String(), "radio project") {
 		t.Fatal("the empty shelf invented matches")
 	}
@@ -155,17 +155,22 @@ func TestRecommendationsHTTPContract(t *testing.T) {
 	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != shelf+"#saved-interests" {
 		t.Fatal("could not save an interest with no search provider")
 	}
-	for _, path := range []string{shelf, "/?view=for-you"} {
+	for _, path := range []string{"/?view=interests", "/?view=for-you", "/?view=interests&tag=radio&resume=1"} {
+		if old := h.request(2, http.MethodGet, path, nil); old.Code != http.StatusSeeOther || old.Header().Get("Location") != shelf {
+			t.Fatalf("%s no longer leads to the list: %d", path, old.Code)
+		}
+	}
+	for _, path := range []string{shelf} {
 		page := h.request(2, http.MethodGet, path, nil)
 		body := page.Body.String()
-		if page.Code != http.StatusOK || !strings.Contains(body, "<h1>Interest matches</h1>") ||
-			!strings.Contains(body, `href="/?view=interests" aria-current="page"`) ||
+		if page.Code != http.StatusOK || !strings.Contains(body, "<h1>Worth a look</h1>") ||
+			!strings.Contains(body, `href="/worth-a-look" aria-current="page"`) ||
 			!strings.Contains(body, html.EscapeString("A <script>radio project</script>")) ||
-			strings.Contains(body, "<script>radio project") || !strings.Contains(body, "Matches “radio” in the headline") {
+			strings.Contains(body, "<script>radio project") || !strings.Contains(body, "Mentions “radio” in the headline") {
 			t.Fatalf("%s did not show a safe, explained match", path)
 		}
 	}
-	if w := h.request(2, http.MethodGet, shelf+"&page=2", nil); w.Code != http.StatusBadRequest {
+	if w := h.request(2, http.MethodGet, "/?view=interests&page=2", nil); w.Code != http.StatusBadRequest {
 		t.Fatal("unsupported pagination was accepted")
 	}
 	if w := h.request(2, http.MethodPost, "/sources/search/remove", url.Values{"interest": {"radio"}, "from": {"interests"}}); w.Code != http.StatusSeeOther {

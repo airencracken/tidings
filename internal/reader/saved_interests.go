@@ -89,7 +89,7 @@ func (a *App) changeSavedInterest(remove bool) http.HandlerFunc {
 		}
 		target := cmp.Or(readingReturn(r), "/sources#find-sources")
 		if r.PostForm.Get("from") == interestView {
-			target = "/?view=interests#saved-interests"
+			target = lookPath + "#saved-interests"
 		}
 		http.Redirect(w, r, target, http.StatusSeeOther)
 	}

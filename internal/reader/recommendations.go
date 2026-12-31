@@ -283,11 +283,10 @@ func (s *Store) recommendations(ctx context.Context, uid int64, filter Filter, n
 	if err != nil {
 		return nil, err
 	}
-	return s.recommendWithProfile(ctx, uid, filter, now, phrases, nil)
+	return s.recommendWithProfile(ctx, uid, filter, now, phrases)
 }
 
-// Keep one profile for this request. The shelf can show the very same
-// learned topics used to rank its stories without a second history query.
+// interestProfile is what a member saved and what their reading shows.
 func (s *Store) interestProfile(ctx context.Context, uid int64, now time.Time, phrases []string) ([]readingInterest, error) {
 	interests := readingInterests(phrases)
 	learned, err := s.readingHabits(ctx, uid, now)
@@ -311,17 +310,10 @@ func (s *Store) interestProfile(ctx context.Context, uid int64, now time.Time, p
 	return interests, nil
 }
 
-func (s *Store) recommendWithProfile(ctx context.Context, uid int64, filter Filter, now time.Time, phrases []string, learned *[]string) ([]Entry, error) {
+func (s *Store) recommendWithProfile(ctx context.Context, uid int64, filter Filter, now time.Time, phrases []string) ([]Entry, error) {
 	interests, err := s.interestProfile(ctx, uid, now, phrases)
 	if err != nil || len(interests) == 0 {
 		return nil, err
-	}
-	if learned != nil {
-		for _, i := range interests {
-			if i.Learned && i.Penalty == 0 && len(*learned) < 6 {
-				*learned = append(*learned, i.Phrase)
-			}
-		}
 	}
 	encoded, err := json.Marshal(interests)
 	if err != nil {

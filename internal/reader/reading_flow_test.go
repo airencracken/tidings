@@ -17,7 +17,7 @@ func TestShelvesOfferNoMarkPageRead(t *testing.T) {
 	h := webHarness(t)
 	testSource(t, h.store, 2, "first", false)
 	testSource(t, h.store, 2, "second", false)
-	for _, path := range []string{"/", "/?view=all", "/?view=saved", "/?view=skipped", "/?view=interests"} {
+	for _, path := range []string{"/", "/?view=all", "/?view=saved", "/?view=skipped", lookPath} {
 		w := h.request(2, "GET", path, nil)
 		body := w.Body.String()
 		if w.Code != http.StatusOK || strings.Contains(body, "Mark this page read") {

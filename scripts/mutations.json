@@ -8238,5 +8238,221 @@
     "after": "RawQuery: \"\"}).String()",
     "package": "./internal/reader",
     "run": "^TestNewsKeepsItsOldAddress$"
+  },
+  {
+    "name": "Worth a look shows more stories from places not followed than it should",
+    "file": "internal/reader/look.go",
+    "before": "where, limit = \"new\", lookNew",
+    "after": "where, limit = \"new\", lookLimit",
+    "package": "./internal/reader",
+    "run": "^TestChooseStoriesIsVaried$"
+  },
+  {
+    "name": "Worth a look leaves no room for new places",
+    "file": "internal/reader/look.go",
+    "before": "\tpick(lookKnown)\n\tpick(lookLimit)",
+    "after": "\tpick(lookLimit)",
+    "package": "./internal/reader",
+    "run": "^TestChooseStoriesIsVaried$"
+  },
+  {
+    "name": "Worth a look lets one source fill the page",
+    "file": "internal/reader/look.go",
+    "before": "count[\"from \"+s.SourceKey] >= lookPerSource",
+    "after": "false",
+    "package": "./internal/reader",
+    "run": "^TestLookChoicesProperty$"
+  },
+  {
+    "name": "topics learned from reading crowd out saved interests",
+    "file": "internal/reader/look.go",
+    "before": "s.learned && saved && count[\"learned\"] >= lookLearned",
+    "after": "false",
+    "package": "./internal/reader",
+    "run": "^TestChooseStoriesIsVaried$"
+  },
+  {
+    "name": "Worth a look ignores the meaning a member gave",
+    "file": "internal/reader/look.go",
+    "before": "if i.about.Near(sense) < aboutLeast || near < aboutBoth {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestLookUsesTheMeaningAMemberGave$"
+  },
+  {
+    "name": "a meaning is saved for every member",
+    "file": "internal/reader/look.go",
+    "before": "\"UPDATE saved_interests SET about=? WHERE user_id=? AND phrase=?\", about, current(r).User.ID, phrase)",
+    "after": "\"UPDATE saved_interests SET about=? WHERE ?>0 AND phrase=?\", about, current(r).User.ID, phrase)",
+    "package": "./internal/reader",
+    "run": "^TestLookUsesTheMeaningAMemberGave$"
+  },
+  {
+    "name": "Worth a look finds only stories that use the words",
+    "file": "internal/reader/look.go",
+    "before": "rule.Score == 0 && (i.Learned || near < nearEnough)",
+    "after": "rule.Score == 0",
+    "package": "./internal/reader",
+    "run": "^TestLookMixesFollowedAndOtherPlaces$"
+  },
+  {
+    "name": "Worth a look shows muted stories from elsewhere",
+    "file": "internal/reader/look.go",
+    "before": " || muted(s) {",
+    "after": " || false && muted(s) {",
+    "package": "./internal/reader",
+    "run": "^TestLookKeepsMutesSkipsAndWhatMembersHave$"
+  },
+  {
+    "name": "Worth a look shows stories the member already has as new",
+    "file": "internal/reader/look.go",
+    "before": "has[CleanArticleURL(s.URL)] || ",
+    "after": "len(has) < 0 || ",
+    "package": "./internal/reader",
+    "run": "^TestLookKeepsMutesSkipsAndWhatMembersHave$"
+  },
+  {
+    "name": "Worth a look shows sources in languages the member doesn't follow",
+    "file": "internal/reader/look.go",
+    "before": " || !languages[item.Language] {",
+    "after": " {",
+    "package": "./internal/reader",
+    "run": "^TestLookKeepsMutesSkipsAndWhatMembersHave$"
+  },
+  {
+    "name": "one source is enough for a shared link",
+    "file": "internal/reader/look.go",
+    "before": "c.Publishers < 2 || ",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestLookShowsWhatSeveralSourcesLinkTo$"
+  },
+  {
+    "name": "Worth a look uses front pages the owner left off",
+    "file": "internal/reader/look.go",
+    "before": "if err != nil || !on || len(r.interests) == 0 {",
+    "after": "if err != nil || !on && false || len(r.interests) == 0 {",
+    "package": "./internal/reader",
+    "run": "^TestLookUsesFrontPagesOnlyWhenTheyAreOn$"
+  },
+  {
+    "name": "Worth a look can be kept by a shared cache",
+    "file": "internal/reader/look.go",
+    "before": "\tp.InterestSearchEnabled = a.interestSearch != nil\n\tw.Header().Set(\"Cache-Control\", \"private, no-store\")\n",
+    "after": "\tp.InterestSearchEnabled = a.interestSearch != nil\n",
+    "package": "./internal/reader",
+    "run": "^TestLookMixesFollowedAndOtherPlaces$"
+  },
+  {
+    "name": "members see each other's choices",
+    "file": "internal/reader/look_choices.go",
+    "before": "FROM look_choices WHERE user_id=? ORDER BY",
+    "after": "FROM look_choices WHERE ?>0 ORDER BY",
+    "package": "./internal/reader",
+    "run": "^TestLookIsEachMembersOwn$"
+  },
+  {
+    "name": "a member can undo another's choice",
+    "file": "internal/reader/look_choices.go",
+    "before": "DELETE FROM look_choices WHERE id=? AND user_id=?",
+    "after": "DELETE FROM look_choices WHERE id=? AND ?>0",
+    "package": "./internal/reader",
+    "run": "^TestLookIsEachMembersOwn$"
+  },
+  {
+    "name": "a skipped story from elsewhere stays on Worth a look",
+    "file": "internal/reader/look_choices.go",
+    "before": "if !gone[story.Key] && !sources[story.SourceKey] {",
+    "after": "if !sources[story.SourceKey] {",
+    "package": "./internal/reader",
+    "run": "^TestLookKeepsMutesSkipsAndWhatMembersHave$"
+  },
+  {
+    "name": "one choice can empty Worth a look",
+    "file": "internal/reader/look_choices.go",
+    "before": "story.near >= tooClose && n < leftOutMost",
+    "after": "story.near >= tooClose && n >= 0",
+    "package": "./internal/reader",
+    "run": "^TestLookChoicesProperty$"
+  },
+  {
+    "name": "choices for Worth a look have no limit",
+    "file": "internal/reader/look_choices.go",
+    "before": "if count >= maxLookChoices {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestLookChoicesHaveALimitAndSkipsExpire$"
+  },
+  {
+    "name": "old skips are kept forever",
+    "file": "internal/reader/look_choices.go",
+    "before": "kind='skip' AND created<?",
+    "after": "kind='skip' AND created<0*?",
+    "package": "./internal/reader",
+    "run": "^TestLookChoicesHaveALimitAndSkipsExpire$"
+  },
+  {
+    "name": "a member can name a story they can't see",
+    "file": "internal/reader/look_choices.go",
+    "before": "st.user_id=? WHERE e.id=? AND `+visible,\n\t\t\tuid, id, uid, uid)",
+    "after": "st.user_id=? WHERE e.id=?`,\n\t\t\tuid, id)",
+    "package": "./internal/reader",
+    "run": "^TestLookChoicesRefuseBadInput$"
+  },
+  {
+    "name": "the directory check drops links",
+    "file": "internal/reader/catalog_refresh.go",
+    "before": "e.Published, storyLink(e.URL)); err",
+    "after": "e.Published, \"\"); err",
+    "package": "./internal/reader",
+    "run": "^TestDirectoryCheckKeepsLinks$"
+  },
+  {
+    "name": "the upgrade never asks unchanged feeds for their links",
+    "file": "internal/reader/store.go",
+    "before": "UPDATE catalog_profiles SET etag='',modified='' WHERE",
+    "after": "UPDATE catalog_profiles SET etag=etag WHERE",
+    "package": "./internal/reader",
+    "run": "^TestLookMigrationFromSchema36$"
+  },
+  {
+    "name": "stories are not read for Worth a look ahead of time",
+    "file": "internal/reader/senses.go",
+    "before": "a.senses.of(net, s.title, s.body)",
+    "after": "a.senses.of(net, \"\", s.body[:0])",
+    "package": "./internal/reader",
+    "run": "^TestSensesAreReadInTheBackground$"
+  },
+  {
+    "name": "the old address of Interest matches is gone",
+    "file": "internal/reader/app.go",
+    "before": "\t\thttp.Redirect(w, r, lookPath, http.StatusSeeOther)",
+    "after": "\t\thttp.NotFound(w, r)",
+    "package": "./internal/reader",
+    "run": "^TestRecommendationsHTTPContract$"
+  },
+  {
+    "name": "headlines count no more than the text",
+    "file": "internal/meaning/meaning.go",
+    "before": "\theadline = 3\n",
+    "after": "\theadline = 1\n",
+    "package": "./internal/meaning",
+    "run": "^TestSensesMatchTheTrainedNet$"
+  },
+  {
+    "name": "the net reads past a story's opening",
+    "file": "internal/meaning/meaning.go",
+    "before": "body[:opening]",
+    "after": "body[:len(body)]",
+    "package": "./internal/meaning",
+    "run": "^TestOnlyTheOpeningIsRead$"
+  },
+  {
+    "name": "a net file with too much in it is read",
+    "file": "internal/meaning/meaning.go",
+    "before": "if err := r.Finish(); err != nil {",
+    "after": "if err := r.Err(); err != nil {",
+    "package": "./internal/meaning",
+    "run": "^TestDamagedFilesAreRefused$"
   }
 ]

@@ -96,6 +96,7 @@ type App struct {
 	profileCache        profileCache
 	placed              placedSources
 	nameCache           nameCache
+	senses              *senseCache
 	frontRunning        sync.Mutex
 	// frontPosted is when the open days' Hacker News stories were posted, by
 	// key. It is only used to see what is climbing, so a restart may lose it.
@@ -123,6 +124,7 @@ type page struct {
 	Names            namesView
 	StoryNames       []newsName
 	FrontPages       frontPagesView
+	Look             lookView
 	FrontPagesOn     bool
 	FrontStatus      frontStatus
 	Recurring        recurringView
@@ -253,7 +255,7 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 4), articleSites: newArticleBackoff(), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, ctx: ctx, mux: http.NewServeMux()}
+	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 4), articleSites: newArticleBackoff(), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, senses: newSenseCache(), ctx: ctx, mux: http.NewServeMux()}
 	funcs := template.FuncMap{"calendarSize": calendarSize, "partialStoryNote": partialStoryNote, "excerptOnly": excerptOnly, "sourceFetchBadge": sourceFetchBadge, "sourceFetchHint": sourceFetchHint, "autoReadSeconds": func() int { return storyAutoReadSeconds }, "storyCoverage": storyCoverage, "versionsBeyond": versionsBeyond, "storyStackShown": func() int { return storyStackShown }, "readingSection": readingSectionView, "readingRow": readingRowView, "backLabel": backLabel, "episodeClock": clock, "speeds": func() []int { return listeningSpeeds }, "speedLabel": speedLabel, "speedValue": func(percent int) string { return strings.TrimSuffix(speedLabel(percent), "x") }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render, "backupNotice": admin.BackupNotice, "backupDetails": admin.BackupDetails,
 		"themePicker": func() template.HTML { return ui.ThemePicker(true) },
 		"palettes":    ui.Palettes,
@@ -286,6 +288,12 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 				Story pickedStory
 				Open  bool
 			}{csrf, story, open}
+		},
+		"lookChoiceForm": func(csrf, kind string, story lookStory) any {
+			return struct {
+				CSRF, Kind string
+				Story      lookStory
+			}{csrf, kind, story}
 		},
 		"profileDate": func(day string) string {
 			t, err := time.Parse("2006-01-02", day)
@@ -563,6 +571,11 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /admin/discovery", a.saveCatalogRefresh)
 	a.mux.HandleFunc("POST /admin/front-pages", a.saveFrontPages)
 	a.mux.HandleFunc("GET /front-pages", a.frontPagesPage)
+	a.mux.HandleFunc("GET "+lookPath, a.lookPage)
+	a.mux.HandleFunc("GET "+lookChoicesPath, a.lookChoicesPage)
+	a.mux.HandleFunc("POST "+lookChoicesPath, a.chooseLook)
+	a.mux.HandleFunc("POST "+lookChoicesPath+"/{id}/undo", a.undoLook)
+	a.mux.HandleFunc("POST /interests/about", a.setInterestMeaning)
 	a.mux.HandleFunc("GET /discover/recurring", a.recurringPage)
 	a.mux.HandleFunc("POST /discover/recurring/hide", a.changeSite(true))
 	a.mux.HandleFunc("POST /discover/recurring/show", a.changeSite(false))
@@ -700,7 +713,7 @@ func (a *App) withPageData(r *http.Request, p page) page {
 		}
 		p.ShowFetch = showFetch(r, p.Kind, p.Fetch, p.Refresh)
 	}
-	if p.Kind == "home" {
+	if p.Kind == "home" || p.Kind == "look" {
 		follows, err := a.Store.followings(r.Context(), current(r).User.ID, 0, time.Now())
 		if err != nil {
 			slog.WarnContext(r.Context(), "read followed story counts", "error", err)
@@ -716,7 +729,7 @@ func (a *App) withPageData(r *http.Request, p page) page {
 			slog.WarnContext(r.Context(), "read front pages choice", "error", err)
 		}
 	}
-	if p.Kind == "home" || p.Kind == "account" {
+	if p.Kind == "home" || p.Kind == "look" || p.Kind == "account" {
 		u := current(r).User
 		var err error
 		p.EditionSettings, err = a.Store.editionSettings(r.Context(), u.ID)
@@ -835,7 +848,7 @@ func backToReading(r *http.Request, did string) string {
 	return u.String()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved.", "front-pages": "Your choice about front pages was saved.", "site-hidden": "Tidings will not suggest that site again.", "site-shown": "Tidings can suggest that site again."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved.", "front-pages": "Your choice about front pages was saved.", "look-undone": "That choice is undone.", "interest-meaning": "Your interest was saved.", "site-hidden": "Tidings will not suggest that site again.", "site-shown": "Tidings can suggest that site again."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -965,6 +978,11 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 		a.bad(w, r, err.Error())
 		return
 	}
+	if f.View == interestView {
+		// Worth a look took the place of Interest matches.
+		http.Redirect(w, r, lookPath, http.StatusSeeOther)
+		return
+	}
 	if f.View == "group" && !u.GroupOptin {
 		a.render(w, r, page{Title: "The household table", Kind: "group-off"}, 200)
 		return
@@ -1005,20 +1023,6 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	if f.View == "group" {
 		p.Title = "The household table"
 	}
-	if f.View == interestView {
-		p.Title = "Interest matches"
-		p.SavedInterests, err = a.Store.savedInterests(r.Context(), u.ID)
-		if err != nil {
-			a.fail(w, r, err)
-			return
-		}
-		p.MutedTopics, err = a.Store.mutedTopics(r.Context(), u.ID)
-		if err != nil {
-			a.fail(w, r, err)
-			return
-		}
-		p.InterestSearchEnabled = a.interestSearch != nil
-	}
 	if f.View != storySearchView {
 		p.EndingTrials, err = a.Store.endingTrials(r.Context(), u.ID, time.Now())
 		if err != nil {
@@ -1035,11 +1039,7 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 		a.savedSearchPage(w, r, p)
 		return
 	}
-	if f.View == interestView {
-		p.Entries, err = a.Store.recommendWithProfile(r.Context(), u.ID, f, time.Now(), p.SavedInterests, &p.LearnedTopics)
-	} else {
-		p.Entries, p.More, err = a.Store.Entries(r.Context(), u.ID, f)
-	}
+	p.Entries, p.More, err = a.Store.Entries(r.Context(), u.ID, f)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -1080,16 +1080,9 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	p.ResumeStory = resumeStory(p.Entries, resumeCandidates(query))
 	query.Del("resume")
-	if f.View == interestView {
-		query.Set("view", interestView)
-	}
 	shelf := &url.URL{Path: "/", RawQuery: query.Encode()}
 	p.ReturnTo = shelf.String()
 	p.ReadingReturns = readingReturns(shelf, p.Entries)
-	if f.View == interestView {
-		a.render(w, r, p, 200)
-		return
-	}
 	if len(p.Entries) > 0 {
 		last := p.Entries[len(p.Entries)-1]
 		query.Set("cursor", fmt.Sprintf("%d:%d", last.Published, last.ID))
@@ -1858,6 +1851,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 	a.endTrials(ctx, time.Now())
 	a.deleteDroppedPages(ctx, time.Now())
 	a.guessOldTopics(ctx)
+	a.keepSenses(ctx, time.Now())
 	a.StartRefresh(0, true)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -1872,6 +1866,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 			a.endTrials(ctx, now)
 			a.deleteDroppedPages(ctx, now)
 			a.guessOldTopics(ctx)
+			a.keepSenses(ctx, now)
 			a.StartRefresh(0, true)
 			a.StartProfileRefresh(now)
 			a.StartFrontPages(now)

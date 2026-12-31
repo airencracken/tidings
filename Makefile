@@ -51,12 +51,17 @@ test-mutation-shard:
 		exit "$$status"
 test-browser: build
 	node scripts/browser/check.mjs
+# The preview of Worth a look is built only with its own tag.
+.PHONY: test-preview
+test-preview:
+	go test -tags preview -run 'Answers|Preview' ./internal/reader ./scripts/lookpreview
 catalog-profiles:
 	go run -buildvcs=false ./scripts/catalogprofile
 scale:
 	TIDINGS_SCALE=1 go test ./internal/reader -run '^TestScale' -count=1 -v -timeout 30m
 fuzz-smoke:
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzParseFeed$$' -fuzztime 3s -parallel 2
+	go test ./internal/meaning -run '^$$' -fuzz '^FuzzSense$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzSavedSearchTerms$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzMutedKeyword$$' -fuzztime 3s -parallel 2
 	go test ./internal/reader -run '^$$' -fuzz '^FuzzOPML$$' -fuzztime 3s -parallel 2

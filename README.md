@@ -192,19 +192,35 @@ publisher topic, article text, or source. Use **Reading status** to limit result
 to unread, read, saved, or skipped stories. **Filter** narrows the current shelf
 by text, subscription tag, or source.
 
-**Interest matches** suggests up to 12 stories from the last 30 days. Add
-interests such as “landscape photography” to match publisher categories and
-subjects, headlines, and article text already stored for your account. Closely
-spaced terms and common plural forms can also match. Repeated topics in
-stories you open or save help Tidings find related stories across publishers.
-Repeated headline phrases such as “landscape photography” count together
-when the individual words have no other support. Open **Topics from your
-reading** to see up to six learned topics and save any you want to keep.
-Saves carry more weight than opens, and repeated skips modestly lower related
-matches. Tidings balances match strength, recency, and variety. Matching runs
-locally and never fetches articles on its own.
+**Worth a look** is one short list of at most 12 stories. Some are about your
+interests, from sources you follow. Up to six are from places you don't follow:
 
-Under **Interest matches**, add a **Muted topic** such as “sports” to hide
+- stories about your interests, or from sources close to yours, out of the
+  directory feeds this server already checks once a week
+- articles that two or more of your sources linked to in the last week
+- front page stories about your interests, if the owner turned front pages on
+
+Each story says why it is there, and the ones from elsewhere have **Follow this
+source**. The list is made on your server from stories it already has, and
+making it contacts nobody. It can be short or empty. Opening it marks nothing as
+read.
+
+Add interests such as “landscape photography” under the list. Tidings looks for
+the words, and a small neural network looks for stories on the same subject in
+other words. It reads English. If a word has two meanings, open **Which
+meaning?** and add a word or two, such as “buildings” for “architecture”. Then
+only stories close to those words count. Topics that keep coming up in what you
+open or save can add a few more stories, and you can save the ones you want to
+keep under **Topics from your reading**. The SSH reader still lists **Interest
+matches**, which go by words alone.
+
+**Less like this** takes a story off this list. Up to ten others much like it go
+too, and ones that are a bit like it come lower. Only this list changes: your
+other pages, what is unread and the sources you follow stay the same. You can
+also leave out a whole source. **Undo** is right there, and your choices stay on
+a page of their own where you can undo any of them. **Skip** leaves out just the one story. All of it is private to you.
+
+Under the same list, add a **Muted topic** such as “sports” to hide
 matching stories and their known versions from your reading shelves. Mutes
 check words or phrases in publisher topics, headlines and the section names in
 a story's link, so muting “sports” also hides a story filed under

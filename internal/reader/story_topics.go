@@ -266,6 +266,6 @@ func (a *App) changeMutedTopic(remove bool) http.HandlerFunc {
 			a.fail(w, r, err)
 			return
 		}
-		http.Redirect(w, r, cmp.Or(readingReturn(r), "/?view=interests#muted-topics"), http.StatusSeeOther)
+		http.Redirect(w, r, cmp.Or(readingReturn(r), lookPath+"#muted-topics"), http.StatusSeeOther)
 	}
 }

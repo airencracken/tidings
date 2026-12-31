@@ -11,7 +11,7 @@ import (
 func TestShelfMenuNamesTheOpenShelf(t *testing.T) {
 	h := webHarness(t)
 	links := regexp.MustCompile(`<a href="([^"]+)"`)
-	for path, want := range map[string]string{"/": "Unread stories", "/?view=all": "All stories", "/?view=saved": "Saved for later", "/?view=skipped": "Skipped stories", "/?view=interests": "Interest matches"} {
+	for path, want := range map[string]string{"/": "Unread stories", "/?view=all": "All stories", "/?view=saved": "Saved for later", "/?view=skipped": "Skipped stories", lookPath: "Worth a look"} {
 		body := h.request(2, "GET", path, nil).Body.String()
 		if !strings.Contains(body, "<summary><span>Shelf</span> "+want+"</summary>") {
 			t.Errorf("%s: the folded shelves do not say %q", path, want)

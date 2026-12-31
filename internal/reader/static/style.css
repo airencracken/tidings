@@ -802,3 +802,23 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .news-name-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 14px; }
 .name-bars { fill: var(--green); stroke: none; }
 .name-bars path { stroke: var(--line); }
+
+/* Worth a look */
+.look-stories, .look-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.look-story { padding: 20px 22px; min-width: 0; }
+.look-story h2 { margin: 0 0 8px; font-size: 1.2rem; overflow-wrap: anywhere; }
+.look-story .excerpt { overflow-wrap: anywhere; }
+.look-story .story-meta { margin-bottom: 8px; }
+.look-new { border: 1px dashed var(--muted); border-radius: 3px; padding: 1px 7px; }
+.look-actions { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 12px; }
+.look-actions form { margin: 0; }
+.look-actions .text-button { min-height: 32px; font-size: 14px; color: var(--green); }
+.look-versions { margin-top: 8px; font-size: 14px; }
+.look-did { padding: 16px 20px; margin-bottom: 16px; overflow-wrap: anywhere; }
+.look-did p { margin: 0; }
+.look-end { margin: 20px 0 28px; }
+#saved-interests + #muted-topics { margin-top: 14px; }
+.look-choices li { display: flex; gap: 6px 16px; justify-content: space-between; align-items: start; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.look-choices div { min-width: 0; overflow-wrap: anywhere; }
+.look-choices form { margin: 0; }
+.interest-about { margin: 2px 0 10px; font-size: 14px; }

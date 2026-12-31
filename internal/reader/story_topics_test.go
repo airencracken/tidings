@@ -164,14 +164,14 @@ func TestMutedTopicsHTTPContractAndShelfIsolation(t *testing.T) {
 	}
 	for _, topic := range []string{"Sports", "#SPORTS"} {
 		w := h.request(2, http.MethodPost, "/interests/mute", url.Values{"topic": {topic}})
-		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/?view=interests#muted-topics" {
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != lookPath+"#muted-topics" {
 			t.Fatalf("unexpected mute response: %d %s", w.Code, w.Body.String())
 		}
 	}
 	if mutes, err := h.store.mutedTopics(t.Context(), 2); err != nil || !slices.Equal(mutes, []string{"Sports"}) {
 		t.Fatalf("case and hashtag variants should deduplicate: %v %v", mutes, err)
 	}
-	page := h.request(2, http.MethodGet, "/?view=interests", nil).Body.String()
+	page := h.request(2, http.MethodGet, lookPath, nil).Body.String()
 	if !strings.Contains(page, "Unmute Sports") || strings.Contains(page, story.Title) || strings.Contains(page, "new venue") {
 		t.Fatal("interest shelf did not honor or display the mute")
 	}

@@ -99,7 +99,7 @@ func TestStoryGroupsOnShelvesAndReadingActions(t *testing.T) {
 	if err := s.saveInterest(t.Context(), 2, "electric ferry"); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/", "/?view=all", "/?view=interests"} {
+	for _, path := range []string{"/", "/?view=all"} {
 		response := h.request(2, "GET", path, nil)
 		body := response.Body.String()
 		if response.Code != http.StatusOK || strings.Count(body, `class="story-row `) != 2 ||
@@ -107,6 +107,9 @@ func TestStoryGroupsOnShelvesAndReadingActions(t *testing.T) {
 			!strings.Contains(body, `aria-label="Other coverage of this story"`) || !strings.Contains(body, fmt.Sprintf(`href="/story/%d?return_to=`, oldID)) || !strings.Contains(body, ferryHeadline+"</a>") {
 			t.Fatalf("%s did not present two source-scoped cards with the older version attached (status %d)", path, response.Code)
 		}
+	}
+	if body := h.request(2, "GET", lookPath, nil).Body.String(); strings.Count(body, `class="paper look-story"`) != 1 || strings.Count(body, "1 other version<") != 1 {
+		t.Fatal("Worth a look showed the same news twice")
 	}
 	if response := h.request(2, "GET", fmt.Sprintf("/story/%d", oldID), nil); response.Code != http.StatusOK ||
 		!strings.Contains(response.Body.String(), ferryHeadline) || !strings.Contains(response.Body.String(), first.URL) {

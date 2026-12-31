@@ -1,0 +1,66 @@
+{{define "look"}}
+{{$v := .Look}}
+<div class="page-heading">
+  <div><h1>Worth a look</h1><p class="lede">Up to 12 stories: some about your interests from sources you follow, and some from places you don’t.</p></div>
+</div>
+<div class="reading-grid"><aside class="shelves"><p class="eyebrow">Your shelves</p>{{template "shelf-links" .}}</aside><details class="shelf-menu"><summary><span>Shelf</span> Worth a look</summary><div class="shelves">{{template "shelf-links" .}}</div></details>
+<section class="reading-column" aria-label="Stories">
+{{with $v.Did}}
+<div class="paper look-did" role="status">
+  {{if eq .Kind "source"}}<p>Nothing from {{.Source}} will be on this page. You still follow it if you did before.</p>
+  {{else if eq .Kind "skip"}}<p>“{{.Title}}” won’t be on this page again.</p>
+  {{else}}<p>“{{.Title}}” is off this page{{if .LeftOut}}, and so {{if eq .LeftOut 1}}is one story{{else}}are {{.LeftOut}} stories{{end}} much like it{{end}}.{{if .Lower}} Others that are a bit like it come lower.{{end}} Your other pages stay as they are.</p>{{end}}
+  <div class="look-actions">
+    <form method="post" action="/worth-a-look/choices/{{.ID}}/undo"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="button secondary small">Undo</button></form>
+    {{if and (eq .Kind "less") .SrcKey}}<form method="post" action="/worth-a-look/choices"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="kind" value="source"><input type="hidden" name="source_key" value="{{.SrcKey}}"><input type="hidden" name="source" value="{{.Source}}"><button class="text-button">Nothing from {{.Source}} here</button></form>{{end}}
+  </div>
+</div>
+{{end}}
+{{if not (or $v.Interests $v.Stories)}}{{template "reading-interests" .}}{{end}}
+{{if $v.Stories}}
+<ul class="look-stories">
+{{range $v.Stories}}
+<li class="paper look-story" data-story tabindex="-1">
+  <div class="story-meta">{{if .ID}}<a href="/source/{{.FeedID}}">{{.Source}}</a>{{else}}<strong>{{.Source}}</strong><span class="look-new">You don’t follow this source</span>{{end}}{{if .From}}<span>From {{.From}}</span>{{end}}<time datetime="{{isoDate .Published}}">{{date .Published}}</time></div>
+  <h2>{{if .ID}}<a data-story-open href="{{storyLocation .ID "" "/worth-a-look"}}">{{.Title}}</a>{{else}}<a data-story-open href="{{cleanLink .URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a>{{end}}</h2>
+  {{with excerpt .Body}}<p class="excerpt">{{.}}</p>{{end}}
+  <small class="recommendation-reason">{{.RecommendationReason}}</small>
+  {{if .OtherVersions}}<details class="look-versions"><summary>{{plural (len .OtherVersions) "other version" "other versions"}}</summary><ul>{{range .OtherVersions}}<li><a href="{{storyLocation .ID "" "/worth-a-look"}}">{{.Title}}</a> <small>{{.Source}}</small></li>{{end}}</ul></details>{{end}}
+  <div class="look-actions">
+    {{if .ID}}
+    <form method="post" action="/story/{{.ID}}/state"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="return_to" value="/worth-a-look"><input type="hidden" name="field" value="saved"><input type="hidden" name="value" value="true"><button class="text-button">Save for later <span class="sr-only">{{.Title}}</span></button></form>
+    <form method="post" action="/story/{{.ID}}/state"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="return_to" value="/worth-a-look"><input type="hidden" name="field" value="skipped"><input type="hidden" name="value" value="true"><button class="text-button">Skip <span class="sr-only">{{.Title}}</span></button></form>
+    <form method="post" action="/worth-a-look/choices"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="kind" value="less"><input type="hidden" name="entry" value="{{.ID}}"><button class="text-button">Less like this <span class="sr-only">{{.Title}}</span></button></form>
+    {{else}}
+    <form method="post" action="{{if .Site}}/discover/compare{{else}}/discover/follow{{end}}"><input type="hidden" name="csrf" value="{{$.CSRF}}">{{if .Site}}<input type="hidden" name="website" value="1">{{end}}<input type="hidden" name="pick" value="{{.Follow}}"><button class="button secondary small">Follow this source <span class="sr-only">{{.Source}}</span></button></form>
+    <form method="post" action="/save"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="url" value="{{.URL}}"><input type="hidden" name="title" value="{{.Title}}"><input type="hidden" name="title_for" value="{{.URL}}"><button class="text-button">Save for later <span class="sr-only">{{.Title}}</span></button></form>
+    {{template "look-choice" (lookChoiceForm $.CSRF "skip" .)}}
+    {{template "look-choice" (lookChoiceForm $.CSRF "less" .)}}
+    {{end}}
+  </div>
+</li>
+{{end}}
+</ul>
+<p class="field-help look-end">That’s all of them.{{if $v.LeftOut}} Your <a href="/worth-a-look/choices">choices</a> leave some stories out.{{end}} To look for sources yourself, go to <a href="/discover">Discover</a>.</p>
+{{else}}
+<div class="paper empty-state"><h2>Nothing to show yet</h2>
+<p>{{if $v.Interests}}No recent story fits your interests.{{else}}Add an interest or two to get stories about them. Following a few sources helps too, because Tidings can then look for places close to them.{{end}}{{if $v.LeftOut}} Your <a href="/worth-a-look/choices">choices</a> also leave some out.{{end}}</p>
+<p><a href="/discover">Discover sources</a></p></div>
+{{end}}
+{{if or $v.Interests $v.Stories}}{{template "reading-interests" .}}{{end}}
+</section></div>
+{{end}}
+
+{{define "look-choice"}}<form method="post" action="/worth-a-look/choices"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="url" value="{{.Story.URL}}"><input type="hidden" name="title" value="{{.Story.Title}}"><input type="hidden" name="source" value="{{.Story.Source}}"><input type="hidden" name="source_key" value="{{.Story.SourceKey}}"><button class="text-button">{{if eq .Kind "skip"}}Skip{{else}}Less like this{{end}} <span class="sr-only">{{.Story.Title}}</span></button></form>{{end}}
+
+{{define "look-choices"}}
+<section class="paper narrow">
+<p><a href="/worth-a-look">Back to Worth a look</a></p>
+<h1>Your choices for Worth a look</h1>
+<p>Only you can see these. They only change <a href="/worth-a-look">Worth a look</a>, and not what is unread, skipped or followed.</p>
+{{if .Look.Choices}}
+<ul class="look-choices">{{range .Look.Choices}}<li><div><strong>{{if eq .Kind "source"}}Nothing from {{.Source}}{{else if eq .Kind "less"}}Less like “{{.Title}}”{{else}}Not “{{.Title}}”{{end}}</strong> <span class="field-help">{{if ne .Kind "source"}}{{with .Source}}{{.}} · {{end}}{{end}}{{date .Created}}</span></div>
+<form method="post" action="/worth-a-look/choices/{{.ID}}/undo"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="from" value="choices"><button class="text-button">Undo <span class="sr-only">{{if eq .Kind "source"}}{{.Source}}{{else}}{{.Title}}{{end}}</span></button></form></li>{{end}}</ul>
+{{else}}<p class="field-help">None yet. Choose <strong>Less like this</strong> under a story to make one.</p>{{end}}
+</section>
+{{end}}

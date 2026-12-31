@@ -264,7 +264,7 @@ func (a *App) profileSource(ctx context.Context, url string, now time.Time) (boo
 // followedStories are the newest stories of a directory source someone on
 // this server follows, leaving out any member's private imports.
 func (s *Store) followedStories(ctx context.Context, url string) ([]Entry, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT e.key,e.title,substr(e.body,1,?),e.published FROM entries e JOIN feeds f ON f.id=e.feed_id
+	rows, err := s.DB.QueryContext(ctx, `SELECT e.key,e.title,substr(e.body,1,?),e.published,e.url FROM entries e JOIN feeds f ON f.id=e.feed_id
  WHERE f.url=? AND e.import_owner IS NULL AND EXISTS(SELECT 1 FROM subscriptions s WHERE s.feed_id=f.id)
  ORDER BY e.published DESC,e.id DESC LIMIT ?`, profileBody*2, url, profileKept)
 	if err != nil {
@@ -274,7 +274,7 @@ func (s *Store) followedStories(ctx context.Context, url string) ([]Entry, error
 	var entries []Entry
 	for rows.Next() {
 		var e Entry
-		if err := rows.Scan(&e.Key, &e.Title, &e.Body, &e.Published); err != nil {
+		if err := rows.Scan(&e.Key, &e.Title, &e.Body, &e.Published, &e.URL); err != nil {
 			return nil, err
 		}
 		entries = append(entries, e)
@@ -296,9 +296,9 @@ func (s *Store) saveProfileStories(ctx context.Context, url string, entries []En
 		if key == "" || title == "" || e.Published > now.Add(24*time.Hour).Unix() {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO catalog_profile_stories(url,key,title,body,published) VALUES(?,?,?,?,?)
- ON CONFLICT(url,key) DO UPDATE SET title=excluded.title,body=excluded.body,published=excluded.published`,
-			url, truncateRunes(key, 512), title, truncateRunes(plainText(e.Body, profileBody), profileBody), e.Published); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO catalog_profile_stories(url,key,title,body,published,link) VALUES(?,?,?,?,?,?)
+ ON CONFLICT(url,key) DO UPDATE SET title=excluded.title,body=excluded.body,published=excluded.published,link=excluded.link`,
+			url, truncateRunes(key, 512), title, truncateRunes(plainText(e.Body, profileBody), profileBody), e.Published, storyLink(e.URL)); err != nil {
 			return err
 		}
 	}
@@ -337,6 +337,15 @@ func (s *Store) saveProfileStories(ctx context.Context, url string, entries []En
 		return err
 	}
 	return tx.Commit()
+}
+
+// storyLink is a story's address if a member can open it.
+func storyLink(raw string) string {
+	address, err := WebURL(raw)
+	if err != nil {
+		return ""
+	}
+	return address
 }
 
 func truncateRunes(s string, limit int) string {

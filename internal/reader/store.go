@@ -113,7 +113,10 @@ var migrationV35 string
 //go:embed migration_v36.sql
 var migrationV36 string
 
-const currentSchema = 36
+//go:embed migration_v37.sql
+var migrationV37 string
+
+const currentSchema = 37
 
 type addedColumn struct{ name, definition string }
 
@@ -188,6 +191,16 @@ var readingDashboardColumns = []addedColumn{
 // the owner turns it off.
 var catalogRefreshColumns = []addedColumn{
 	{"catalog_refresh", "INTEGER NOT NULL DEFAULT 1 CHECK(catalog_refresh IN(0,1))"},
+}
+
+// lookStoryColumns adds the links of the stories the directory check keeps.
+var lookStoryColumns = []addedColumn{
+	{"link", "TEXT NOT NULL DEFAULT '' CHECK(length(link)<=2048)"},
+}
+
+// interestColumns adds what a member means by an interest.
+var interestColumns = []addedColumn{
+	{"about", "TEXT NOT NULL DEFAULT '' CHECK(length(about)<=60)"},
 }
 
 var readingOptionColumns = []addedColumn{
@@ -543,6 +556,20 @@ END;`)
 	// Names in headlines now help group stories, so look at recent ones again.
 	if err == nil && version < 36 && version >= 28 {
 		err = regroupRecentStories(context.Background(), tx)
+	}
+	// Schema 37 adds Worth a look. Directory feeds that have not changed would
+	// never send their links, so ask for all of them again at the next check.
+	if err == nil && version < 37 {
+		err = addMissingColumns(tx, "catalog_profile_stories", lookStoryColumns)
+	}
+	if err == nil && version < 37 {
+		err = addMissingColumns(tx, "saved_interests", interestColumns)
+	}
+	if err == nil && version < 37 {
+		_, err = tx.Exec(migrationV37)
+	}
+	if err == nil && version < 37 {
+		_, err = tx.Exec("UPDATE catalog_profiles SET etag='',modified='' WHERE etag<>'' OR modified<>''")
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

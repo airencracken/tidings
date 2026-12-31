@@ -122,7 +122,7 @@
 {{define "reading-interests"}}
 <section class="paper" id="saved-interests">
   <h2>Saved interests</h2>
-  <p>Tidings matches recent stories by topic, headline, and text. It also learns from topics you open or save repeatedly. Add an interest to match stories and <a href="/sources?catalog=1#suggested-sources">suggested sources</a>.</p>
+  <p>Worth a look finds stories about these, even when they use other words. They also help suggest <a href="/sources?catalog=1#suggested-sources">sources</a>.</p>
   <form method="post" action="/sources/search/save" class="catalog-filters">
     {{template "interest-form-context" .}}
     <input type="hidden" name="from" value="interests">
@@ -130,16 +130,24 @@
     <input id="reading-interest" name="interest" maxlength="200" required placeholder="e.g. ham radio">
     <button>Add interest</button>
   </form>
-  {{if .SavedInterests}}<ul>
-    {{range .SavedInterests}}<li><form method="post" action="/sources/search/remove" class="catalog-filters">
+  {{if .Look.Interests}}<ul>
+    {{range .Look.Interests}}<li><form method="post" action="/sources/search/remove" class="catalog-filters">
       {{template "interest-form-context" $}}
       <input type="hidden" name="from" value="interests">
-      <input type="hidden" name="interest" value="{{.}}">
-      <span class="saved-interest-name">{{.}}</span>
-      <a href="/discover?q={{urlquery .}}">Find in directory</a>
-      {{if $.InterestSearchEnabled}}{{if gt (len $.InterestProviders) 1}}{{template "interest-provider-picker" $}}{{end}}<button class="text-button" formaction="/sources/search" aria-label="Find feeds for {{.}}">Find feeds</button>{{end}}
-      <button class="text-button" aria-label="Remove {{.}}">Remove</button>
-    </form></li>{{end}}
+      <input type="hidden" name="interest" value="{{.Phrase}}">
+      <span class="saved-interest-name">{{.Phrase}}{{with .About}} <small>({{.}})</small>{{end}}</span>
+      <a href="/discover?q={{urlquery .Phrase}}">Find in directory</a>
+      {{if $.InterestSearchEnabled}}{{if gt (len $.InterestProviders) 1}}{{template "interest-provider-picker" $}}{{end}}<button class="text-button" formaction="/sources/search" aria-label="Find feeds for {{.Phrase}}">Find feeds</button>{{end}}
+      <button class="text-button" aria-label="Remove {{.Phrase}}">Remove</button>
+    </form>
+    <details class="interest-about"><summary>Which meaning<span class="sr-only"> of {{.Phrase}}</span>?</summary>
+      <form method="post" action="/interests/about" class="catalog-filters">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <input type="hidden" name="interest" value="{{.Phrase}}">
+        <label>If the word has two meanings, add one or two that say which <input name="about" value="{{.About}}" maxlength="60" placeholder="e.g. buildings"></label>
+        <button class="button secondary small">Save</button>
+      </form>
+    </details></li>{{end}}
   </ul>{{end}}
   {{if .LearnedTopics}}
   <details class="learned-topics">

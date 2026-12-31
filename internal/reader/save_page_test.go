@@ -120,7 +120,7 @@ func TestSavePageOpensTheStory(t *testing.T) {
 	if !strings.Contains(shelf, "Pruning a pear tree") || strings.Contains(shelf, "/source/") || !strings.Contains(shelf, `href="/save"`) {
 		t.Error("Saved shelf lacks the page or the way to save another")
 	}
-	for _, view := range []string{"/", "/?view=all", "/?view=group", "/?view=interests", "/radar"} {
+	for _, view := range []string{"/", "/?view=all", "/?view=group", lookPath, "/radar"} {
 		if strings.Contains(h.request(2, "GET", view, nil).Body.String(), "Pruning a pear tree") {
 			t.Errorf("the page also appeared on %s", view)
 		}

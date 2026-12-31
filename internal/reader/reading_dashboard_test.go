@@ -782,7 +782,7 @@ func TestReadingPageAdversarialInput(t *testing.T) {
 	if got.Code != http.StatusSeeOther || got.Header().Get("Location") != "/reading?days=7" {
 		t.Fatal("saving an interest did not return to the chosen window", got.Header().Get("Location"))
 	}
-	if got := h.request(2, "POST", "/interests/unmute", url.Values{"topic": {"Gardening"}}); got.Header().Get("Location") != "/?view=interests#muted-topics" {
+	if got := h.request(2, "POST", "/interests/unmute", url.Values{"topic": {"Gardening"}}); got.Header().Get("Location") != lookPath+"#muted-topics" {
 		t.Fatal("forms from elsewhere changed where they return", got.Header().Get("Location"))
 	}
 }

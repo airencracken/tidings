@@ -30,14 +30,14 @@ func TestLearnedPhraseAndPin(t *testing.T) {
 	}
 	recommendationStory(t, h.store, f.ID, 0, "Landscape photography in winter", now)
 	recommendationStory(t, h.store, f.ID, 0, "A political landscape changes", now)
-	interest := func(uid int64) string { return h.request(uid, "GET", "/?view=interests", nil).Body.String() }
+	interest := func(uid int64) string { return h.request(uid, "GET", lookPath, nil).Body.String() }
 	before := interest(2)
 	if !strings.Contains(before, "Save landscape photography") || !strings.Contains(before, "Landscape photography in winter") || strings.Contains(before, "A political landscape changes") || strings.Contains(interest(3), "landscape photography") {
 		t.Fatal("wrong learned phrase or visibility")
 	}
 	saved := h.request(2, "POST", "/sources/search/save", url.Values{"interest": {"landscape photography"}, "from": {"interests"}})
 	after := interest(2)
-	if saved.Code != 303 || strings.Contains(after, "Save landscape photography") || !strings.Contains(after, "Remove landscape photography") || !strings.Contains(after, "Matches “landscape photography” in the headline") {
+	if saved.Code != 303 || strings.Contains(after, "Save landscape photography") || !strings.Contains(after, "Remove landscape photography") || !strings.Contains(after, "Mentions “landscape photography” in the headline") {
 		t.Fatal("saving did not promote the learned phrase")
 	}
 }

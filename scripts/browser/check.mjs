@@ -455,7 +455,8 @@ db.commit()
 
   // Topic mutes apply to shelves while the source and direct search stay available.
   await page.setViewportSize({width:390,height:850});
-  await page.goto(origin+'/?view=interests');
+  await page.goto(origin+'/?view=interests#muted-topics'); // the old address
+  assert.equal(new URL(page.url()).pathname,'/worth-a-look');
   await page.getByLabel('Topic',{exact:true}).fill('test story');
   await act(page.getByRole('button',{name:'Mute topic',exact:true}), 'click');
   assert.ok(await page.getByRole('button',{name:'Unmute test story',exact:true}).isVisible());
@@ -464,7 +465,7 @@ db.commit()
   assert.equal(await page.locator('.story-row').count(),0);
   await page.goto(origin+'/?view=search&q=test+story+00');
   assert.equal(await page.locator('.story-row').count(),1);
-  await page.goto(origin+'/?view=interests');
+  await page.goto(origin+'/worth-a-look');
   await act(page.getByRole('button',{name:'Unmute test story',exact:true}), 'click');
   await page.goto(origin+'/?view=unread&feed=1');
   assert.equal(await page.locator('.story-row').count(),30);
@@ -546,18 +547,40 @@ db.commit()
   assert.ok(await page.locator('.catalog-card').count()>0);
   assert.equal(await page.getByRole('heading',{name:'Simon Willison',exact:true}).count(),0);
   await page.goto(origin+'/');
-  await act(page.getByRole('link',{name:'Interest matches',exact:true}), 'click');
+  await act(page.getByRole('link',{name:'Worth a look',exact:true}), 'click');
   assert.equal(await page.locator('.recommendation-reason').count(),0);
   await page.goto(origin+'/story/2');
-  await page.goto(origin+'/?view=interests');
-  assert.match(await page.locator('.recommendation-reason').first().innerText(), /stories you read about/);
+  await page.goto(origin+'/worth-a-look');
+  assert.match(await page.locator('.recommendation-reason').first().innerText(), /like stories you opened or saved/);
   await page.getByLabel('Interest',{exact:true}).fill('understanding our tools');
   await act(page.getByRole('button',{name:'Add interest',exact:true}), 'click');
-  assert.equal(await page.getByRole('heading',{name:'Interest matches',exact:true}).count(),1);
-  assert.ok((await page.locator('.recommendation-reason').first().innerText()).includes('Matches'));
-  assert.equal(await page.locator('.end-note,.shelf-note').count(),0);
-  assert.equal(await page.locator('.story-row').count(),12);
+  assert.equal(new URL(page.url()).hash,'#saved-interests');
+  assert.equal(await page.getByRole('heading',{name:'Worth a look',exact:true}).count(),1);
+  assert.match(await page.locator('.recommendation-reason').first().innerText(), /Mentions “understanding our tools”/);
+  const worthALook = await page.locator('.look-story').count();
+  assert.ok(worthALook > 0 && worthALook <= 12);
   assert.equal(await page.getByRole('link',{name:'Next page',exact:true}).count(),0);
+  // Less like this says what it did, can be undone, and marks nothing read.
+  const unreadStories = async () => { await page.goto(origin+'/?view=unread&feed=1'); return page.locator('.story-row').count(); };
+  const unreadBefore = await unreadStories();
+  for (const width of [375,1280]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto(origin+'/worth-a-look');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+    const turnedDown = await page.locator('.look-story h2 a').first().innerText();
+    await act(page.getByRole('button',{name:'Less like this '+turnedDown,exact:true}), 'click');
+    assert.ok((await page.locator('.look-did').innerText()).includes(turnedDown));
+    assert.equal(await page.locator('.look-story h2 a').filter({hasText:turnedDown}).count(),0);
+    await page.goto(origin+'/worth-a-look/choices');
+    assert.equal(await page.locator('.look-choices li').count(),1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+    await act(page.getByRole('button',{name:'Undo '+turnedDown,exact:true}), 'click');
+    assert.equal(await page.locator('.look-choices li').count(),0);
+    await page.goto(origin+'/worth-a-look');
+    assert.equal(await page.locator('.look-story').count(),worthALook);
+  }
+  assert.equal(await unreadStories(),unreadBefore);
+  await page.setViewportSize({width:1440,height:1000});
   await page.goto(origin+'/?view=all&feed=1');
   const shelfStories = page.locator('.story-row h2 a');
   const firstShelfStory = await shelfStories.first().getAttribute('href');
