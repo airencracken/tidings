@@ -461,6 +461,15 @@ db.commit()
   await act(page.getByRole('button',{name:'Mute topic',exact:true}), 'click');
   assert.ok(await page.getByRole('button',{name:'Unmute test story',exact:true}).isVisible());
   assert.ok(await page.locator('#muted-topics').evaluate(section=>section.scrollWidth<=section.clientWidth));
+  // Hiding stories that seem to be about it is off until someone asks.
+  assert.equal(await page.getByRole('button',{name:/^Only hide stories that name/}).count(),0);
+  await act(page.getByRole('button',{name:'Also hide stories that seem to be about test story',exact:true}), 'click');
+  assert.ok(await page.getByRole('button',{name:'Only hide stories that name test story',exact:true}).isVisible());
+  assert.ok(await page.locator('#muted-topics').evaluate(section=>section.scrollWidth<=section.clientWidth));
+  await page.getByRole('link',{name:'look over what it hid'}).click();
+  assert.equal(new URL(page.url()).pathname,'/interests/hidden');
+  assert.ok(await page.getByRole('heading',{name:'Stories hidden by topic',exact:true}).isVisible());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.goto(origin+'/?view=unread&feed=1');
   assert.equal(await page.locator('.story-row').count(),0);
   await page.goto(origin+'/?view=search&q=test+story+00');

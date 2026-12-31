@@ -11,6 +11,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"unicode"
@@ -26,15 +27,25 @@ const (
 	entryTopics = `coalesce((SELECT labels FROM story_topics WHERE entry_id=e.id),(SELECT labels FROM guessed_topics WHERE entry_id=e.id),'[]')`
 )
 
-var storyMuted = `(EXISTS (SELECT 1 FROM source_mutes rule WHERE rule.user_id=? AND rule.feed_id=e.feed_id
+// storyMuted says whether a member muted story e. It binds them five times.
+var storyMuted = storyMutedBy(` OR (`+seemsMuted("e")+` AND `+notSpared+`)`, ` OR (`+seemsMuted("peer")+` AND `+notSpared+`)`)
+
+// storyNamedMuted leaves out the stories that only seem to be about a muted
+// topic.
+var storyNamedMuted = storyMutedBy("", "")
+
+func storyMutedBy(own, peer string) string {
+	return `(EXISTS (SELECT 1 FROM source_mutes rule WHERE rule.user_id=? AND rule.feed_id=e.feed_id
   AND tidings_story_muted(e.title,json_array(e.body),rule.phrases)) OR (SELECT CASE WHEN m.topics='[]' THEN 0 ELSE
-  tidings_topic_muted(e.title,` + mutingTopics("e") + `,e.url,m.topics)
+  tidings_topic_muted(e.title,` + mutingTopics("e") + `,e.url,m.topics)` + own + `
   OR EXISTS (
     SELECT 1 FROM entries peer LEFT JOIN states marker ON marker.entry_id=peer.id AND marker.user_id=?
     WHERE peer.id<>e.id AND peer.id IN (` + relatedStoryIDs + `) AND ` + visibleStoryPeer + `
       AND NOT ` + splitFrom("m.uid", "e.id,peer.id") + `
-      AND tidings_topic_muted(peer.title,` + mutingTopics("peer") + `,peer.url,m.topics)
-  ) END FROM (SELECT json_group_array(topic) AS topics,max(user_id) AS uid FROM muted_topics WHERE user_id=?) m))`
+      AND (tidings_topic_muted(peer.title,` + mutingTopics("peer") + `,peer.url,m.topics)` + peer + `)
+  ) END FROM (SELECT json_group_array(form.value) AS topics,max(t.user_id) AS uid
+    FROM muted_topics t,json_each(json_insert(t.also,'$[#]',t.topic)) form WHERE t.user_id=?) m))`
+}
 
 func publisherTopics(item xmlEntry) []string {
 	var topics []string
@@ -133,8 +144,18 @@ func init() {
 // publisher's topics, the headline and the sections of the story's link, so
 // muting "sports" hides a story filed under bbc.co.uk/sport/cricket or
 // labeled "Sport" even when the headline never says so. Words match by
-// stem, so "sports" also matches "sport".
+// stem, so "sports" also matches "sport". A mute marked with exactCase is an
+// abbreviation, which has to be in capitals.
 func topicMuted(title string, topics []string, link string, mutes []string) bool {
+	words := make([]string, 0, len(mutes))
+	for _, mute := range mutes {
+		short, exact := strings.CutPrefix(mute, exactCase)
+		if !exact {
+			words = append(words, mute)
+		} else if inCapitals(title, short) || slices.ContainsFunc(topics, func(label string) bool { return inCapitals(label, short) }) {
+			return true
+		}
+	}
 	fields := make([]string, 0, len(topics)+2)
 	for _, label := range topics {
 		fields = append(fields, " "+stemmedWords(interestWords(label))+" ")
@@ -143,7 +164,7 @@ func topicMuted(title string, topics []string, link string, mutes []string) bool
 	if sections := linkSections(link); sections != "" {
 		fields = append(fields, " "+stemmedWords(sections)+" ")
 	}
-	for _, mute := range readingInterests(mutes) {
+	for _, mute := range readingInterests(words) {
 		if !mute.Unspaced {
 			mute.Words = stemmedWords(mute.Words)
 		}
@@ -196,23 +217,6 @@ func linkSections(link string) string {
 	return strings.Join(sections, " ")
 }
 
-func (s *Store) mutedTopics(ctx context.Context, uid int64) ([]string, error) {
-	rows, err := s.DB.QueryContext(ctx, "SELECT phrase FROM muted_topics WHERE user_id=? ORDER BY topic", uid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var topics []string
-	for rows.Next() {
-		var topic string
-		if err := rows.Scan(&topic); err != nil {
-			return nil, err
-		}
-		topics = append(topics, topic)
-	}
-	return topics, rows.Err()
-}
-
 var errMutedTopicLimit = errors.New("You can mute up to 50 topics")
 
 func (s *Store) muteTopic(ctx context.Context, uid int64, words, phrase string) error {
@@ -232,7 +236,11 @@ func (s *Store) muteTopic(ctx context.Context, uid int64, words, phrase string) 
 	if count >= maxSavedInterests {
 		return errMutedTopicLimit
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO muted_topics(user_id,topic,phrase) VALUES(?,?,?)", uid, words, phrase); err != nil {
+	known, err := knownAbbreviations(ctx, tx, uid)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO muted_topics(user_id,topic,phrase,also) VALUES(?,?,?,?)", uid, words, phrase, formsJSON(known, words)); err != nil {
 		return err
 	}
 	return tx.Commit()

@@ -7,6 +7,7 @@ package reader
 import (
 	"cmp"
 	"context"
+	"errors"
 	"hash/fnv"
 	"slices"
 	"strconv"
@@ -46,7 +47,7 @@ func (a *App) PreviewListed(ctx context.Context, address string, stories []Entry
 // background.
 func (a *App) PreviewReady(ctx context.Context, now time.Time) error {
 	a.forgetProfiles()
-	return a.readSenses(ctx, now)
+	return errors.Join(a.readSenses(ctx, now), a.learnMutes(ctx, now))
 }
 
 // PreviewSet picks stories to judge for a member, in an order that gives away

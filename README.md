@@ -236,6 +236,20 @@ section and the headline uses different wording, you can mute a more specific
 phrase. Search, Saved, and direct story links remain available. Mutes are
 private to your account and leave your subscriptions and reading state intact.
 
+Tidings learns abbreviations from your own sources. When at least two of them
+spell one out, as in “electric vehicle (EV)”, an interest or a muted topic
+matches both forms. The short form has to be in capitals, so “WHO” is not “who”.
+If your sources give one two meanings, Tidings leaves it alone.
+
+For a story that never names a muted topic up front, choose **Also hide stories
+that seem to be about this** next to the topic. It is off until you do. Tidings
+looks at your stories that name the topic, learns which words go with it, and
+hides other stories that use at least three of them. It needs ten stories that
+name the topic first, and says so when there are too few. It will get some wrong,
+more so for a broad topic. The page of hidden stories shows the words that gave
+each one away, and **Bring back** returns a story for good. Stories you saved are
+never hidden this way, and Search still finds everything.
+
 Your saved interests also match the directory sources on **Discover**.
 If a search provider is configured, use Find feeds on an interest to look for
 more sources.

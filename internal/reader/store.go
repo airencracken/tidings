@@ -118,7 +118,10 @@ var migrationV36 string
 //go:embed migration_v37.sql
 var migrationV37 string
 
-const currentSchema = 37
+//go:embed migration_v38.sql
+var migrationV38 string
+
+const currentSchema = 38
 
 type addedColumn struct{ name, definition string }
 
@@ -203,6 +206,18 @@ var lookStoryColumns = []addedColumn{
 // interestColumns adds what a member means by an interest.
 var interestColumns = []addedColumn{
 	{"about", "TEXT NOT NULL DEFAULT '' CHECK(length(about)<=60)"},
+}
+
+// muteColumns are the muted_topics columns schema 38 adds. also holds the short
+// and full forms of the topic. guess is the member's switch for hiding stories
+// that seem to be about it, words what gives those away, named how many
+// headlines named the topic when that was learned, and learned when.
+var muteColumns = []addedColumn{
+	{"also", "TEXT NOT NULL DEFAULT '[]' CHECK(length(also)<=2048 AND json_valid(also) AND json_type(also)='array')"},
+	{"guess", "INTEGER NOT NULL DEFAULT 0 CHECK(guess IN(0,1))"},
+	{"words", "TEXT NOT NULL DEFAULT '[]' CHECK(length(words)<=20480 AND json_valid(words) AND json_type(words)='array')"},
+	{"named", "INTEGER NOT NULL DEFAULT 0 CHECK(named>=0)"},
+	{"learned", "INTEGER NOT NULL DEFAULT 0 CHECK(learned>=0)"},
 }
 
 var readingOptionColumns = []addedColumn{
@@ -614,6 +629,13 @@ END;`)
 	}
 	if err == nil && version < 37 {
 		_, err = tx.Exec("UPDATE catalog_profiles SET etag='',modified='' WHERE etag<>'' OR modified<>''")
+	}
+	// Schema 38 learns abbreviations and what gives a muted topic away.
+	if err == nil && version < 38 {
+		err = addMissingColumns(tx, "muted_topics", muteColumns)
+	}
+	if err == nil && version < 38 {
+		_, err = tx.Exec(migrationV38)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)
@@ -1408,6 +1430,9 @@ func (s *Store) ApplyFetch(ctx context.Context, f Feed, r FetchResult) error {
 			if err = recentStoryGroups(ctx, tx, f.ID); err != nil {
 				return err
 			}
+		}
+		if err := guessNewStories(ctx, tx, f.ID, newStories); err != nil {
+			return err
 		}
 		if err := recordStoryFollowUpdates(ctx, tx, f.ID, newStories, time.Now()); err != nil {
 			return err

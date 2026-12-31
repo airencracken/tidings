@@ -64,3 +64,22 @@
 {{else}}<p class="field-help">None yet. Choose <strong>Less like this</strong> under a story to make one.</p>{{end}}
 </section>
 {{end}}
+{{define "hidden-stories"}}
+<section class="paper narrow">
+<p><a href="/worth-a-look#muted-topics">Back to Muted topics</a></p>
+<h1>Stories hidden by topic</h1>
+<p>These don’t name a topic you muted in their headline or tags, but they use words that often go with it. Only you can see this list. They are still in Search, and stories you saved are never hidden this way.</p>
+{{with .HiddenStories}}
+{{if .Hidden}}
+<ul class="look-choices">{{range .Hidden}}<li><div><strong><a href="/story/{{.ID}}">{{.Title}}</a></strong> <span class="field-help">{{.Source}} · {{date .Published}}</span><p class="field-help">{{.Reason}}</p></div>
+<form method="post" action="/interests/hidden/{{.ID}}/show"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="button secondary small">Bring back <span class="sr-only">{{.Title}}</span></button></form></li>{{end}}</ul>
+{{if .More}}<p class="field-help">These are the latest {{len .Hidden}}. There are more.</p>{{end}}
+{{else}}<p class="field-help">None right now. To hide more, choose <strong>Also hide stories that seem to be about this</strong> next to a <a href="/worth-a-look#muted-topics">muted topic</a>.</p>{{end}}
+{{if .Returned}}
+<h2>Stories you brought back</h2>
+<ul class="look-choices">{{range .Returned}}<li><div><strong><a href="/story/{{.ID}}">{{.Title}}</a></strong> <span class="field-help">{{.Source}} · {{date .Published}}</span></div>
+<form method="post" action="/interests/hidden/{{.ID}}/hide"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="text-button">Hide again <span class="sr-only">{{.Title}}</span></button></form></li>{{end}}</ul>
+{{end}}
+{{end}}
+</section>
+{{end}}

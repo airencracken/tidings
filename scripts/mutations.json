@@ -8622,5 +8622,157 @@
     "after": "\"nas\", \"ops\"",
     "package": "./internal/reader",
     "run": "^TestShortPluralsMeet$"
+  },
+  {
+    "name": "an abbreviation needs two sites",
+    "file": "internal/reader/abbreviations.go",
+    "before": "\tabbreviationSources = 2\n",
+    "after": "\tabbreviationSources = 1\n",
+    "package": "./internal/reader",
+    "run": "^TestAbbreviationsStayWithTheirReaders$"
+  },
+  {
+    "name": "an abbreviation with two meanings says nothing",
+    "file": "internal/reader/abbreviations.go",
+    "before": "&& meanings[n.short] == 1 {",
+    "after": "&& meanings[n.short] >= 1 {",
+    "package": "./internal/reader",
+    "run": "^TestAgreedAbbreviations$"
+  },
+  {
+    "name": "imported stories teach no abbreviations",
+    "file": "internal/reader/abbreviations.go",
+    "before": "WHERE id>? AND import_owner IS NULL AND site=''",
+    "after": "WHERE id>? AND site=''",
+    "package": "./internal/reader",
+    "run": "^TestAbbreviationsStayWithTheirReaders$"
+  },
+  {
+    "name": "abbreviations come from a member's own sources",
+    "file": "internal/reader/abbreviations.go",
+    "before": "WHERE a.feed_id IN (`+followedFeeds+`)`",
+    "after": "WHERE a.feed_id IN (`+followedFeeds+`) OR 1`",
+    "package": "./internal/reader",
+    "run": "^TestAbbreviationsStayWithTheirReaders$"
+  },
+  {
+    "name": "a shouted headline has no abbreviations",
+    "file": "internal/reader/abbreviations.go",
+    "before": "\t\tif loud <= calm {",
+    "after": "\t\tif loud <= calm || loud > 0 {",
+    "package": "./internal/reader",
+    "run": "^TestInCapitals$"
+  },
+  {
+    "name": "abbreviations need whole words",
+    "file": "internal/reader/abbreviations.go",
+    "before": "if start > 0 && !notWord(before) ||",
+    "after": "if start > 0 && notWord(before) && start < 0 ||",
+    "package": "./internal/reader",
+    "run": "^TestInCapitals$"
+  },
+  {
+    "name": "each source keeps a limited number of abbreviations",
+    "file": "internal/reader/abbreviations.go",
+    "before": ") WHERE place>?)`",
+    "after": ") WHERE place>?+100000)`",
+    "package": "./internal/reader",
+    "run": "^TestAbbreviationsAreReadOnceAndKeptWithinLimits$"
+  },
+  {
+    "name": "hiding what seems to be about a topic starts off",
+    "file": "internal/reader/store.go",
+    "before": "INTEGER NOT NULL DEFAULT 0 CHECK(guess IN(0,1))",
+    "after": "INTEGER NOT NULL DEFAULT 1 CHECK(guess IN(0,1))",
+    "package": "./internal/reader",
+    "run": "^TestMuteSchema$"
+  },
+  {
+    "name": "giveaways need enough headlines",
+    "file": "internal/reader/muted_giveaways.go",
+    "before": "\tif named < giveawayNamed {",
+    "after": "\tif named < 1 {",
+    "package": "./internal/reader",
+    "run": "^TestLearnGiveaways$"
+  },
+  {
+    "name": "giveaways need two sources",
+    "file": "internal/reader/muted_giveaways.go",
+    "before": "if u.named < giveawayLeast || !u.more {",
+    "after": "if u.named < giveawayLeast {",
+    "package": "./internal/reader",
+    "run": "^TestGiveawaysNeedEnoughHeadlinesAndTwoSources$"
+  },
+  {
+    "name": "a story needs three giveaways",
+    "file": "internal/reader/muted_giveaways.go",
+    "before": "\tgiveawayWords = 3\n",
+    "after": "\tgiveawayWords = 2\n",
+    "package": "./internal/reader",
+    "run": "^TestGiveawaysHideAStoryEverywhere$"
+  },
+  {
+    "name": "saved stories are never hidden by giveaways",
+    "file": "internal/reader/muted_giveaways.go",
+    "before": "kept.entry_id=e.id AND kept.saved=1)`",
+    "after": "kept.entry_id=e.id AND kept.saved=2)`",
+    "package": "./internal/reader",
+    "run": "^TestGiveawaysHideAStoryEverywhere$"
+  },
+  {
+    "name": "a story brought back stays",
+    "file": "internal/reader/muted_giveaways.go",
+    "before": "back.user_id=m.uid AND back.entry_id=e.id)",
+    "after": "back.user_id=m.uid AND back.entry_id=-e.id)",
+    "package": "./internal/reader",
+    "run": "^TestBringingAStoryBackSticks$"
+  },
+  {
+    "name": "only a member's own hidden stories can be brought back",
+    "file": "internal/reader/muted_giveaways.go",
+    "before": " WHERE g.user_id=? AND e.id=? AND `+visible+`)`",
+    "after": " WHERE (g.user_id=? OR 1) AND e.id=? AND `+visible+`)`",
+    "package": "./internal/reader",
+    "run": "^TestGiveawaysStayWithTheirMember$"
+  },
+  {
+    "name": "another member's imports teach nothing",
+    "file": "internal/reader/muted_giveaways.go",
+    "before": "AND (e.import_owner IS NULL OR e.import_owner=?) AND e.id<=?",
+    "after": "AND (e.import_owner IS NULL OR e.import_owner=? OR 1) AND e.id<=?",
+    "package": "./internal/reader",
+    "run": "^TestGiveawaysStayWithTheirMember$"
+  },
+  {
+    "name": "new stories are judged as they arrive",
+    "file": "internal/reader/store.go",
+    "before": "guessNewStories(ctx, tx, f.ID, newStories)",
+    "after": "guessNewStories(ctx, tx, f.ID, nil)",
+    "package": "./internal/reader",
+    "run": "^TestNewStoriesAreJudgedAsTheyArrive$"
+  },
+  {
+    "name": "turning the option off stops a running job",
+    "file": "internal/reader/muted_giveaways.go",
+    "before": "AND guess=1 AND also=?\"",
+    "after": "AND also=?\"",
+    "package": "./internal/reader",
+    "run": "^TestGiveawaysAreSavedWhole$"
+  },
+  {
+    "name": "a full name counts for its abbreviation",
+    "file": "internal/reader/recommendations.go",
+    "before": "if grade == 0 && len(interest.Also) > 0 {",
+    "after": "if grade == 0 && len(interest.Also) > 9 {",
+    "package": "./internal/reader",
+    "run": "^TestAbbreviationsMatchInterestsAndMutes$"
+  },
+  {
+    "name": "a word that is common everywhere gives nothing away",
+    "file": "internal/reader/muted_giveaways.go",
+    "before": "\tgiveawayPart = 0.05\n",
+    "after": "\tgiveawayPart = 0\n",
+    "package": "./internal/reader",
+    "run": "^TestLearnGiveaways$"
   }
 ]

@@ -168,7 +168,7 @@ func TestMutedTopicsHTTPContractAndShelfIsolation(t *testing.T) {
 			t.Fatalf("unexpected mute response: %d %s", w.Code, w.Body.String())
 		}
 	}
-	if mutes, err := h.store.mutedTopics(t.Context(), 2); err != nil || !slices.Equal(mutes, []string{"Sports"}) {
+	if mutes, err := h.store.mutedTopicList(t.Context(), 2); err != nil || len(mutes) != 1 || mutes[0].Phrase != "Sports" || mutes[0].Guess {
 		t.Fatalf("case and hashtag variants should deduplicate: %v %v", mutes, err)
 	}
 	page := h.request(2, http.MethodGet, lookPath, nil).Body.String()
@@ -240,11 +240,11 @@ func TestMutedTopicLimitIsAtomic(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	topics, err := s.mutedTopics(t.Context(), 2)
+	topics, err := s.mutedTopicList(t.Context(), 2)
 	if err != nil || len(topics) != maxSavedInterests {
 		t.Fatalf("topic limit failed under concurrent writes: %d %v", len(topics), err)
 	}
-	if err := s.muteTopic(t.Context(), 2, topics[0], topics[0]); err != nil {
+	if err := s.muteTopic(t.Context(), 2, topics[0].Phrase, topics[0].Phrase); err != nil {
 		t.Fatalf("existing topic became invalid at capacity: %v", err)
 	}
 }
