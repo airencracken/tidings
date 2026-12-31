@@ -1,7 +1,7 @@
 {{define "wander"}}
 {{$v := .Wander}}
 <div class="page-heading">
-  <div>{{if $v.Trail}}<p class="eyebrow">Trail</p>{{end}}<h1>{{.Title}}</h1>{{if not $v.Trail}}<p class="lede">One small site at a time, from people other sites recommend.</p>{{end}}</div>
+  <div>{{if $v.Trail}}<p class="eyebrow">Trail</p>{{end}}<h1>{{.Title}}</h1>{{if not $v.Trail}}<p class="lede">One page at a time, from small sites that others link to.</p>{{end}}</div>
   <a href="{{if $v.Trail}}/wander{{else}}/discover{{end}}">{{if $v.Trail}}Wander{{else}}Discover sources{{end}}</a>
 </div>
 {{if not $v.Stop}}

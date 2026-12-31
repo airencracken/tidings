@@ -20,8 +20,8 @@ import (
 const wanderPath = "/wander"
 
 // surpriseEvery is how often Wander leaves the reader's interests: every
-// fourth site.
-const surpriseEvery = 4
+// third site.
+const surpriseEvery = 3
 
 // trailShown is how many neighbors each part of a trail lists.
 const trailShown = 12
@@ -54,11 +54,10 @@ type smallWeb struct {
 	sites                      []*webSite
 	bySite                     map[string]*webSite
 	recommendedBy, mentionedBy map[string][]*webSite
-	fields                     map[string][]topicField
 }
 
 func newSmallWeb(sites []*webSite) *smallWeb {
-	w := &smallWeb{sites: sites, bySite: map[string]*webSite{}, recommendedBy: map[string][]*webSite{}, mentionedBy: map[string][]*webSite{}, fields: map[string][]topicField{}}
+	w := &smallWeb{sites: sites, bySite: map[string]*webSite{}, recommendedBy: map[string][]*webSite{}, mentionedBy: map[string][]*webSite{}}
 	for _, s := range sites {
 		w.bySite[s.Site] = s
 	}
@@ -68,13 +67,6 @@ func newSmallWeb(sites []*webSite) *smallWeb {
 		}
 		for _, to := range s.Mentions {
 			w.mentionedBy[to] = append(w.mentionedBy[to], s)
-		}
-		if s.Small {
-			titles := make([]string, len(s.Stories))
-			for i, story := range s.Stories {
-				titles[i] = story.Title
-			}
-			w.fields[s.Site] = storyFields(s.Title, nil, s.About, strings.Join(titles, " "))
 		}
 	}
 	return w
@@ -174,8 +166,9 @@ func (w *smallWeb) stop(s *webSite, r webReader, pick uint64) (stop wanderStop, 
 }
 
 // near says why a site is close to a member, or "" when it is not. Someone
-// they follow recommending it says more than a word they have in common.
-func (w *smallWeb) near(s *webSite, r webReader) string {
+// they follow recommending it says more than a word they have in common, and
+// that word must be about the site or the page shown, not another of its pages.
+func (w *smallWeb) near(s wanderStop, r webReader) string {
 	for _, from := range w.recommendedBy[s.Site] {
 		if r.follows[from.Feed] {
 			return "Recommended by " + from.Title + ", which you follow"
@@ -187,7 +180,7 @@ func (w *smallWeb) near(s *webSite, r webReader) string {
 		}
 		return fmt.Sprintf("Linked by %d of your sources this month", n)
 	}
-	if _, matched := interestsScore(r.topics, w.fields[s.Site]); len(matched) > 0 {
+	if _, matched := interestsScore(r.topics, storyFields(s.Title, nil, s.About, s.Story.Title)); len(matched) > 0 {
 		return interestsReason(matched[:1])
 	}
 	return ""
@@ -201,7 +194,7 @@ func wanderHash(uid int64, day, site string) uint64 {
 
 // path is a member's walk for one day. The day and the member shuffle it, so
 // Another never repeats a site and nothing about the walk has to be stored.
-// Every fourth site is one they have no known link to.
+// Every third site is one they have no known link to.
 func (w *smallWeb) path(uid int64, day string, r webReader) []wanderStop {
 	type placed struct {
 		wanderStop
@@ -218,7 +211,7 @@ func (w *smallWeb) path(uid int64, day string, r webReader) []wanderStop {
 		if !ok {
 			continue
 		}
-		if stop.Reason = w.near(s, r); stop.Reason != "" {
+		if stop.Reason = w.near(stop, r); stop.Reason != "" {
 			near = append(near, placed{stop, order})
 		} else {
 			stop.Reason = "A surprise"
@@ -236,6 +229,13 @@ func (w *smallWeb) path(uid int64, day string, r webReader) []wanderStop {
 			return strings.Compare(a.Site, b.Site)
 		})
 	}
+	// Reasons take turns, so one interest with many sites does not fill the walk.
+	turn, turns := map[string]int{}, map[string]int{}
+	for _, p := range near {
+		turn[p.Site] = turns[p.Reason]
+		turns[p.Reason]++
+	}
+	slices.SortStableFunc(near, func(a, b placed) int { return turn[a.Site] - turn[b.Site] })
 	walk := make([]wanderStop, 0, len(near)+len(far))
 	for len(near)+len(far) > 0 {
 		from := &near

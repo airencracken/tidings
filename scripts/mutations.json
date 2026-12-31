@@ -8598,5 +8598,69 @@
     "after": "kind IN ('skip','less')",
     "package": "./internal/reader",
     "run": "^TestReadStoriesAreNoHabitAndChoicesAre$"
+  },
+  {
+    "name": "Wander shows a muted story",
+    "file": "internal/reader/wander.go",
+    "before": "if !r.muted(lookStory{",
+    "after": "if true || !r.muted(lookStory{",
+    "package": "./internal/reader",
+    "run": "^TestWanderKnowsTheReader$"
+  },
+  {
+    "name": "Wander shows a site the member follows",
+    "file": "internal/reader/wander.go",
+    "before": "if !s.Small || r.follows[s.Feed] ||",
+    "after": "if !s.Small ||",
+    "package": "./internal/reader",
+    "run": "^TestWanderKnowsTheReader$"
+  },
+  {
+    "name": "Wander shows sites that are not small",
+    "file": "internal/reader/wander.go",
+    "before": "if !s.Small || r.follows",
+    "after": "if r.follows",
+    "package": "./internal/reader",
+    "run": "^TestWanderPassesEverySmallSiteOnce$"
+  },
+  {
+    "name": "every member gets the same walk",
+    "file": "internal/reader/wander.go",
+    "before": "fmt.Fprintf(h, \"%d\\x00%s\\x00%s\", uid, day, site)",
+    "after": "fmt.Fprintf(h, \"%d\\x00%s\\x00%s\", 0, day, site)",
+    "package": "./internal/reader",
+    "run": "^TestWanderPassesEverySmallSiteOnce$"
+  },
+  {
+    "name": "Wander never leaves the member's interests",
+    "file": "internal/reader/wander.go",
+    "before": "len(walk)%surpriseEvery == surpriseEvery-1",
+    "after": "len(walk)%surpriseEvery == surpriseEvery",
+    "package": "./internal/reader",
+    "run": "^TestEveryThirdSiteIsASurprise$"
+  },
+  {
+    "name": "one interest fills the walk",
+    "file": "internal/reader/wander.go",
+    "before": "return turn[a.Site] - turn[b.Site]",
+    "after": "return 0",
+    "package": "./internal/reader",
+    "run": "^TestInterestsTakeTurnsInWander$"
+  },
+  {
+    "name": "a mention counts as a recommendation",
+    "file": "internal/reader/wander.go",
+    "before": "w.mentionedBy[to] = append(w.mentionedBy[to], s)",
+    "after": "w.recommendedBy[to] = append(w.recommendedBy[to], s)",
+    "package": "./internal/reader",
+    "run": "^TestTrailShowsBothDirections$"
+  },
+  {
+    "name": "an unknown site has a trail",
+    "file": "internal/reader/wander.go",
+    "before": "if s == nil {\n\t\ta.problem(w, r, http.StatusNotFound, \"\", nil)\n\t\treturn\n\t}\n\tstop, _",
+    "after": "if s == nil {\n\t\ts = web.sites[0]\n\t}\n\tstop, _",
+    "package": "./internal/reader",
+    "run": "^TestWanderRefusesBadAddresses$"
   }
 ]

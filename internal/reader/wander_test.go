@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/quick"
@@ -120,7 +121,7 @@ func TestWanderKnowsTheReader(t *testing.T) {
 	}
 }
 
-func TestEveryFourthSiteIsASurprise(t *testing.T) {
+func TestEveryThirdSiteIsASurprise(t *testing.T) {
 	t.Parallel()
 	var sites []*webSite
 	for i := range 24 {
@@ -132,9 +133,37 @@ func TestEveryFourthSiteIsASurprise(t *testing.T) {
 	}
 	web := newSmallWeb(sites)
 	reader := webReader{topics: readingInterests([]string{"trains"}), muted: func(lookStory) bool { return false }}
-	for i, stop := range web.path(2, "2026-12-31", reader)[:16] {
-		if (stop.Reason == "A surprise") != (i%4 == 3) {
+	for i, stop := range web.path(2, "2026-12-31", reader)[:18] {
+		if (stop.Reason == "A surprise") != (i%3 == 2) {
 			t.Error(i, stop.Reason)
+		}
+	}
+}
+
+// One busy interest shares the walk with a quiet one, and a word on another of
+// a site's pages is no reason to show it.
+func TestInterestsTakeTurnsInWander(t *testing.T) {
+	t.Parallel()
+	var sites []*webSite
+	for i := range 20 {
+		s := smallSite(fmt.Sprintf("train%02d", i))
+		s.About = "All about trains"
+		sites = append(sites, s)
+	}
+	lamps := smallSite("lamps")
+	lamps.About = "Old lamps"
+	passing := smallSite("passing")
+	passing.Stories = []webStory{{"Notes on lamps", "https://passing.example/1"}, {"Notes on hats", "https://passing.example/2"}}
+	web := newSmallWeb(append(sites, lamps, passing))
+	reader := webReader{topics: readingInterests([]string{"trains", "lamps"}), muted: func(lookStory) bool { return false }}
+	for day := range 20 {
+		walk := web.path(2, fmt.Sprintf("2026-12-%02d", day+1), reader)
+		if i := slices.IndexFunc(walk, func(s wanderStop) bool { return s.Site == "lamps.example" }); i > 4 {
+			t.Error("the quiet interest waits until", i)
+		}
+		i := slices.IndexFunc(walk, func(s wanderStop) bool { return s.Site == "passing.example" })
+		if stop := walk[i]; (stop.Reason == "A surprise") != (stop.Story.Title == "Notes on hats") {
+			t.Error(stop.Reason, stop.Story.Title)
 		}
 	}
 }
