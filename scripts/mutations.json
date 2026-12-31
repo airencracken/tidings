@@ -130,8 +130,8 @@
   {
     "name": "muted topics are private to each account",
     "file": "internal/reader/story_topics.go",
-    "before": "AS uid FROM muted_topics WHERE user_id=?",
-    "after": "AS uid FROM muted_topics WHERE ?>0",
+    "before": "form WHERE t.user_id=?) m))`",
+    "after": "form WHERE ?>0) m))`",
     "package": "./internal/reader",
     "run": "^TestMutedTopicsHTTPContractAndShelfIsolation$"
   },
@@ -3202,8 +3202,8 @@
   {
     "name": "muting news hides stories about something new",
     "file": "internal/reader/story_topics.go",
-    "before": "\t\tif !unstemmed[word] {",
-    "after": "\t\tif true {",
+    "before": "} else if !unstemmed[word] {",
+    "after": "} else if true {",
     "package": "./internal/reader",
     "run": "^TestTopicMutedMatches$"
   },
