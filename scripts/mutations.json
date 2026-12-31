@@ -7656,22 +7656,6 @@
     "run": "^TestDefaultNet$"
   },
   {
-    "name": "a topic net of any size is read",
-    "file": "internal/topics/topics.go",
-    "before": "len(data) != want {",
-    "after": "len(data) < want {",
-    "package": "./internal/topics",
-    "run": "^TestPackKeepsTheNet$"
-  },
-  {
-    "name": "a topic net with a wrong scale is read",
-    "file": "internal/topics/topics.go",
-    "before": "!(scale >= 0 && scale < 1e6)",
-    "after": "scale < 0",
-    "package": "./internal/topics",
-    "run": "^TestPackKeepsTheNet$"
-  },
-  {
     "name": "the topics net reads the whole story",
     "file": "internal/topics/topics.go",
     "before": "\tif len(body) > opening {",
@@ -8534,5 +8518,21 @@
     "after": "pick(lookKnown, max(turn, lookPerInterest), false)",
     "package": "./internal/reader",
     "run": "^TestChooseStoriesTakesTurnsAndKeepsRoomForMeaning$"
+  },
+  {
+    "name": "a topic net of any size is read",
+    "file": "internal/topics/topics.go",
+    "before": "file.Finish()",
+    "after": "file.Err()",
+    "package": "./internal/topics",
+    "run": "^TestPackKeepsTheNet$"
+  },
+  {
+    "name": "a names net with more after its end is read",
+    "file": "internal/names/net.go",
+    "before": "if err := file.Finish(); err != nil {",
+    "after": "if err := file.Err(); err != nil {",
+    "package": "./internal/names",
+    "run": "^TestReadRefusesDamagedFiles$"
   }
 ]

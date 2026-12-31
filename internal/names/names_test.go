@@ -192,7 +192,7 @@ func TestReadRefusesDamagedFiles(t *testing.T) {
 	whole := append([]byte(magic), make([]byte, width*4+buckets*width+hidden*(width+1)*4+int(kinds)*(hidden+1)*4)...)
 	for name, b := range map[string][]byte{
 		"empty": nil, "not gzip": []byte("hello"), "wrong kind": pack([]byte("tidings names 9\nxxxx")), "short": pack(whole[:200]),
-		"no count": pack(whole), "too many words": pack(whole, []byte{255, 255, 255, 255}), "missing words": pack(whole, []byte{3, 0, 0, 0, 1, 4, 'a'}),
+		"no count": pack(whole), "too long": pack(whole, []byte{0, 0, 0, 0, 1}), "cut short": pack(whole, []byte{0, 0, 0, 0})[:60], "too many words": pack(whole, []byte{255, 255, 255, 255}), "missing words": pack(whole, []byte{3, 0, 0, 0, 1, 4, 'a'}),
 	} {
 		if _, err := Read(bytes.NewReader(b)); err == nil {
 			t.Errorf("%s was read", name)

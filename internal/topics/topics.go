@@ -8,9 +8,7 @@ package topics
 import (
 	_ "embed"
 	"encoding/binary"
-	"errors"
 	"fmt"
-	"hash/crc32"
 	"math"
 	"math/rand/v2"
 	"regexp"
@@ -18,6 +16,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/airencracken/comfylib/smallnet"
 )
 
 //go:embed topics.txt
@@ -82,9 +82,9 @@ func clues(title, body string) []clue {
 				before = ""
 				continue
 			}
-			out = append(out, clue{crc32.ChecksumIEEE([]byte(w)) % buckets, weight})
+			out = append(out, clue{smallnet.Bucket(w, buckets), weight})
 			if before != "" {
-				out = append(out, clue{crc32.ChecksumIEEE([]byte(before+" "+w)) % buckets, weight})
+				out = append(out, clue{smallnet.Bucket(before+" "+w, buckets), weight})
 			}
 			before = w
 		}
@@ -131,7 +131,9 @@ func (n *Net) Judge(title, body string) []float32 {
 // The net is kept as whole numbers from -127 to 127. Each row, and each topic,
 // has its own scale in front, four bytes of a float.
 
-// Pack writes the net in its small form.
+// Pack writes the net in its small form. It does not use smallnet.AppendTable,
+// which rounds a few values the other way, so that training gives the same
+// file as before.
 func (n *Net) Pack() []byte {
 	var out []byte
 	pack := func(values []float32, row int) {
@@ -157,27 +159,12 @@ func (n *Net) Pack() []byte {
 
 // Unpack reads a net that Pack wrote.
 func Unpack(data []byte) (*Net, error) {
-	if want := buckets*(4+width) + len(Names)*(4+width+1); len(data) != want {
-		return nil, fmt.Errorf("topic net is %d bytes, not %d", len(data), want)
+	file := smallnet.NewReader(data, "")
+	table, out := file.Table(buckets, width), file.Table(len(Names), width+1)
+	if err := file.Finish(); err != nil {
+		return nil, fmt.Errorf("read topic net: %w", err)
 	}
-	n := &Net{table: make([]float32, 0, buckets*width), out: make([]float32, 0, len(Names)*(width+1))}
-	unpack := func(to *[]float32, rows, row int) error {
-		for range rows {
-			scale := math.Float32frombits(binary.LittleEndian.Uint32(data))
-			if !(scale >= 0 && scale < 1e6) {
-				return errors.New("topic net has a wrong scale")
-			}
-			for _, b := range data[4 : 4+row] {
-				*to = append(*to, float32(int8(b))*scale)
-			}
-			data = data[4+row:]
-		}
-		return nil
-	}
-	if err := unpack(&n.table, buckets, width); err != nil {
-		return nil, err
-	}
-	return n, unpack(&n.out, len(Names), width+1)
+	return &Net{table: table.Values(), out: out.Values()}, nil
 }
 
 // Example is a story with how sure its teacher was of each topic.
@@ -203,7 +190,7 @@ func New(random *rand.Rand) *Net {
 func (n *Net) Start(words []string, meanings [][]float32, size float32) {
 	taken := map[uint32]bool{}
 	for i, w := range words {
-		row := crc32.ChecksumIEEE([]byte(w)) % buckets
+		row := smallnet.Bucket(w, buckets)
 		if taken[row] || len(meanings[i]) != width {
 			continue
 		}
