@@ -9086,5 +9086,101 @@
     "after": "if false {\n\t\t// The",
     "package": "./internal/reader",
     "run": "^TestRecheckGoesOnAfterAResultItCannotStore$"
+  },
+  {
+    "name": "Wander shows what another member follows",
+    "file": "internal/reader/wander_grow.go",
+    "before": "WHERE l.feed_id IN (`+followedFeeds+`) ORDER BY l.seen",
+    "after": "WHERE l.feed_id IN (`+followedFeeds+`) OR 1=1 ORDER BY l.seen",
+    "package": "./internal/reader",
+    "run": "^TestWanderGrowsFromAMembersOwnSources$"
+  },
+  {
+    "name": "links in private imports count",
+    "file": "internal/reader/wander_grow.go",
+    "before": "e.import_owner IS NULL AND e.site",
+    "after": "e.site",
+    "package": "./internal/reader",
+    "run": "^TestOneSourceBringsInALimitedNumber$"
+  },
+  {
+    "name": "one source can bring in any number of sites",
+    "file": "internal/reader/wander_grow.go",
+    "before": "WHERE place>?)",
+    "after": "WHERE place>?+1000)",
+    "package": "./internal/reader",
+    "run": "^TestOneSourceBringsInALimitedNumber$"
+  },
+  {
+    "name": "a company counts as a small site",
+    "file": "internal/reader/wander_grow.go",
+    "before": "spammy(entries), !personal(entries):",
+    "after": "spammy(entries):",
+    "package": "./internal/reader",
+    "run": "^TestWhatCountsAsASmallSite$"
+  },
+  {
+    "name": "a found casino is shown",
+    "file": "internal/reader/wander_grow.go",
+    "before": "!inEnglish(entries), spammy(entries), !personal",
+    "after": "!inEnglish(entries), !personal",
+    "package": "./internal/reader",
+    "run": "^TestWhatCountsAsASmallSite$"
+  },
+  {
+    "name": "a found site can be in any language",
+    "file": "internal/reader/wander_grow.go",
+    "before": "!inEnglish(entries), spammy(entries), !personal",
+    "after": "spammy(entries), !personal",
+    "package": "./internal/reader",
+    "run": "^TestWhatCountsAsASmallSite$"
+  },
+  {
+    "name": "a site quiet for long is found",
+    "file": "internal/reader/wander_grow.go",
+    "before": "\t\t!postedSince(entries, now.Add(-foundQuiet)),\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestWhatCountsAsASmallSite$"
+  },
+  {
+    "name": "a newsroom counts as a small site",
+    "file": "internal/reader/wander_grow.go",
+    "before": "\t\tpostingRate(entries, now) > foundWeekly,\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestABusySiteIsNotSmall$"
+  },
+  {
+    "name": "the same site is looked at every minute",
+    "file": "internal/reader/wander_grow.go",
+    "before": "f.small=0 AND f.again<=?",
+    "after": "f.small=0 AND ?>0",
+    "package": "./internal/reader",
+    "run": "^TestLooksAtOneSiteAtATime$"
+  },
+  {
+    "name": "Wander offers a site followed by another address",
+    "file": "internal/reader/wander_grow.go",
+    "before": "if s == nil || followed[site] {",
+    "after": "if s == nil {",
+    "package": "./internal/reader",
+    "run": "^TestWanderForgetsWithTheSource$"
+  },
+  {
+    "name": "found sites outlive their links",
+    "file": "internal/reader/wander_grow.go",
+    "before": "DELETE FROM found_sites WHERE site NOT IN",
+    "after": "DELETE FROM found_sites WHERE 0 AND site NOT IN",
+    "package": "./internal/reader",
+    "run": "^TestWanderForgetsWithTheSource$"
+  },
+  {
+    "name": "half of the links are stored",
+    "file": "internal/reader/wander_grow.go",
+    "before": "\t\t\tif err != nil {\n\t\t\t\t_ = tx.Rollback()\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tif err := tx.Commit()",
+    "after": "\t\t\tif err != nil {\n\t\t\t\t_ = tx.Commit()\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tif err := tx.Commit()",
+    "package": "./internal/reader",
+    "run": "^TestCollectingLinksIsAllOrNothing$"
   }
 ]

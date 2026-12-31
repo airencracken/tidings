@@ -190,6 +190,9 @@ func (w *smallWeb) near(s wanderStop, r webReader) string {
 			return "Recommended by " + from.Title + ", which you follow"
 		}
 	}
+	if by := w.linkedBy(s.webSite, r); by != "" {
+		return by
+	}
 	if n := r.cited[s.Site]; n > 0 {
 		if n == 1 {
 			return "Linked by one of your sources this month"
@@ -577,7 +580,7 @@ func trailNames(trail []*webSite, more string) []string {
 // not suggested from the front pages either.
 func (a *App) changeWanderSite(hide bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		web, err := a.liveWeb(r.Context())
+		web, err := a.memberWeb(r.Context(), current(r).User.ID, time.Now())
 		if err != nil {
 			a.fail(w, r, err)
 			return
@@ -643,7 +646,7 @@ func (a *App) trail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) openWeb(w http.ResponseWriter, r *http.Request, uid int64, now time.Time) (*smallWeb, webReader, bool) {
-	web, err := a.liveWeb(r.Context())
+	web, err := a.memberWeb(r.Context(), uid, now)
 	var reader webReader
 	if err == nil {
 		reader, err = a.webReader(r.Context(), uid, now)

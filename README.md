@@ -540,6 +540,17 @@ checking, so one that recovers comes back. **Admin** lists what is left out and
 why. A takeover that keeps a site's name and stays near its subject can still
 slip through; hide it if you see one.
 
+The same setting lets Wander grow. Tidings notes which sites your sources'
+stories linked to in the last six months, and looks at about one new site a
+minute. It asks for the home page and the feed only, never for the address in a
+story, since links in newsletters can be made to unsubscribe or sign you in. A
+site is added if it has a feed in English with a story from the last four
+months, posts no more than about six times a week, passes the checks above, and
+reads as if one person writes it. That last rule is strict, so good sites are
+missed too. Each member only sees sites that their own sources link to, so
+nobody can tell from Wander what someone else follows. **Admin** says how many
+were found, not which. Unfollow a source and the sites only it led to go away.
+
 ## Feed groups and tags
 
 Open a source by name from a story or the Sources list to see its feed address,

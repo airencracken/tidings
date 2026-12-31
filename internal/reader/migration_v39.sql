@@ -17,3 +17,26 @@ CREATE TABLE IF NOT EXISTS small_web_checks (
  sense TEXT NOT NULL DEFAULT '' CHECK(length(sense)<=512),
  CHECK((doubts=0)=(why=''))
 ) WITHOUT ROWID;
+-- Sites that followed sources link to. seen is when the newest story with
+-- such a link came out. Only the site is kept, not the address, which may
+-- hold someone's sign-in code. Who sees a site goes by the sources they
+-- follow themselves, so nobody learns what another member follows.
+CREATE TABLE IF NOT EXISTS site_links (
+ feed_id INTEGER NOT NULL REFERENCES feeds(id) ON DELETE CASCADE,
+ site TEXT NOT NULL CHECK(length(site) BETWEEN 1 AND 253),
+ seen INTEGER NOT NULL CHECK(seen>=0),
+ PRIMARY KEY(feed_id,site)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS site_links_site ON site_links(site);
+-- What a look at each of those found. small says it is by one or a few people
+-- and fit to show; its pages are in small_web_checks. again is when to look
+-- once more at one that was not.
+CREATE TABLE IF NOT EXISTS found_sites (
+ site TEXT PRIMARY KEY CHECK(length(site) BETWEEN 1 AND 253),
+ again INTEGER NOT NULL CHECK(again>=0),
+ small INTEGER NOT NULL DEFAULT 0 CHECK(small IN (0,1)),
+ title TEXT NOT NULL DEFAULT '' CHECK(length(title)<=200),
+ feed TEXT NOT NULL DEFAULT '' CHECK(length(feed)<=2048),
+ sense TEXT NOT NULL DEFAULT '' CHECK(length(sense)<=512),
+ CHECK(small=0 OR feed<>'' AND title<>'')
+) WITHOUT ROWID;

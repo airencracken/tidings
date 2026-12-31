@@ -61,17 +61,19 @@ type Config struct {
 	Demo           bool
 }
 type App struct {
-	factor              *twofactor.HTTP
-	activityHandler     http.Handler
-	monitor             *analytics.Monitor
-	Store               *Store
-	Fetcher             *Fetcher
-	images              *imageCache
-	articleSlots        chan struct{}
-	articleSites        *articleBackoff
-	previewSlots        chan struct{}
-	smallWeb            func() (*smallWeb, error)
-	webCache            webCache
+	factor          *twofactor.HTTP
+	activityHandler http.Handler
+	monitor         *analytics.Monitor
+	Store           *Store
+	Fetcher         *Fetcher
+	images          *imageCache
+	articleSlots    chan struct{}
+	articleSites    *articleBackoff
+	previewSlots    chan struct{}
+	smallWeb        func() (*smallWeb, error)
+	webCache        webCache
+	// linksRead is the last story read for links to other sites.
+	linksRead           int64
 	interestSearch      *interestSearch
 	config              Config
 	templates           *displaytime.Templates

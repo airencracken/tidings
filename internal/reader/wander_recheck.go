@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -175,15 +176,15 @@ func (a *App) forgetWeb() {
 	a.webCache.mu.Unlock()
 }
 
-// StartWanderRefresh checks the next due site in the background, unless a
-// check is already running.
+// StartWanderRefresh does the next bit of work on the small sites in the
+// background, unless some is already running.
 func (a *App) StartWanderRefresh(now time.Time) {
 	if a.ctx.Err() != nil || !a.webCache.running.TryLock() {
 		return
 	}
 	a.wg.Go(func() {
 		defer a.webCache.running.Unlock()
-		if err := a.recheckWeb(a.ctx, now); err != nil && a.ctx.Err() == nil {
+		if err := a.tendWeb(a.ctx, now); err != nil && a.ctx.Err() == nil {
 			slog.Warn("small site check failed", "error", err)
 		}
 	})
@@ -203,8 +204,12 @@ func (a *App) recheckWeb(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	found, err := a.Store.foundSites(ctx)
+	if err != nil {
+		return err
+	}
 	var next *webSite
-	for _, s := range web.sites {
+	for _, s := range slices.AppendSeq(slices.Clone(web.sites), maps.Values(found)) {
 		if checks[s.Feed].due(s.Feed, now) && (next == nil || checks[s.Feed].checked < checks[next.Feed].checked) {
 			next = s
 		}
@@ -421,7 +426,10 @@ func (w *smallWeb) middle() topics.Sense {
 type webStatus struct {
 	Enabled        bool
 	Checked, Sites int
-	Out            []webOut
+	// Found counts the sites that came from members' sources. Which ones they
+	// are would tell the owner what members follow.
+	Found int
+	Out   []webOut
 }
 
 type webOut struct{ Title, Site, Why string }
@@ -439,7 +447,11 @@ func (a *App) webStatus(ctx context.Context) (webStatus, error) {
 	if err != nil {
 		return st, err
 	}
-	st.Sites = len(web.sites)
+	found, err := a.Store.foundSites(ctx)
+	if err != nil {
+		return st, err
+	}
+	st.Sites, st.Found = len(web.sites), len(found)
 	for _, s := range web.sites {
 		c := checks[s.Feed]
 		if c.checked > 0 {
