@@ -242,7 +242,7 @@ func (a *App) findSources(w http.ResponseWriter, r *http.Request) {
 	if end < len(results) {
 		v.Next = link(number + 1)
 	}
-	p := page{Title: "Discover sources", Kind: "finder", Finder: v, CatalogLanguages: languages, InterestQuery: v.Query, InterestSearchEnabled: a.interestSearch != nil}
+	p := page{Title: "Discover sources", Kind: "finder", Finder: v, CatalogLanguages: languages, InterestQuery: v.Query, InterestSearchEnabled: a.interestSearch.Load() != nil}
 	a.render(w, r, p, http.StatusOK)
 }
 

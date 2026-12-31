@@ -372,7 +372,7 @@ func (a *App) saveJoinLimits(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case errors.Is(err, join.ErrLimits):
-		a.adminPage(w, r, http.StatusBadRequest, join.ErrLimits.Error())
+		a.adminPage(w, r, http.StatusBadRequest, adminTrouble{Limits: join.ErrLimits.Error()})
 		return
 	case errors.Is(err, sql.ErrNoRows):
 		a.problem(w, r, http.StatusForbidden, "", nil)

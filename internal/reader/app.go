@@ -74,7 +74,10 @@ type App struct {
 	webCache        webCache
 	// linksRead is the last story read for links to other sites.
 	linksRead           int64
-	interestSearch      *interestSearch
+	interestSearch      atomic.Pointer[interestSearch]
+	searchLoading       sync.Mutex
+	searchTries         chan struct{}
+	trySearch           func(context.Context, searchService) (int, error)
 	config              Config
 	templates           *displaytime.Templates
 	mux                 *http.ServeMux
@@ -255,6 +258,7 @@ type page struct {
 	MutedTopics                                        []mutedTopic
 	HiddenStories                                      *hiddenStories
 	InterestProviders                                  []*interestProvider
+	SearchSetup                                        []searchServiceView
 	InterestProviderID                                 string
 	InterestResults                                    []interestResult
 	InterestCanFollow                                  bool
@@ -266,11 +270,10 @@ func NewApp(ctx context.Context, s *Store, c Config) (*App, error) {
 	if suiteErr != nil {
 		return nil, suiteErr
 	}
-	search, err := newInterestSearch(c)
-	if err != nil {
+	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 4), articleSites: newArticleBackoff(), previewSlots: make(chan struct{}, 3), searchTries: make(chan struct{}, 1), trySearch: searchOnce, config: c, senses: newSenseCache(), smallWeb: loadSmallWeb, ctx: ctx, mux: http.NewServeMux()}
+	if err := a.loadSearch(ctx, ""); err != nil {
 		return nil, err
 	}
-	a := &App{Store: s, Fetcher: NewFetcher(), images: newImageCache(s.Directory), articleSlots: make(chan struct{}, 4), articleSites: newArticleBackoff(), previewSlots: make(chan struct{}, 3), interestSearch: search, config: c, senses: newSenseCache(), smallWeb: loadSmallWeb, ctx: ctx, mux: http.NewServeMux()}
 	funcs := template.FuncMap{"calendarSize": calendarSize, "partialStoryNote": partialStoryNote, "excerptOnly": excerptOnly, "sourceFetchBadge": sourceFetchBadge, "sourceFetchHint": sourceFetchHint, "autoReadSeconds": func() int { return storyAutoReadSeconds }, "storyCoverage": storyCoverage, "versionsBeyond": versionsBeyond, "storyStackShown": func() int { return storyStackShown }, "readingSection": readingSectionView, "readingRow": readingRowView, "backLabel": backLabel, "episodeClock": clock, "speeds": func() []int { return listeningSpeeds }, "speedLabel": speedLabel, "speedValue": func(percent int) string { return strings.TrimSuffix(speedLabel(percent), "x") }, "timezonePreference": displaytime.RenderPreference, "adminSummary": admin.Render, "backupNotice": admin.BackupNotice, "backupDetails": admin.BackupDetails,
 		"themePicker": func() template.HTML { return ui.ThemePicker(true) },
 		"palettes":    ui.Palettes,
@@ -660,6 +663,8 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST "+hiddenPath+"/{id}/show", a.changeHidden(true))
 	a.mux.HandleFunc("POST "+hiddenPath+"/{id}/hide", a.changeHidden(false))
 	a.mux.HandleFunc("POST /admin/interest-provider/check", a.checkInterestProvider)
+	a.mux.HandleFunc("POST /admin/search", a.saveSearchService)
+	a.mux.HandleFunc("POST /admin/search/remove", a.forgetSearchService)
 	a.mux.HandleFunc("POST /sources/search/follow", a.followInterest)
 	a.mux.HandleFunc("POST /sources/collection", a.followStarter)
 	a.mux.HandleFunc("POST /sources/preview", a.previewSource)
@@ -710,8 +715,8 @@ func (a *App) routes() {
 }
 
 func (a *App) render(w http.ResponseWriter, r *http.Request, p page, status int) {
-	if a.interestSearch != nil {
-		p.InterestProviders = a.interestSearch.providers
+	if search := a.interestSearch.Load(); search != nil {
+		p.InterestProviders = search.providers
 	}
 	if err := a.renderPage(w, r, a.withPageData(r, p), status); err != nil {
 		a.problem(w, r, http.StatusInternalServerError, "", err)
@@ -922,7 +927,7 @@ func backToReading(r *http.Request, did string) string {
 	return u.String()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved.", "front-pages": "Your choice about front pages was saved.", "wander-refresh": "Your choice about checking small sites was saved.", "look-undone": "That choice is undone.", "interest-meaning": "Your interest was saved.", "mute-guess": "Tidings is looking through your stories for this topic. It can take a minute.", "mute-named": "Only stories that name this topic are hidden now.", "hidden-shown": "That story is back, and it will stay.", "hidden-again": "That story is hidden again.", "wander-hidden": "Tidings will not show you that site again. You can bring it back at the bottom of this page.", "wander-shown": "Tidings can show you that site again.", "site-hidden": "Tidings will not suggest that site again.", "site-shown": "Tidings can suggest that site again."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved.", "front-pages": "Your choice about front pages was saved.", "search-saved": "Web search works, and is ready to use.", "search-empty": "Web search answered, but found nothing for a test search. It is saved. If searches stay empty, check which search engines it uses.", "search-removed": "That search service is removed.", "wander-refresh": "Your choice about checking small sites was saved.", "look-undone": "That choice is undone.", "interest-meaning": "Your interest was saved.", "mute-guess": "Tidings is looking through your stories for this topic. It can take a minute.", "mute-named": "Only stories that name this topic are hidden now.", "hidden-shown": "That story is back, and it will stay.", "hidden-again": "That story is hidden again.", "wander-hidden": "Tidings will not show you that site again. You can bring it back at the bottom of this page.", "wander-shown": "Tidings can show you that site again.", "site-hidden": "Tidings will not suggest that site again.", "site-shown": "Tidings can suggest that site again."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -1375,7 +1380,7 @@ func (a *App) sources(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.SuggestionsEnabled = len(enabled) > 0
-		p.InterestSearchEnabled = a.interestSearch != nil
+		p.InterestSearchEnabled = a.interestSearch.Load() != nil
 		p.ShowCatalog = !p.InterestSearchEnabled || p.CatalogFilter.Active() || values.Get("catalog") == "1"
 		if p.InterestSearchEnabled {
 			p.InterestTags = interestTags(p.Feeds)
@@ -1571,21 +1576,28 @@ func (a *App) admin(w http.ResponseWriter, r *http.Request) {
 		a.problem(w, r, http.StatusForbidden, "", nil)
 		return
 	}
-	a.adminPage(w, r, http.StatusOK, "")
+	a.adminPage(w, r, http.StatusOK, adminTrouble{})
 }
 
 // adminPage renders Admin, with an error on the requests limits form.
-func (a *App) adminPage(w http.ResponseWriter, r *http.Request, status int, limitsError string) {
-	a.accountPageStatus(w, r, "admin", "Admin settings", status, limitsError)
+// adminTrouble is what the Admin page says about a form it turned down.
+type adminTrouble struct {
+	Limits string
+	Search string
+	Tried  searchService
+}
+
+func (a *App) adminPage(w http.ResponseWriter, r *http.Request, status int, trouble adminTrouble) {
+	a.accountPageStatus(w, r, "admin", "Admin settings", status, trouble)
 }
 
 const linkRevokedNotice = "Link revoked. It no longer works."
 
 func (a *App) accountPage(w http.ResponseWriter, r *http.Request, kind, title string) {
-	a.accountPageStatus(w, r, kind, title, http.StatusOK, "")
+	a.accountPageStatus(w, r, kind, title, http.StatusOK, adminTrouble{})
 }
 
-func (a *App) accountPageStatus(w http.ResponseWriter, r *http.Request, kind, title string, status int, limitsError string) {
+func (a *App) accountPageStatus(w http.ResponseWriter, r *http.Request, kind, title string, status int, trouble adminTrouble) {
 	p := page{Title: title, Kind: kind, Notice: notice(r)}
 	var err error
 	if p.ShareAccept, err = a.Store.acceptsShares(r.Context(), current(r).User.ID); err != nil {
@@ -1593,7 +1605,7 @@ func (a *App) accountPageStatus(w http.ResponseWriter, r *http.Request, kind, ti
 		return
 	}
 	if current(r).User.Owner {
-		p.InterestSearchEnabled = a.interestSearch != nil
+		p.InterestSearchEnabled = a.interestSearch.Load() != nil
 		p.Members, err = a.Store.Members(r.Context(), displaytime.New(preferredTimezone(r)))
 		if err != nil {
 			a.fail(w, r, err)
@@ -1609,7 +1621,7 @@ func (a *App) accountPageStatus(w http.ResponseWriter, r *http.Request, kind, ti
 				a.fail(w, r, err)
 				return
 			}
-			if err = a.fillJoinPanel(r, &p, limitsError); err != nil {
+			if err = a.fillJoinPanel(r, &p, trouble.Limits); err != nil {
 				a.fail(w, r, err)
 				return
 			}
@@ -1622,6 +1634,10 @@ func (a *App) accountPageStatus(w http.ResponseWriter, r *http.Request, kind, ti
 				return
 			}
 			if p.ProfileStatus, err = a.profileStatus(r.Context()); err != nil {
+				a.fail(w, r, err)
+				return
+			}
+			if p.SearchSetup, err = a.searchSetup(r.Context(), trouble.Tried, trouble.Search); err != nil {
 				a.fail(w, r, err)
 				return
 			}

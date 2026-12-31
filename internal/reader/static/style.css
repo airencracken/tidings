@@ -578,6 +578,10 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .finder-ideas, .finder-web, .finder-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .finder-ideas a { background: var(--soft); padding: 4px 12px; border-radius: 18px; font-size: 14px; text-decoration: none; }
 .finder-ideas a:hover { text-decoration: underline; }
+.search-service { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+.search-service summary { cursor: pointer; color: var(--green); font-weight: 600; }
+.search-service[open] summary { margin-bottom: 14px; }
+.search-service form + form { margin-top: 14px; }
 .finder-sites { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
 .finder-sites summary { cursor: pointer; color: var(--green); font-weight: 600; }
 .finder-sites textarea { display: block; margin: .6rem 0; width: 100%; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--comfy-control-border); border-radius: 6px; padding: 12px; }

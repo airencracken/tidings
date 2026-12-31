@@ -8322,8 +8322,8 @@
   {
     "name": "Worth a look can be kept by a shared cache",
     "file": "internal/reader/look.go",
-    "before": "\tp.InterestSearchEnabled = a.interestSearch != nil\n\tw.Header().Set(\"Cache-Control\", \"private, no-store\")\n",
-    "after": "\tp.InterestSearchEnabled = a.interestSearch != nil\n",
+    "before": "\tp.InterestSearchEnabled = a.interestSearch.Load() != nil\n\tw.Header().Set(\"Cache-Control\", \"private, no-store\")\n",
+    "after": "\tp.InterestSearchEnabled = a.interestSearch.Load() != nil\n",
     "package": "./internal/reader",
     "run": "^TestLookMixesFollowedAndOtherPlaces$"
   },
@@ -9206,5 +9206,117 @@
     "after": "\tif true {\n",
     "package": "./internal/reader",
     "run": "^TestASiteCannotClaimAnothersFeed$"
+  },
+  {
+    "name": "a member can set up search",
+    "file": "internal/reader/search_setup.go",
+    "before": "\tif !current(r).User.Owner || a.config.Demo {\n\t\ta.problem(w, r, http.StatusForbidden, \"\", nil)\n\t\treturn\n\t}\n\tservice, wrong",
+    "after": "\tservice, wrong",
+    "package": "./internal/reader",
+    "run": "^TestSearchSetupIsForTheOwner$"
+  },
+  {
+    "name": "the demo can set up search",
+    "file": "internal/reader/search_setup.go",
+    "before": "\tif !current(r).User.Owner || a.config.Demo {\n\t\ta.problem(w, r, http.StatusForbidden, \"\", nil)\n\t\treturn\n\t}\n\tservice, wrong",
+    "after": "\tif !current(r).User.Owner {\n\t\ta.problem(w, r, http.StatusForbidden, \"\", nil)\n\t\treturn\n\t}\n\tservice, wrong",
+    "package": "./internal/reader",
+    "run": "^TestSearchSetupIsForTheOwner$"
+  },
+  {
+    "name": "a member can remove a search service",
+    "file": "internal/reader/search_setup.go",
+    "before": "\tif !current(r).User.Owner || a.config.Demo {\n\t\ta.problem(w, r, http.StatusForbidden, \"\", nil)\n\t\treturn\n\t}\n\tids",
+    "after": "\tids",
+    "package": "./internal/reader",
+    "run": "^TestSearchSetupIsForTheOwner$"
+  },
+  {
+    "name": "the store takes a search service from anyone",
+    "file": "internal/reader/search_setup.go",
+    "before": "SELECT ?,?,? WHERE `+activeOwner+`",
+    "after": "SELECT ?,?,? WHERE ?<>-1",
+    "package": "./internal/reader",
+    "run": "^TestSearchSetupIsForTheOwner$"
+  },
+  {
+    "name": "a search service that fails its test is saved",
+    "file": "internal/reader/search_setup.go",
+    "before": "\tif err != nil {\n\t\trefuse(http.StatusBadGateway",
+    "after": "\tif false {\n\t\trefuse(http.StatusBadGateway",
+    "package": "./internal/reader",
+    "run": "^TestSearchThatDoesNotWorkIsNotSaved$"
+  },
+  {
+    "name": "an empty test search goes unmentioned",
+    "file": "internal/reader/search_setup.go",
+    "before": "[found > 0]",
+    "after": "[found >= 0]",
+    "package": "./internal/reader",
+    "run": "^TestSearchThatDoesNotWorkIsNotSaved$"
+  },
+  {
+    "name": "SearXNG's front page is not understood",
+    "file": "internal/reader/search_setup.go",
+    "before": "\t\tu.Path = \"/search\"\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSetUpSearchInAdmin$"
+  },
+  {
+    "name": "a saved service waits for a restart",
+    "file": "internal/reader/search_setup.go",
+    "before": "\ta.interestSearch.Store(next)\n",
+    "after": "\tif changed == \"\" {\n\t\ta.interestSearch.Store(next)\n\t}\n",
+    "package": "./internal/reader",
+    "run": "^TestSetUpSearchInAdmin$"
+  },
+  {
+    "name": "the saved service beats the configuration",
+    "file": "internal/reader/search_setup.go",
+    "before": "\tif c.configured(service.ID) {\n\t\treturn c\n\t}\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSearchFromConfigurationComesFirst$"
+  },
+  {
+    "name": "Admin tries what the configuration sets",
+    "file": "internal/reader/search_setup.go",
+    "before": "\tif a.config.configured(service.ID) {\n",
+    "after": "\tif false {\n",
+    "package": "./internal/reader",
+    "run": "^TestSearchFromConfigurationComesFirst$"
+  },
+  {
+    "name": "a broken saved service stops Tidings",
+    "file": "internal/reader/search_setup.go",
+    "before": "\t\t\tcontinue\n\t\t}\n\t\tconfig, next",
+    "after": "\t\t\treturn err\n\t\t}\n\t\tconfig, next",
+    "package": "./internal/reader",
+    "run": "^TestSearchFromConfigurationComesFirst$"
+  },
+  {
+    "name": "a change forgets the other services' checks",
+    "file": "internal/reader/search_setup.go",
+    "before": "p.ID == before.ID && strings",
+    "after": "p.ID == \"\" && strings",
+    "package": "./internal/reader",
+    "run": "^TestSearchKeyIsNeverShown$"
+  },
+  {
+    "name": "a repeated search field is accepted",
+    "file": "internal/reader/search_setup.go",
+    "before": "\t\tif len(values) > 1 {\n\t\t\treturn \"\", false\n\t\t}\n",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestSearchSetupRefusesOddInput$"
+  },
+  {
+    "name": "a failed key comes back on Admin",
+    "file": "internal/reader/search_setup.go",
+    "before": "\t\t\tif !v.Keyed {\n\t\t\t\tv.Address, v.Engines = tried",
+    "after": "\t\t\tv.Error += tried.Value\n\t\t\tif !v.Keyed {\n\t\t\t\tv.Address, v.Engines = tried",
+    "package": "./internal/reader",
+    "run": "^TestSearchKeyIsNeverShown$"
   }
 ]

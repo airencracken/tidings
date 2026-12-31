@@ -248,7 +248,8 @@ func (a *App) searchInterest(w http.ResponseWriter, r *http.Request) {
 		a.problem(w, r, http.StatusForbidden, "", nil)
 		return
 	}
-	if a.interestSearch == nil {
+	search := a.interestSearch.Load()
+	if search == nil {
 		a.problem(w, r, http.StatusNotFound, "", nil)
 		return
 	}
@@ -257,15 +258,15 @@ func (a *App) searchInterest(w http.ResponseWriter, r *http.Request) {
 		a.bad(w, r, err.Error())
 		return
 	}
-	provider := a.interestSearch.selectProvider(r.PostForm["provider"])
+	provider := search.selectProvider(r.PostForm["provider"])
 	if provider == nil {
 		a.bad(w, r, "Choose a configured search provider")
 		return
 	}
 	p := page{Title: "Find feeds by interest", Kind: "interest-results", GroupScope: group, InterestQuery: query, InterestProviderID: provider.ID}
 	select {
-	case a.interestSearch.slots <- struct{}{}:
-		defer func() { <-a.interestSearch.slots }()
+	case search.slots <- struct{}{}:
+		defer func() { <-search.slots }()
 	default:
 		p.Error = "Feed search is busy. Try again in a moment."
 		a.render(w, r, p, http.StatusServiceUnavailable)
@@ -297,7 +298,7 @@ func (a *App) followInterest(w http.ResponseWriter, r *http.Request) {
 		a.problem(w, r, http.StatusForbidden, "", nil)
 		return
 	}
-	if a.interestSearch == nil {
+	if a.interestSearch.Load() == nil {
 		a.problem(w, r, http.StatusNotFound, "", nil)
 		return
 	}

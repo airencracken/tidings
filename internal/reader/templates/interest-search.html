@@ -57,7 +57,8 @@
 
 {{define "interest-provider"}}
 <section class="paper" id="interest-provider">
-  <h2>Interest search providers</h2>
+  <h2>Web search</h2>
+  <p>Lets members look for sources on the web by interest. A search goes to the service only when someone asks for it, with the words they chose.</p>
   {{range .InterestProviders}}
   <form method="post" action="/admin/interest-provider/check">
     <input type="hidden" name="csrf" value="{{$.CSRF}}">
@@ -65,15 +66,32 @@
     <p><strong>{{.Name}}</strong> {{.Status}}</p>
     <button class="button secondary" aria-label="Test {{.Name}}">Test provider</button>
   </form>
-  {{else}}<p>Feed discovery is available once you configure a search provider.</p>{{end}}
-  <details{{if not .InterestProviders}} open{{end}}>
-    <summary>Set up a provider</summary>
-    <p>Set the options in your Tidings service environment. OpenRC uses <code>/etc/conf.d/tidings</code> and systemd uses <code>/etc/tidings/tidings.env</code>. Restart Tidings, then use Test provider on this page.</p>
-    <ul>
-      <li>Set <code>TIDINGS_SEARXNG_URL</code> to a SearXNG <code>/search</code> address with JSON enabled. Optionally set <code>TIDINGS_SEARXNG_ENGINES</code> to offer named engines such as <code>google,bing,duckduckgo</code>.</li>
-      <li>Set <code>TIDINGS_BRAVE_API_KEY</code> or <code>TIDINGS_KAGI_API_KEY</code> to use either API directly.</li>
-    </ul>
+  {{else}}<p>Not set up yet. Choose one below.</p>{{end}}
+  {{if not .Demo}}{{range .SearchSetup}}
+  <details class="search-service"{{if .Error}} open{{end}}>
+    <summary>{{if or .Saved .Configured}}Change {{.Name}}{{else}}Set up {{.Name}}{{end}}</summary>
+    {{if .Configured}}<p>The server’s configuration sets {{.Name}}, so change it there and restart Tidings. OpenRC uses <code>/etc/conf.d/tidings</code> and systemd uses <code>/etc/tidings/tidings.env</code>.</p>{{else}}
+    {{with .Error}}<p class="error comfy-notice comfy-notice-error" role="alert">{{.}}</p>{{end}}
+    <form method="post" action="/admin/search">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <input type="hidden" name="service" value="{{.ID}}">
+      {{if .Keyed}}
+      <label for="search-{{.ID}}">{{if .Saved}}New key{{else}}Key{{end}}</label>
+      <input id="search-{{.ID}}" name="key" type="password" autocomplete="off" required maxlength="1024" aria-describedby="search-{{.ID}}-help">
+      <p class="field-help" id="search-{{.ID}}-help">{{if .Saved}}A key is saved. {{end}}{{if eq .ID "brave"}}Get one from <a href="https://api-dashboard.search.brave.com/" target="_blank" rel="noopener noreferrer">Brave’s API dashboard</a>.{{else}}Get one from <a href="https://help.kagi.com/kagi/api/search.html" target="_blank" rel="noopener noreferrer">Kagi’s API settings</a>.{{end}} It is kept in Tidings’ database and backups, and never shown again.</p>
+      {{else}}
+      <label for="search-{{.ID}}">Address</label>
+      <input id="search-{{.ID}}" name="address" type="url" inputmode="url" required maxlength="2048" placeholder="http://127.0.0.1:8080" value="{{.Address}}" aria-describedby="search-{{.ID}}-help">
+      <p class="field-help" id="search-{{.ID}}-help">Your own <a href="https://docs.searxng.org/" target="_blank" rel="noopener noreferrer">SearXNG</a>, with <code>json</code> under <code>search.formats</code> in its settings.</p>
+      <label for="search-engines">Search engines to offer separately (optional)</label>
+      <input id="search-engines" name="engines" maxlength="800" placeholder="google, bing, duckduckgo" value="{{.Engines}}">
+      {{end}}
+      <button>Test and save</button>
+      <p class="field-help">Runs one search. If it doesn’t work, nothing is saved.</p>
+    </form>{{end}}
+    {{if .Saved}}<form method="post" action="/admin/search/remove"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="service" value="{{.ID}}"><button class="text-button">Remove {{.Name}}{{if .Configured}} from Admin{{end}}</button></form>{{end}}
   </details>
+  {{end}}{{end}}
 </section>
 {{end}}
 
