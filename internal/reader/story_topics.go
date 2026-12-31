@@ -157,13 +157,15 @@ func topicMuted(title string, topics []string, link string, mutes []string) bool
 }
 
 // Words whose last letter is not a plural ending.
-var unstemmed = map[string]bool{"news": true, "series": true, "species": true, "means": true, "lens": true, "politics": true, "physics": true, "economics": true}
+var unstemmed = map[string]bool{"aids": true, "mars": true, "news": true, "series": true, "species": true, "means": true, "lens": true, "politics": true, "physics": true, "economics": true}
 
 // stemmedWords stems each word of space-separated text from interestWords.
 func stemmedWords(words string) string {
 	fields := strings.Fields(words)
 	for i, word := range fields {
-		if !unstemmed[word] {
+		if short, ok := shortPlural(word); ok {
+			fields[i] = short
+		} else if !unstemmed[word] {
 			fields[i] = wordStem(word)
 		}
 	}

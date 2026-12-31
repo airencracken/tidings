@@ -99,9 +99,29 @@ func storyFields(title string, topics []string, summary, article string) []topic
 	return fields
 }
 
+// shortPlural folds the plural of a word of two or three letters, such as "EVs",
+// "PCs", "GPUs" and "cars".
+func shortPlural(word string) (string, bool) {
+	switch word {
+	case "cpus", "gpus":
+		return word[:3], true
+	// Here the s is part of the word, or folding makes a different one.
+	case "aids", "aws", "cms", "dns", "gas", "gps", "has", "ios", "its", "lens", "mars", "nas", "news", "ops", "sms", "was", "yes":
+		return word, false
+	}
+	if len(word) != 3 && len(word) != 4 || strings.ContainsFunc(word, func(r rune) bool { return r < 'a' || r > 'z' }) ||
+		!strings.HasSuffix(word, "s") || strings.HasSuffix(word, "ss") || strings.HasSuffix(word, "us") || strings.HasSuffix(word, "is") {
+		return word, false
+	}
+	return word[:len(word)-1], true
+}
+
 // Fold common English plurals for weaker matches. Keep technical terms and
 // other scripts intact. Exact matches retain their higher weight.
 func topicWord(word string) string {
+	if short, ok := shortPlural(word); ok {
+		return short
+	}
 	if len(word) < 5 || strings.ContainsFunc(word, func(r rune) bool { return r < 'a' || r > 'z' }) {
 		return word
 	}

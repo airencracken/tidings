@@ -8598,5 +8598,29 @@
     "after": "kind IN ('skip','less')",
     "package": "./internal/reader",
     "run": "^TestReadStoriesAreNoHabitAndChoicesAre$"
+  },
+  {
+    "name": "muting EV misses EVs",
+    "file": "internal/reader/story_topics.go",
+    "before": "if short, ok := shortPlural(word); ok {",
+    "after": "if short, ok := shortPlural(word); ok && word == \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestShortPluralsMeet$"
+  },
+  {
+    "name": "an interest in EVs misses EV",
+    "file": "internal/reader/recommendations.go",
+    "before": "\tif short, ok := shortPlural(word); ok {\n\t\treturn short",
+    "after": "\tif short, ok := shortPlural(word); ok && word == \"\" {\n\t\treturn short",
+    "package": "./internal/reader",
+    "run": "^TestShortPluralsMeet$"
+  },
+  {
+    "name": "news folds into new",
+    "file": "internal/reader/recommendations.go",
+    "before": "\"nas\", \"news\", \"ops\"",
+    "after": "\"nas\", \"ops\"",
+    "package": "./internal/reader",
+    "run": "^TestShortPluralsMeet$"
   }
 ]
