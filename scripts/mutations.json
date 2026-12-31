@@ -2962,8 +2962,8 @@
   {
     "name": "site discovery excludes subscribed domains",
     "file": "internal/reader/radar.go",
-    "before": "followed[link.Domain] ||",
-    "after": "false ||",
+    "before": "if followed[site] ||",
+    "after": "if false ||",
     "package": "./internal/reader",
     "run": "^TestRadarPrivacyAndRanking$"
   },
@@ -8074,8 +8074,8 @@
   {
     "name": "another member's sources guide discovery",
     "file": "internal/reader/source_likeness.go",
-    "before": " WHERE s.user_id=? ORDER BY f.title",
-    "after": " WHERE ?>0 ORDER BY f.title",
+    "before": "SELECT feed_id FROM subscriptions WHERE user_id=?",
+    "after": "SELECT feed_id FROM subscriptions WHERE ?>0",
     "package": "./internal/reader",
     "run": "^TestDiscoverComparesWithTheClosestSources$"
   },
@@ -8138,8 +8138,8 @@
   {
     "name": "another member's feeds hide suggestions",
     "file": "internal/reader/source_likeness.go",
-    "before": " WHERE s.user_id=? AND e.import_owner IS NULL AND e.published>=?",
-    "after": " WHERE ?>0 AND e.import_owner IS NULL AND e.published>=?",
+    "before": "WHERE e.feed_id IN (`+followedFeeds+`) AND",
+    "after": "WHERE (1 OR e.feed_id IN (`+followedFeeds+`)) AND",
     "package": "./internal/reader",
     "run": "^TestDiscoverKnowsASourceAtAnotherAddress$"
   },
@@ -8150,5 +8150,77 @@
     "after": "\t_ = maps.Clone(elsewhere)\n",
     "package": "./internal/reader",
     "run": "^TestDiscoverKnowsASourceAtAnotherAddress$"
+  },
+  {
+    "name": "household sources guide those who did not join",
+    "file": "internal/reader/source_likeness.go",
+    "before": "WHERE u.group_optin=1`",
+    "after": "`",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverUsesHouseholdSourcesOnlyForThoseWhoJoined$"
+  },
+  {
+    "name": "household sources never guide discovery",
+    "file": "internal/reader/source_likeness.go",
+    "before": "WHERE u.group_optin=1`",
+    "after": "WHERE 0`",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverUsesHouseholdSourcesOnlyForThoseWhoJoined$"
+  },
+  {
+    "name": "discovery ignores what is read on broad sites",
+    "file": "internal/reader/source_likeness.go",
+    "before": "\tif taste.fromReading {\n\t\twords =",
+    "after": "\tif false {\n\t\twords =",
+    "package": "./internal/reader",
+    "run": "^TestDiscoverFollowsWhatIsReadOnBroadSites$"
+  },
+  {
+    "name": "reading with no usable story divides by nothing",
+    "file": "internal/reader/source_likeness.go",
+    "before": "if len(read) > 0 {",
+    "after": "if taste.fromReading {",
+    "package": "./internal/reader",
+    "run": "^TestFitsWithLittleToGoOn$"
+  },
+  {
+    "name": "a fit names too many sources",
+    "file": "internal/reader/source_likeness.go",
+    "before": "names[url][:min(closestSources, len(names[url]))]",
+    "after": "names[url]",
+    "package": "./internal/reader",
+    "run": "^TestFitsNameTheClosestTwo$"
+  },
+  {
+    "name": "places everyone links to are sites to follow",
+    "file": "internal/reader/radar.go",
+    "before": "if !worthFollowing(site) {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestRadarSitesLeaveOutPlacesEveryoneLinksTo$"
+  },
+  {
+    "name": "a bare home page of a shared host is a cited link",
+    "file": "internal/reader/radar.go",
+    "before": "&& u.RawQuery == \"\" && !worthFollowing(site) {",
+    "after": "&& u.RawQuery == \"\" && false {",
+    "package": "./internal/reader",
+    "run": "^TestRadarSitesLeaveOutPlacesEveryoneLinksTo$"
+  },
+  {
+    "name": "writers on a shared host are one site",
+    "file": "internal/reader/radar.go",
+    "before": "if host != domain && slices.Contains(writerHosts, domain) {",
+    "after": "if false {",
+    "package": "./internal/reader",
+    "run": "^TestCitedSite$"
+  },
+  {
+    "name": "large outlets are sites to follow",
+    "file": "internal/reader/radar.go",
+    "before": "!notReading(site) && ",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestRadarSitesLeaveOutPlacesEveryoneLinksTo$"
   }
 ]

@@ -79,6 +79,9 @@ func unitWords(v termVector) termVector {
 		total += w * w
 	}
 	out := make(termVector, len(v))
+	if total == 0 {
+		return out
+	}
 	for stem, w := range v {
 		out[stem] = w / math.Sqrt(total)
 	}
@@ -174,6 +177,7 @@ func (m *sourceMap) alike(a, b *sourceSense) float64 {
 
 // readerSource is a source the reader follows, on the map.
 type readerSource struct {
+	feed  int64
 	Title string
 	*sourceSense
 }
@@ -214,6 +218,143 @@ func (m *sourceMap) closest(url string, mine []readerSource) (float64, []string)
 	return total, names
 }
 
+// Discovery mixes four measures, because each fails someone. The sources a
+// reader follows say little when they open only some stories of broad ones;
+// their reading says little when there is not much of it; and words alone miss
+// a subject told in other words. Each is scored by how far it stands out in
+// the directory before they are added.
+const (
+	// partWeight is for the closest parts of sources: only what they read.
+	partWeight = 1.0
+	// storyWeight is for the closest stories they read.
+	storyWeight = 1.0
+	// wordWeight is for the words of everything they read.
+	wordWeight = 1.0
+	// followWeight is for the closest sources they follow.
+	followWeight = 0.5
+	// partLeast is how many read stories make a part of a source.
+	partLeast = 2
+	// nearStories is the most stories a source is compared with at once.
+	nearStories = 10
+)
+
+// sourceFit is how well a directory source suits a reader: about 0 for most
+// of them, and 3 or more for the best.
+type sourceFit struct {
+	score float64
+	// names are the reader's sources it is close to, closest first.
+	names []string
+}
+
+// fits scores every directory source for one reader.
+func (m *sourceMap) fits(mine []readerSource, taste readingTaste) map[string]sourceFit {
+	if m == nil || len(m.all) < 2 || len(mine) == 0 && !taste.fromReading {
+		return nil
+	}
+	var parts []readerSource
+	var read []topics.Sense
+	words := termVector{}
+	if taste.fromReading {
+		words = unitWords(m.space.weigh(taste.like))
+		byFeed := map[int64][]Entry{}
+		for _, story := range taste.liked {
+			byFeed[story.feed] = append(byFeed[story.feed], story.Entry)
+			if s := storiesSense([]Entry{story.Entry}); s != (topics.Sense{}) {
+				read = append(read, s)
+			}
+		}
+		for _, source := range mine {
+			if part := m.part(byFeed[source.feed]); part != nil {
+				parts = append(parts, readerSource{source.feed, source.Title, part})
+			}
+		}
+	}
+	urls := make([]string, 0, len(m.at))
+	for url := range m.at {
+		urls = append(urls, url)
+	}
+	slices.Sort(urls)
+	out := make(map[string]sourceFit, len(urls))
+	names := map[string][]string{}
+	total := 0.0
+	add := func(weight float64, measure func(url string) float64) {
+		values := make([]float64, len(urls))
+		for i, url := range urls {
+			values[i] = measure(url)
+		}
+		mean, spread := spreadOf(values)
+		for i, url := range urls {
+			fit := out[url]
+			fit.score += weight * (values[i] - mean) / spread
+			out[url] = fit
+		}
+		total += weight
+	}
+	closest := func(sources []readerSource) func(string) float64 {
+		return func(url string) float64 {
+			near, close := m.closest(url, sources)
+			for _, name := range close {
+				if !slices.Contains(names[url], name) {
+					names[url] = append(names[url], name)
+				}
+			}
+			return near
+		}
+	}
+	if len(parts) > 0 {
+		add(partWeight, closest(parts))
+	}
+	if len(read) > 0 {
+		add(storyWeight, func(url string) float64 { return m.nearRead(m.at[url], read) })
+		add(wordWeight, func(url string) float64 {
+			dot := 0.0
+			for stem, w := range m.at[url].words {
+				dot += w * words[stem]
+			}
+			return dot
+		})
+	}
+	if len(mine) > 0 {
+		add(followWeight, closest(mine))
+	}
+	for url, fit := range out {
+		fit.score /= total
+		fit.names = names[url][:min(closestSources, len(names[url]))]
+		out[url] = fit
+	}
+	return out
+}
+
+// part places what a reader read of one source.
+func (m *sourceMap) part(stories []Entry) *sourceSense {
+	if len(stories) < partLeast {
+		return nil
+	}
+	sense := storiesSense(stories)
+	if sense == (topics.Sense{}) {
+		return nil
+	}
+	s := &sourceSense{sense: sense, words: unitWords(m.space.weigh(ProfileStories(stories, time.Now()).vector()))}
+	m.settle(s)
+	return s
+}
+
+// nearRead is how alike a source is to the quarter of the read stories most
+// like it.
+func (m *sourceMap) nearRead(s *sourceSense, read []topics.Sense) float64 {
+	values := make([]float64, len(read))
+	for i, story := range read {
+		values[i] = s.sense.Toward(story, m.middle)
+	}
+	slices.Sort(values)
+	most := values[len(values)-max(1, min(nearStories, len(values)/4)):]
+	mean := 0.0
+	for _, v := range most {
+		mean += v / float64(len(most))
+	}
+	return mean
+}
+
 // placedSources remembers where followed sources outside the directory are.
 // It is worked out from their public stories, so it is the same for every
 // member and holds nothing about any of them.
@@ -228,16 +369,21 @@ type placedSource struct {
 	*sourceSense
 }
 
+// followedFeeds are the sources a member follows, their own and the household's
+// if they joined it. Its values are the member twice.
+const followedFeeds = `SELECT feed_id FROM subscriptions WHERE user_id=?
+ UNION SELECT g.feed_id FROM group_feeds g JOIN users u ON u.id=? WHERE u.group_optin=1`
+
 // readerSources are the sources a member follows, on the map. One whose
 // stories they mostly skip is left out.
 func (a *App) readerSources(ctx context.Context, uid int64, m *sourceMap, now time.Time) ([]readerSource, error) {
 	rows, err := a.Store.DB.QueryContext(ctx, `SELECT f.id,f.url,f.title,
  coalesce((SELECT max(e.id) FROM entries e WHERE e.feed_id=f.id AND e.import_owner IS NULL),0),
  coalesce(taste.liked,0),coalesce(taste.skipped,0)
- FROM subscriptions s JOIN feeds f ON f.id=s.feed_id
+ FROM feeds f
  LEFT JOIN (SELECT e.feed_id,sum(st.skipped=0 AND (st.read=1 OR st.saved=1)) AS liked,sum(st.skipped) AS skipped
   FROM states st JOIN entries e ON e.id=st.entry_id WHERE st.user_id=? AND e.published>=? GROUP BY e.feed_id) taste ON taste.feed_id=f.id
- WHERE s.user_id=? ORDER BY f.title COLLATE NOCASE,f.id`, uid, now.AddDate(0, 0, -recommendationDays).Unix(), uid)
+ WHERE f.id IN (`+followedFeeds+`) ORDER BY f.title COLLATE NOCASE,f.id`, uid, now.AddDate(0, 0, -recommendationDays).Unix(), uid, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +417,7 @@ func (a *App) readerSources(ctx context.Context, uid int64, m *sourceMap, now ti
 			}
 		}
 		if at != nil {
-			out = append(out, readerSource{f.title, at})
+			out = append(out, readerSource{f.id, f.title, at})
 		}
 	}
 	return out, nil
@@ -284,8 +430,8 @@ const sameHeadlines = 2
 // followedElsewhere are the directory sources a member already follows at
 // another address, told by their headlines.
 func (s *Store) followedElsewhere(ctx context.Context, uid int64, profiles map[string]TopicProfile, now time.Time) (map[string]bool, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT e.feed_id,e.title FROM entries e JOIN subscriptions s ON s.feed_id=e.feed_id
- WHERE s.user_id=? AND e.import_owner IS NULL AND e.published>=?`, uid, now.Add(-profileKeptFor).Unix())
+	rows, err := s.DB.QueryContext(ctx, `SELECT e.feed_id,e.title FROM entries e
+ WHERE e.feed_id IN (`+followedFeeds+`) AND e.import_owner IS NULL AND e.published>=?`, uid, uid, now.Add(-profileKeptFor).Unix())
 	if err != nil {
 		return nil, err
 	}

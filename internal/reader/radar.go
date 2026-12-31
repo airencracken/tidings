@@ -77,6 +77,31 @@ func hostDomain(address string) string {
 	return publisherDomain(strings.ToLower(u.Hostname()))
 }
 
+// writerHosts give each writer a name of their own under one domain.
+var writerHosts = []string{"substack.com", "medium.com", "wordpress.com", "tumblr.com", "beehiiv.com", "ghost.io"}
+
+// citedSite is the site an address belongs to: its domain, or the writer's own
+// name on a host many writers share.
+func citedSite(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	host := strings.TrimPrefix(strings.TrimSuffix(strings.ToLower(u.Hostname()), "."), "www.")
+	domain := publisherDomain(host)
+	if host != domain && slices.Contains(writerHosts, domain) {
+		return host
+	}
+	return domain
+}
+
+// worthFollowing says whether a cited site could be one to follow, not a
+// place that holds everyone's videos, code or posts, a shop, or a large
+// outlet the reader already knows.
+func worthFollowing(site string) bool {
+	return site != "" && !notReading(site) && !slices.Contains(notWriters, site) && !slices.Contains(writerHosts, site)
+}
+
 // Use the same story visibility, skip, source and mute rules as All stories.
 // Scan stored feed excerpts only. A publisher cannot cause an outbound request.
 func (s *Store) linkRadar(ctx context.Context, uid int64, now time.Time, days int, v *radarView) error {
@@ -95,7 +120,7 @@ func (s *Store) linkRadar(ctx context.Context, uid int64, now time.Time, days in
 			return err
 		}
 		for _, f := range feeds {
-			followed[hostDomain(f.URL)] = true
+			followed[citedSite(f.URL)] = true
 		}
 	}
 	where, args := entryWhere(uid, Filter{View: "all", Since: now.Add(-time.Duration(days) * 24 * time.Hour).Unix(), Until: now.Unix() + 1})
@@ -123,12 +148,23 @@ func (s *Store) linkRadar(ctx context.Context, uid int64, now time.Time, days in
 			continue
 		}
 		for _, link := range outboundLinks(address, m.Story, body, source) {
-			if followed[link.Domain] || len(terms) > 0 && !matchesCatalogTerms(catalogSearchText(link.Title+" "+link.Domain+" "+m.Story+" "+m.Publisher), terms) {
+			site := citedSite(link.URL)
+			if v.Sites {
+				// Everyone links to YouTube and GitHub, which says nothing
+				// about what to follow.
+				if !worthFollowing(site) {
+					continue
+				}
+				link.Domain = site
+			} else if u, err := url.Parse(link.URL); err == nil && strings.Trim(u.Path, "/") == "" && u.RawQuery == "" && !worthFollowing(site) {
+				continue
+			}
+			if followed[site] || len(terms) > 0 && !matchesCatalogTerms(catalogSearchText(link.Title+" "+link.Domain+" "+m.Story+" "+m.Publisher), terms) {
 				continue
 			}
 			key := link.URL
 			if v.Sites {
-				key = link.Domain
+				key = site
 			}
 			c := found[key]
 			if c == nil {

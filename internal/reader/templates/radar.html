@@ -16,7 +16,7 @@
   </form>
 </section>
 <div class="finder-results">
-<p class="field-help">Checked {{$v.Scanned}} recent stories. Links cited by more publishers come first, then those from saved stories and your interests. {{if $v.Sites}}Sites you already follow by domain are hidden. {{end}}Tidings contacts a site when you check it for a feed.</p>
+<p class="field-help">Checked {{$v.Scanned}} recent stories. Links cited by more publishers come first, then those from saved stories and your interests. {{if $v.Sites}}Sites you already follow are hidden, and so are large news outlets and places everyone links to, like YouTube and GitHub. {{end}}Tidings contacts a site when you check it for a feed.</p>
 {{if and $v.Sites $v.Results}}
 <p>Select up to six sites to compare their feeds.</p>
 <form method="post" action="/discover/compare" data-finder>

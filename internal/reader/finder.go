@@ -70,9 +70,8 @@ type directoryRanking struct {
 	space    profileSpace
 	like     termVector
 	taste    readingTaste
-	// places and mine compare a source with the ones the reader follows.
-	places *sourceMap
-	mine   []readerSource
+	// fits is how well each directory source suits the reader.
+	fits map[string]sourceFit
 }
 
 // Search the built-in directory without sending the reader's words or
@@ -189,11 +188,12 @@ func (a *App) findSources(w http.ResponseWriter, r *http.Request) {
 			a.fail(w, r, err)
 			return
 		}
-		ranking.places = set.places
-		if ranking.mine, err = a.readerSources(ctx, uid, set.places, time.Now()); err != nil {
+		mine, err := a.readerSources(ctx, uid, set.places, time.Now())
+		if err != nil {
 			a.fail(w, r, err)
 			return
 		}
+		ranking.fits = set.places.fits(mine, ranking.taste)
 	}
 	results := rankDirectory(a.Catalog, enabled, followed, v, topics, ranking)
 	if v.Landing = v.Query == "" && v.Like == 0 && number == 1; v.Landing {
@@ -428,21 +428,27 @@ func rankDirectory(catalog []Suggestion, enabled, followed map[string]bool, v fi
 				score, why, subject = total, interestsReason(matched), matched[0].Phrase
 			}
 		}
-		// On the landing page, how close the source is to the closest ones the
-		// reader follows, out of 60, less what they skip. When it says more
-		// than the matched interests do, it gives the reason.
-		near, names := 0.0, []string(nil)
-		if v.Query == "" && v.Like == 0 {
-			near, names = ranking.places.closest(item.URL, ranking.mine)
-		}
-		if len(names) > 0 {
-			fit := int(math.Round(min(60, 10*near) - 30*cosine(avoid, ranking.space.weigh(profile.vector()))))
-			if fit > score {
-				why, subject = "Close to "+listWords(names), names[0]
+		// On the landing page, how well the source suits the reader, out of
+		// 60, less what they skip. When it says more than the matched
+		// interests do, it gives the reason.
+		fits, placed := ranking.fits[item.URL]
+		if placed && v.Query == "" && v.Like == 0 {
+			theirs := ranking.space.weigh(profile.vector())
+			if fit := int(math.Round(min(60, 15*fits.score) - 30*cosine(avoid, theirs))); fit >= 3 {
+				shared := ranking.space.sharedWords(taste, theirs, 3)
+				switch {
+				case fit <= score:
+				case len(fits.names) > 0:
+					why, subject = "Close to "+listWords(fits.names), fits.names[0]
+				case len(shared) > 0 && ranking.taste.fromReading:
+					why, subject = "Close to your reading: "+listWords(shared), shared[0]
+				}
+				if why != "" {
+					score += fit
+				}
 			}
-			score += max(0, fit)
-		} else if len(ranking.mine) == 0 && len(taste) > 0 && len(profile.Terms) > 0 && v.Query == "" && v.Like == 0 {
-			// Without a source to compare with, the words of what they read.
+		} else if len(taste) > 0 && len(profile.Terms) > 0 && v.Query == "" && v.Like == 0 {
+			// A source with no place yet is compared by words alone.
 			theirs := ranking.space.weigh(profile.vector())
 			if fit := int(math.Round(tasteScore(taste, avoid, theirs))); fit >= 3 {
 				if shared := ranking.space.sharedWords(taste, theirs, 3); fit > score && len(shared) > 0 {

@@ -27,6 +27,13 @@ type readingTaste struct {
 	// fromReading is false when the reader's subscriptions stood in for a
 	// history too short to go on.
 	fromReading bool
+	// liked are the stories behind it, newest first.
+	liked []likedStory
+}
+
+type likedStory struct {
+	feed int64
+	Entry
 }
 
 func (s *Store) readingTaste(ctx context.Context, uid int64, now time.Time) (readingTaste, error) {
@@ -38,7 +45,7 @@ WITH opened AS (
   SELECT st.entry_id FROM states st JOIN entries e ON e.id=st.entry_id
   WHERE st.user_id=? AND (st.saved=1 OR st.skipped=1 OR st.read=1) AND e.published BETWEEN ? AND ?
 )
-SELECT e.title,substr(e.body,1,?),
+SELECT e.feed_id,e.published,e.title,substr(e.body,1,?),
        (e.id IN (SELECT entry_id FROM opened)) + coalesce(st.read,0) + 2*coalesce(st.saved,0),
        coalesce(st.skipped,0)
 FROM entries e LEFT JOIN states st ON st.user_id=? AND st.entry_id=e.id
@@ -52,10 +59,12 @@ ORDER BY e.published DESC,e.id DESC LIMIT ?`,
 	defer rows.Close()
 	var liked, skipped []string
 	var weights []float64
+	var stories []likedStory
 	for rows.Next() {
 		var title, body string
+		var story likedStory
 		var strength, skip int
-		if err := rows.Scan(&title, &body, &strength, &skip); err != nil {
+		if err := rows.Scan(&story.feed, &story.Published, &title, &body, &strength, &skip); err != nil {
 			return readingTaste{}, err
 		}
 		text := storyTopicText(title, body)
@@ -64,6 +73,8 @@ ORDER BY e.published DESC,e.id DESC LIMIT ?`,
 			skipped = append(skipped, text)
 		case strength > 0:
 			liked = append(liked, text)
+			story.Title, story.Body = title, body
+			stories = append(stories, story)
 			weights = append(weights, float64(strength))
 		}
 	}
@@ -71,7 +82,7 @@ ORDER BY e.published DESC,e.id DESC LIMIT ?`,
 		return readingTaste{}, err
 	}
 	if len(liked) >= readingLeast {
-		return readingTaste{like: weightedVector(liked, weights), avoid: storiesVector(skipped), fromReading: true}, nil
+		return readingTaste{like: weightedVector(liked, weights), avoid: storiesVector(skipped), fromReading: true, liked: stories}, nil
 	}
 	followed, err := s.followedTexts(ctx, uid)
 	if err != nil {

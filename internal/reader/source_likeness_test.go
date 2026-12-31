@@ -232,7 +232,7 @@ func TestLikenessFindsHiddenSources(t *testing.T) {
 				if i == h {
 					continue
 				}
-				mine = append(mine, readerSource{url, m.at[url]})
+				mine = append(mine, readerSource{0, url, m.at[url]})
 				for stem, w := range profiles[url].vector() {
 					words[stem] += w
 				}
@@ -257,6 +257,119 @@ func TestLikenessFindsHiddenSources(t *testing.T) {
 	t.Logf("typical place of a hidden source: %d, by words alone %d", middle, was)
 	if middle*4 > was*3 {
 		t.Errorf("a hidden source typically comes %d, against %d by words alone", middle, was)
+	}
+}
+
+// Someone who opens only the space stories of broad sites wants space sources,
+// not more broad sites.
+func TestDiscoverFollowsWhatIsReadOnBroadSites(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	now := time.Now()
+	space := []string{"Rocket launch carries a satellite to orbit", "Astronomers find a planet around a distant star", "NASA delays the crewed Moon mission", "Mars rover finds signs of ancient water", "Space telescope sees the earliest galaxies", "Astronauts return from the space station"}
+	rest := []string{"Bank raises interest rates again", "Striker scores twice in the cup final", "New phone has a brighter screen", "Senate votes on the budget bill", "Recipe for a slow roast dinner", "Film festival names its winner", "Laptop deals for the holidays", "Mayor opens the new bridge"}
+	for f := range 3 {
+		feed := recommendationSource(t, h.store, 2, fmt.Sprintf("daily-%d", f), false)
+		for i, title := range slices.Concat(space, rest) {
+			id := recommendationStory(t, h.store, feed.ID, 0, fmt.Sprintf("%s, part %d", title, f+1), now.Add(-time.Duration(i+1)*time.Hour))
+			if i < len(space) {
+				tasteExec(t, h.store, "INSERT INTO story_visits(user_id,entry_id,opened) VALUES(2,?,?)", id, now.Add(-time.Minute).Unix())
+			}
+		}
+	}
+	fits := 0
+	page := cards(t, h, 2)
+	for _, card := range page[:8] {
+		if strings.Contains(card, "Space ·") {
+			fits++
+		}
+	}
+	if fits < 5 {
+		t.Errorf("%d of the first eight suggestions are about space", fits)
+	}
+	if strings.Contains(strings.Join(cards(t, h, 3), ""), "Close to daily-") {
+		t.Error("another member's reading was used")
+	}
+}
+
+func TestDiscoverUsesHouseholdSourcesOnlyForThoseWhoJoined(t *testing.T) {
+	t.Parallel()
+	h := likeWorld(t, "Krebs on Security")
+	tasteExec(t, h.store, "DELETE FROM subscriptions")
+	tasteExec(t, h.store, "INSERT INTO group_feeds(feed_id) SELECT id FROM feeds WHERE title='Krebs on Security'")
+	for _, joined := range []int{0, 1} {
+		tasteExec(t, h.store, "UPDATE users SET group_optin=? WHERE id=2", joined)
+		if got := strings.Contains(strings.Join(cards(t, h, 2), ""), "Close to Krebs on Security"); got != (joined == 1) {
+			t.Errorf("joined %d: suggestions from household sources: %v", joined, got)
+		}
+	}
+}
+
+// What was read and what is followed can point at different sources. A card
+// still names only the closest two.
+func TestFitsNameTheClosestTwo(t *testing.T) {
+	t.Parallel()
+	m := newSourceMap(catalogProfiles(), catalogSpace())
+	at := func(site string) *sourceSense {
+		for url, s := range m.at {
+			if strings.Contains(url, site) {
+				return s
+			}
+		}
+		t.Fatal("not in the directory:", site)
+		return nil
+	}
+	mine := []readerSource{{1, "One", at("krebsonsecurity.com")}, {2, "Two", at("bleepingcomputer.com")}, {3, "Three", at("universetoday.com")}, {4, "Four", at("nintendolife.com")}}
+	taste := readingTaste{fromReading: true, like: termVector{}}
+	for _, feed := range []int64{3, 4} {
+		for _, title := range []string{"Ransomware gang breaches a hospital network", "Hackers exploit a zero-day vulnerability in VPN servers", "Malware steals passwords from infected browsers"} {
+			taste.liked = append(taste.liked, likedStory{feed, Entry{Title: title}})
+		}
+	}
+	read := 0
+	for url, fit := range m.fits(mine, taste) {
+		if len(fit.names) > closestSources {
+			t.Fatalf("%s names %v", url, fit.names)
+		}
+		if slices.Contains(fit.names, "Three") && slices.Contains(fit.names, "Four") {
+			read++
+		}
+	}
+	if read == 0 {
+		t.Error("no source is close to what was read")
+	}
+}
+
+// Each measure can be missing, and none may give a score that is not a number.
+func TestFitsWithLittleToGoOn(t *testing.T) {
+	t.Parallel()
+	m := newSourceMap(catalogProfiles(), catalogSpace())
+	story := func(feed int64, title string) likedStory { return likedStory{feed, Entry{Title: title}} }
+	one := []readerSource{{1, "One", m.all[0]}}
+	for name, tc := range map[string]struct {
+		mine  []readerSource
+		taste readingTaste
+		none  bool
+	}{
+		"nothing":               {none: true},
+		"follows only":          {mine: one},
+		"reading only":          {taste: readingTaste{fromReading: true, like: termVector{"rocket": 1}, liked: []likedStory{story(9, "Rocket launch")}}},
+		"reading without words": {mine: one, taste: readingTaste{fromReading: true, liked: []likedStory{story(1, ""), story(1, "...")}}},
+		"both":                  {mine: one, taste: readingTaste{fromReading: true, like: termVector{"rocket": 1}, liked: []likedStory{story(1, "Rocket launch"), story(1, "Moon mission")}}},
+	} {
+		fits := m.fits(tc.mine, tc.taste)
+		if (fits == nil) != tc.none {
+			t.Errorf("%s: %d fits", name, len(fits))
+		}
+		for url, fit := range fits {
+			if math.IsNaN(fit.score) || math.IsInf(fit.score, 0) || len(fit.names) > closestSources {
+				t.Fatalf("%s: %s scored %+v", name, url, fit)
+			}
+		}
+	}
+	var none *sourceMap
+	if none.fits(one, readingTaste{}) != nil {
+		t.Error("no map gave fits")
 	}
 }
 

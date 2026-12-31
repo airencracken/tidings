@@ -73,11 +73,15 @@ starts with **Sites your sources cite**: the sites most linked from the last
 month of stories in your feeds, each with **Check for a feed**. Next come
 **Sites that keep coming up** on front pages such as Hacker News, if
 the owner turned on [Front pages](#front-pages). Below come
-directory sources, ranked by how close they are to the sources you follow
-that they are most like. The small network that finds topics does the
-comparing on your server, together with the uncommon words two sources share.
-A source you mostly skip is left out, and the stories you skip count against
-a suggestion. Each source says which of yours it is close to, such as "Close
+directory sources, ranked by a mix of what you read and what you follow.
+The small network that finds topics compares each one, on your server, with
+the stories you opened, read or saved in the last month, with what you read
+from each of your sources, and with the sources themselves. The words those
+stories share count too. So if you only open the space stories on a general
+news site, you are shown space sources. With little reading history yet, the
+sources you follow stand in. Household sources count if you joined them. A
+source you mostly skip is left out, and the stories you skip count against a
+suggestion. Each source says which of yours it is close to, such as "Close
 to Krebs on Security", how often it posts, and a few recent
 headlines. Collections and local news are at the bottom.
 
@@ -418,8 +422,10 @@ at references in saved stories. Each result links back to the stories
 that mentioned it. Links from more distinct publishing domains come first,
 then links from saved stories and matches to your interests.
 
-Choose **Sites to follow** to group links by domain and hide domains in
-your personal subscriptions. Pick up to six sites and **Compare feeds**
+Choose **Sites to follow** to group links by site and hide the ones you
+already follow. It also leaves out large news outlets and places everyone
+links to, such as YouTube, GitHub and Wikipedia. Blogs on Substack, Medium
+and similar hosts are listed one by one. Pick up to six sites and **Compare feeds**
 to see recent headlines and subscribe. Sites can appear here even if
 they aren't in the catalog. No search provider is needed.
 

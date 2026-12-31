@@ -94,6 +94,70 @@ func TestRadarPrivacyAndRanking(t *testing.T) {
 	}
 }
 
+// Everyone links to YouTube and GitHub, so they are not sites to follow. One
+// video or project that several sources mention is still a link worth seeing.
+func TestRadarSitesLeaveOutPlacesEveryoneLinksTo(t *testing.T) {
+	t.Parallel()
+	h := webHarness(t)
+	now := time.Now().Unix()
+	common := []string{"https://www.youtube.com/watch?v=abc", "https://github.com/someone/project", "https://en.wikipedia.org/wiki/Lens", "https://www.nytimes.com/story", "https://apps.apple.com/app/1", "https://substack.com/home", "https://github.com/"}
+	for i, host := range []string{"one.org", "two.org"} {
+		f := recommendationSource(t, h.store, 2, host, false)
+		tasteExec(t, h.store, "UPDATE feeds SET url=? WHERE id=?", "https://"+host+"/feed", f.ID)
+		story := repeatStory(host, "Notes from "+host, now-int64(i))
+		story.URL = "https://" + host + "/notes"
+		for n, address := range common {
+			story.BodyHTML += fmt.Sprintf(`<a href="%s">Common link %d</a>`, address, n)
+		}
+		story.BodyHTML += `<a href="https://ada.substack.com/p/one">Letter from Ada</a><a href="https://grace.substack.com/p/two">Letter from Grace</a><a href="https://small-example.org/post">A small site</a>`
+		applyRepeatStories(t, h.store, f, story)
+	}
+	picks := func() string { return h.request(2, "GET", "/radar?view=sites", nil).Body.String() }
+	sites := picks()
+	for _, want := range []string{"ada.substack.com ·", "grace.substack.com ·", "small-example.org ·"} {
+		if !strings.Contains(sites, want) {
+			t.Errorf("sites are missing %q", want)
+		}
+	}
+	if n := strings.Count(sites, `name="pick"`); n != 3 || strings.Contains(sites, "Common link") {
+		t.Errorf("%d sites, want only the three worth following", n)
+	}
+	landing := h.request(2, "GET", "/discover", nil).Body.String()
+	if !strings.Contains(landing, "<strong>small-example.org</strong>") || strings.Contains(landing, "<strong>youtube.com</strong>") || strings.Contains(landing, "<strong>github.com</strong>") {
+		t.Error("Discover suggests a place everyone links to")
+	}
+	links := h.request(2, "GET", "/radar", nil).Body.String()
+	for n := range common {
+		// The last is a bare home page, which is no particular thing to read.
+		if got := strings.Contains(links, fmt.Sprintf("Common link %d", n)); got != (n < len(common)-1) {
+			t.Errorf("%s among links: %v", common[n], got)
+		}
+	}
+	// Following one writer hides that writer, not everyone on the host.
+	f := recommendationSource(t, h.store, 2, "Ada", false)
+	tasteExec(t, h.store, "UPDATE feeds SET url='https://ada.substack.com/feed' WHERE id=?", f.ID)
+	if sites = picks(); strings.Contains(sites, "ada.substack.com ·") || !strings.Contains(sites, "grace.substack.com ·") {
+		t.Error("following one writer changed the others")
+	}
+}
+
+func TestCitedSite(t *testing.T) {
+	t.Parallel()
+	for address, want := range map[string]string{
+		"https://www.example.org/a": "example.org", "https://blog.example.org/a": "example.org", "https://ADA.substack.com./p": "ada.substack.com",
+		"https://www.substack.com/x": "substack.com", "https://ada.github.io/x": "ada.github.io", "%zz": "", "": "",
+	} {
+		if got := citedSite(address); got != want {
+			t.Errorf("citedSite(%q) = %q, want %q", address, got, want)
+		}
+	}
+	for site, want := range map[string]bool{"youtube.com": false, "github.com": false, "google.com": false, "substack.com": false, "": false, "ada.substack.com": true, "example.org": true} {
+		if got := worthFollowing(site); got != want {
+			t.Errorf("worthFollowing(%q) = %v", site, got)
+		}
+	}
+}
+
 func TestRadarBoundedLinks(t *testing.T) {
 	for n := 0; n < 80; n++ {
 		body := `<a href="file:///dev/null">Invalid</a><a href="javascript:void(0)">Unsafe</a><a href="https://out-example.org/unsubscribe">Settings</a>` + strings.Repeat(`<a href="https://out-example.org/post">Visible</a>`, n)
