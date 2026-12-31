@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-comfy-app="tidings" data-theme-key="tidings-theme"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><script src="/static/comfyware/theme.js"></script><title>Your answers · Tidings preview</title><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/comfyware/palettes.css"><link rel="stylesheet" href="/static/comfyware/components.css"><link rel="stylesheet" href="/answers.css"><script src="/answers.js" defer></script></head>
+<body><a href="#main" class="skip-link">Skip to the stories</a>
+<main id="main" class="container narrow">
+{{if not .Interests}}
+<section class="paper">
+<h1>What are you interested in?</h1>
+<p>The export has no saved interests in it, so the preview needs them from you. Write one on each line. If a word has two meanings, add which one after a colon, such as <strong>architecture: buildings</strong>.</p>
+<form method="post" action="/answers/interests"><input type="hidden" name="csrf" value="{{.CSRF}}">
+<label for="interests">Your interests</label><textarea id="interests" name="interests" rows="8" required maxlength="8000"></textarea>
+<p><button>Save and show stories</button></p></form>
+</section>
+{{else}}
+<h1>What do you think of these?</h1>
+<p>{{len .Stories}} stories, in no particular order. Some are from the new list, some are what the old rules would have picked, and some just missed. Answers are saved as you choose them, in a file on this computer.</p>
+<p class="field-help answers-keys">Keys: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> for the first question, <kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd> for the second, <kbd>n</kbd> for a note, <kbd>j</kbd> and <kbd>k</kbd> for the next and previous story.</p>
+<p><strong data-answered role="status">{{.Answered}} of {{len .Stories}} answered</strong></p>
+{{if .Changed}}<form class="paper answers-changed" method="post" action="/answers/new"><input type="hidden" name="csrf" value="{{.CSRF}}"><p>Your interests have changed since this list was made.</p><button>Make a new list</button></form>{{end}}
+{{range $i, $s := .Stories}}
+<form class="paper answer" id="story-{{$i}}" method="post" action="/answers" tabindex="-1">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="round" value="{{$.Round}}"><input type="hidden" name="story" value="{{$i}}">
+<p class="answer-source">{{.Source}} · {{date .Published}}</p>
+<h2>{{if .ID}}<a href="/story/{{.ID}}" target="_blank">{{.Title}}</a>{{else}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a>{{end}}</h2>
+{{with .Opening}}<p class="excerpt">{{.}}</p>{{end}}
+<p class="answer-reason">{{.Reason}}</p>
+<fieldset><legend>Is this about what it says?</legend>{{range $n, $a := $.About}}<label><input type="radio" name="about" value="{{$a}}"{{if eq $a $s.About}} checked{{end}}> <kbd>{{add $n 1}}</kbd> {{if eq $a "yes"}}Yes{{else if eq $a "partly"}}Partly{{else}}No{{end}}</label>{{end}}</fieldset>
+<fieldset><legend>Would you want it?</legend>{{range $n, $a := $.Want}}<label><input type="radio" name="want" value="{{$a}}"{{if eq $a $s.Want}} checked{{end}}> <kbd>{{add $n 4}}</kbd> {{if eq $a "yes"}}Yes{{else if eq $a "maybe"}}Maybe{{else}}No{{end}}</label>{{end}}</fieldset>
+<label for="note-{{$i}}">Note, if you like</label><input id="note-{{$i}}" name="note" value="{{.Note}}" maxlength="500" autocomplete="off">
+<p class="answer-saved"><button class="button secondary small">Save</button> <span role="status" data-saved>{{if and .About .Want}}Saved{{end}}</span></p>
+</form>
+{{else}}<p class="paper">No story fits your interests, not even nearly.</p>{{end}}
+<section class="paper"><h2>That’s all of them</h2>
+<p>You can change any answer. To try other interests, <a href="/worth-a-look#saved-interests">change them</a> and come back here. This list and its answers are kept when you make a new one.</p>
+<form method="post" action="/answers/new"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="button secondary">Make a new list</button></form></section>
+{{end}}
+</main></body></html>
