@@ -5,6 +5,47 @@ person who runs the server. Versions after 0.35.0 back up an older
 database before changing it. Going to 0.35.0 or earlier, back up the stopped data
 directory yourself. Either way, keep a recent copy on another machine.
 
+## 0.36.0
+
+**Worth a look** is a new page of up to 12 stories, and every upgrade that
+changes the database now makes a backup first.
+
+**Worth a look** replaces **Interest matches**. It mixes stories about your
+interests from sources you follow with up to six from places you don't, such as
+articles that several of your sources link to. Each one says why it is there,
+and you can follow its source from the list. Old links and bookmarks lead to the
+new page. The filters that Interest matches had are gone.
+
+- A third small neural network finds stories about an interest that don't use
+  its words. It reads English, and it is sometimes wrong. If a word has two
+  meanings, open **Which meaning?** and add one, such as "buildings" for
+  "architecture". That narrows the list, but a story that uses the word the
+  other way can still get through.
+- Every interest gets a turn, so one busy subject doesn't fill the page.
+- Sources you open or save stories from come higher, and ones you skip come
+  lower. Only your own reading counts, and nobody else's list changes.
+- **Less like this** hides a story and up to ten that are very close to it, on
+  this page only. You can look over your choices and undo them.
+
+The list is made on your server, from stories it already has.
+
+**In the news** is the new name of Who's in the news, now at `/news`. The old
+address still works.
+
+**A backup before every database upgrade.** When a new version has to change the
+database, as this one does, Tidings first makes a verified backup of it. If it
+can't, it changes nothing and tells you why. The backup is on the same disk, so
+keep a copy on another machine too.
+
+### If you run the server
+
+- The program is about 8 MiB larger, because the network is part of it.
+- The database needs an upgrade, which happens when the new version starts.
+  Leave room on the disk for up to two more copies of the database. See
+  [automatic backups](automatic-backups.md) if there isn't enough.
+- The SSH reader still lists Interest matches, which go by words alone.
+- This release uses Comfylib 0.23.0.
+
 ## 0.35.0
 
 Discover suggests sources from what you actually read, and the sites your
