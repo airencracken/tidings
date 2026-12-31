@@ -45,6 +45,9 @@ type webSite struct {
 	// not that it likes them.
 	Recommends []string `json:"recommends,omitempty"`
 	Mentions   []string `json:"mentions,omitempty"`
+	// Found is a site that came from a link, not with the release. Its feed
+	// address is what the site said, so it does not prove whose feed it is.
+	Found bool `json:"-"`
 	// Sense is where the topics net placed the site when the list was made.
 	Sense string `json:"sense,omitempty"`
 }

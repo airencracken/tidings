@@ -217,6 +217,50 @@ func TestWhatCountsAsASmallSite(t *testing.T) {
 	}
 }
 
+// A page can name any feed as its own. That does not make it so, and one feed
+// belongs to one site.
+func TestASiteCannotClaimAnothersFeed(t *testing.T) {
+	t.Parallel()
+	h, server, feeds, mine, _ := growHarness(t)
+	now := time.Now()
+	serve := server.reply
+	server.reply = func(r *http.Request) (int, string) {
+		if r.URL.Host == "copy-cat.org" {
+			return 200, `<html><head><link rel="alternate" type="application/rss+xml" href="https://garden-notes.org/feed.xml"></head></html>`
+		}
+		if r.URL.Host == "feeds.feed-service.com" {
+			return 200, feeds["shed-diary.org"]
+		}
+		if r.URL.Host == "shed-diary.org" {
+			return 200, `<html><head><link rel="alternate" type="application/rss+xml" href="https://feeds.feed-service.com/shed"></head></html>`
+		}
+		return serve(r)
+	}
+	linkStory(t, h, mine, "a", now.Add(-time.Hour), "https://copy-cat.org/1", "https://garden-notes.org/1", "https://shed-diary.org/1")
+	tend(t, h, now)
+	if got := foundNames(t, h); !slices.Equal(got, []string{"garden-notes.org", "shed-diary.org"}) {
+		t.Fatal("found", got)
+	}
+	// The feed service now has someone else's stories at that address.
+	feeds["shed-diary.org"] = personalFeed("other-shed.org", "Shed Diary", now, 6, gardenText)
+	for _, days := range []int{9, 11} {
+		tend(t, h, now.AddDate(0, 0, days))
+	}
+	if got := migratedTestColumn(t, h.store.DB, "SELECT why FROM small_web_checks WHERE feed='https://feeds.feed-service.com/shed' AND doubts>=2"); !slices.Equal(got, []string{"moved"}) {
+		t.Fatal("still trusts the address", got)
+	}
+	// The same site under another name is not shown twice.
+	tasteExec(t, h.store, "DELETE FROM found_sites WHERE site='copy-cat.org'")
+	feeds["garden-notes.org"] = strings.ReplaceAll(feeds["garden-notes.org"], "https://garden-notes.org/", "https://copy-cat.org/")
+	tend(t, h, now)
+	if got := foundNames(t, h); slices.Contains(got, "copy-cat.org") {
+		t.Fatal("two sites share a feed", got)
+	}
+	if _, err := h.store.DB.Exec("INSERT INTO found_sites(site,again,small,title,feed) VALUES('twice.org',1,1,'Twice','https://garden-notes.org/feed.xml')"); err == nil {
+		t.Fatal("the database takes one feed for two sites")
+	}
+}
+
 // A newsroom posts too often to be one person.
 func TestABusySiteIsNotSmall(t *testing.T) {
 	t.Parallel()

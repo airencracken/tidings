@@ -40,3 +40,4 @@ CREATE TABLE IF NOT EXISTS found_sites (
  sense TEXT NOT NULL DEFAULT '' CHECK(length(sense)<=512),
  CHECK(small=0 OR feed<>'' AND title<>'')
 ) WITHOUT ROWID;
+CREATE UNIQUE INDEX IF NOT EXISTS found_sites_feed ON found_sites(feed) WHERE small=1;

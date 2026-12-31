@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -164,8 +165,15 @@ func (a *App) lookForSite(ctx context.Context, now time.Time) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if found != nil && slices.ContainsFunc(web.sites, func(s *webSite) bool { return s.Feed == found.Feed }) {
-		found = nil // It is on the list under another name.
+	if found != nil {
+		// It may be known by another name already, with the same feed.
+		known, err := a.Store.foundSites(ctx)
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(slices.AppendSeq(slices.Clone(web.sites), maps.Values(known)), func(s *webSite) bool { return s.Feed == found.Feed && s.Site != site }) {
+			found = nil
+		}
 	}
 	if found != nil {
 		// Without its pages it would not be shown, so they go first.
@@ -185,7 +193,7 @@ func (a *App) lookForSite(ctx context.Context, now time.Time) error {
 // lookAtSite says whether a site is a small one that is fit to show. It
 // returns nil when it is not, or when it has no feed to tell by.
 func (a *App) lookAtSite(ctx context.Context, site string, now time.Time) (*webSite, webCheck) {
-	s := &webSite{Site: site, URL: "https://" + site + "/", Small: true}
+	s := &webSite{Site: site, URL: "https://" + site + "/", Small: true, Found: true}
 	feeds, err := a.Fetcher.Discover(ctx, s.URL)
 	if err != nil {
 		return nil, webCheck{}
@@ -208,7 +216,8 @@ func (a *App) lookAtSite(ctx context.Context, site string, now time.Time) (*webS
 	case len(entries) < foundStories || len(stories) < 2,
 		!postedSince(entries, now.Add(-foundQuiet)),
 		postingRate(entries, now) > foundWeekly,
-		!s.leadsHome(s.Feed) && !s.storiesLeadHome(entries),
+		// Any page can name someone else's feed as its own.
+		!s.leadsHome(result.Address) && !s.storiesLeadHome(entries),
 		!inEnglish(entries), spammy(entries), !personal(entries):
 		return nil, webCheck{}
 	}
@@ -243,7 +252,7 @@ func (s *Store) foundSites(ctx context.Context) (map[string]*webSite, error) {
 	defer func() { _ = rows.Close() }()
 	found := map[string]*webSite{}
 	for rows.Next() {
-		one := &webSite{Small: true}
+		one := &webSite{Small: true, Found: true}
 		if err := rows.Scan(&one.Site, &one.Title, &one.Feed, &one.Sense); err != nil {
 			return nil, err
 		}

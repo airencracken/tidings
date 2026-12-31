@@ -9182,5 +9182,29 @@
     "after": "\t\t\tif err != nil {\n\t\t\t\t_ = tx.Commit()\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tif err := tx.Commit()",
     "package": "./internal/reader",
     "run": "^TestCollectingLinksIsAllOrNothing$"
+  },
+  {
+    "name": "a site can claim another's feed",
+    "file": "internal/reader/wander_grow.go",
+    "before": "!s.leadsHome(result.Address) && !s.storiesLeadHome(entries)",
+    "after": "false",
+    "package": "./internal/reader",
+    "run": "^TestASiteCannotClaimAnothersFeed$"
+  },
+  {
+    "name": "two found sites can share a feed",
+    "file": "internal/reader/wander_grow.go",
+    "before": "return s.Feed == found.Feed && s.Site != site",
+    "after": "return false && s.Feed == found.Feed && s.Site != site",
+    "package": "./internal/reader",
+    "run": "^TestASiteCannotClaimAnothersFeed$"
+  },
+  {
+    "name": "a found site is trusted for its feed address",
+    "file": "internal/reader/wander_recheck.go",
+    "before": "\tif !s.Found {\n",
+    "after": "\tif true {\n",
+    "package": "./internal/reader",
+    "run": "^TestASiteCannotClaimAnothersFeed$"
   }
 ]

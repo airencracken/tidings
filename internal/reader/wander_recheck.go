@@ -330,14 +330,18 @@ func webStoriesOf(entries []Entry, now time.Time) []webStory {
 }
 
 // leadsHome says whether a feed's address is still at the site's own domain,
-// or at the one its feed always had.
+// or, for a shipped site, at the one its feed always had.
 func (s *webSite) leadsHome(address string) bool {
 	to, err := url.Parse(address)
 	if err != nil {
 		return false
 	}
 	domain := publisherDomain(to.Hostname())
-	for _, own := range []string{s.URL, s.Feed} {
+	own := []string{s.URL}
+	if !s.Found {
+		own = append(own, s.Feed)
+	}
+	for _, own := range own {
 		if u, err := url.Parse(own); err == nil && publisherDomain(u.Hostname()) == domain {
 			return true
 		}
