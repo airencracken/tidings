@@ -176,13 +176,24 @@
     <input id="muted-topic" name="topic" maxlength="200" required placeholder="e.g. sports">
     <button>Mute topic</button>
   </form>
-  {{if .MutedTopics}}<ul>
+  {{if .MutedTopics}}<ul class="muted-topics">
     {{range .MutedTopics}}<li><form method="post" action="/interests/unmute" class="catalog-filters">
       <input type="hidden" name="csrf" value="{{$.CSRF}}">
-      <input type="hidden" name="topic" value="{{.}}">
-      <span>{{.}}</span>
-      <button class="text-button" aria-label="Unmute {{.}}">Unmute</button>
+      <input type="hidden" name="topic" value="{{.Phrase}}">
+      <span>{{.Phrase}}{{range .Also}} <small>(also “{{.}}”)</small>{{end}}</span>
+      <button class="text-button" aria-label="Unmute {{.Phrase}}">Unmute</button>
+    </form>
+    <form method="post" action="/interests/mute/guess" class="muted-guess">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <input type="hidden" name="topic" value="{{.Phrase}}">
+      {{if .Guess}}<p class="field-help">{{if not .Learned}}Tidings is looking through your stories for this. Check back in a minute.
+        {{else if .TooFew}}Not hiding any others yet. {{if .Named}}Only {{.Named}} of your stories {{if eq .Named 1}}names{{else}}name{{end}} this topic{{else}}None of your stories name this topic{{end}}, and Tidings needs {{.Needed}} to learn which words go with it.
+        {{else if .Hidden}}Also hiding {{.Hidden}} {{if eq .Hidden 1}}story that seems{{else}}stories that seem{{end}} to be about this. <a href="/interests/hidden">See {{if eq .Hidden 1}}it{{else}}them{{end}}</a>
+        {{else}}Also hiding stories that seem to be about this. There are none right now.{{end}}</p>
+      <button class="text-button" name="guess" value="off" aria-label="Only hide stories that name {{.Phrase}}">Only hide stories that name it</button>
+      {{else}}<button class="text-button" name="guess" value="on" aria-label="Also hide stories that seem to be about {{.Phrase}}">Also hide stories that seem to be about this</button>{{end}}
     </form></li>{{end}}
-  </ul>{{end}}
+  </ul>
+  <p class="field-help">Tidings can learn the words that go with a topic from your own stories, and hide others that use at least three of them. It will get some wrong. You can <a href="/interests/hidden">look over what it hid</a> and bring stories back.</p>{{end}}
 </section>
 {{end}}

@@ -365,10 +365,10 @@ func (s *Store) storyAddresses(ctx context.Context, uid int64, now time.Time) (m
 	return has, rows.Err()
 }
 
-// frontMutes says whether a member muted a story: by a topic, or by a word
-// they muted everywhere.
+// frontMutes says whether a member muted a story: by a topic, by what gives one away,
+// or by a word they muted everywhere.
 func (s *Store) frontMutes(ctx context.Context, uid int64) (func(frontStory) bool, error) {
-	topics, err := s.mutedTopics(ctx, uid)
+	mutes, err := s.topicMutes(ctx, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -377,7 +377,7 @@ func (s *Store) frontMutes(ctx context.Context, uid int64) (func(frontStory) boo
 		return nil, err
 	}
 	return func(f frontStory) bool {
-		return keywordsMute(f.Title, "", rules) || topicMuted(f.Title, nil, f.URL, topics)
+		return keywordsMute(f.Title, "", rules) || mutes.hide(f.Title, "", f.URL)
 	}, nil
 }
 

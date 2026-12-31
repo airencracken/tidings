@@ -167,6 +167,12 @@ func (m lookMatch) reason() string {
 	switch {
 	case m.rule.Score == 0:
 		return "Looks like it’s about " + phrase
+	case m.rule.Via != "" && m.interest.Learned:
+		return "Mentions " + m.rule.via(phrase) + " like stories you opened or saved"
+	case m.rule.Via != "" && m.rule.Field == "publisher topics":
+		return "Its topics include " + strings.TrimSuffix(m.rule.via(phrase), ",")
+	case m.rule.Via != "":
+		return "Mentions " + m.rule.via(phrase) + " in " + lookField(m.rule.Field)
 	case m.interest.Learned:
 		return "Mentions " + phrase + ", like stories you opened or saved"
 	case m.rule.Field == "publisher topics":
@@ -408,10 +414,10 @@ func (s *Store) followedAddresses(ctx context.Context, uid int64) ([]string, err
 	return out, rows.Err()
 }
 
-// lookMutes says whether a member muted a story from elsewhere: by a topic, or
-// by a word they muted everywhere.
+// lookMutes says whether a member muted a story from elsewhere: by a topic, by
+// what gives one away, or by a word they muted everywhere.
 func (s *Store) lookMutes(ctx context.Context, uid int64) (func(lookStory) bool, error) {
-	topics, err := s.mutedTopics(ctx, uid)
+	mutes, err := s.topicMutes(ctx, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -420,7 +426,7 @@ func (s *Store) lookMutes(ctx context.Context, uid int64) (func(lookStory) bool,
 		return nil, err
 	}
 	return func(s lookStory) bool {
-		return keywordsMute(s.Title, s.Body, rules) || topicMuted(s.Title, nil, s.URL, topics)
+		return keywordsMute(s.Title, s.Body, rules) || mutes.hide(s.Title, s.Body, s.URL)
 	}, nil
 }
 
@@ -718,7 +724,7 @@ func (a *App) lookPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.LearnedTopics = p.Look.Learned
-	if p.MutedTopics, err = a.Store.mutedTopics(ctx, u.ID); err == nil {
+	if p.MutedTopics, err = a.Store.mutedTopicList(ctx, u.ID); err == nil {
 		p.Groups, err = a.Store.Groups(ctx, u)
 	}
 	if err != nil {

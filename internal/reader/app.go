@@ -98,7 +98,11 @@ type App struct {
 	placed              placedSources
 	nameCache           nameCache
 	senses              *senseCache
-	frontRunning        sync.Mutex
+	// muteWork is held while StartMuteWork's job runs, and abbreviationsRead is
+	// the last story it read for abbreviations.
+	muteWork          sync.Mutex
+	abbreviationsRead int64
+	frontRunning      sync.Mutex
 	// frontPosted is when the open days' Hacker News stories were posted, by
 	// key. It is only used to see what is climbing, so a restart may lose it.
 	frontPosted atomic.Pointer[map[string]time.Time]
@@ -243,7 +247,9 @@ type page struct {
 	InterestSearchEnabled                              bool
 	InterestQuery                                      string
 	InterestTags                                       []string
-	SavedInterests, LearnedTopics, MutedTopics         []string
+	SavedInterests, LearnedTopics                      []string
+	MutedTopics                                        []mutedTopic
+	HiddenStories                                      *hiddenStories
 	InterestProviders                                  []*interestProvider
 	InterestProviderID                                 string
 	InterestResults                                    []interestResult
@@ -642,6 +648,10 @@ func (a *App) routes() {
 	a.mux.HandleFunc("POST /sources/search/remove", a.changeSavedInterest(true))
 	a.mux.HandleFunc("POST /interests/mute", a.changeMutedTopic(false))
 	a.mux.HandleFunc("POST /interests/unmute", a.changeMutedTopic(true))
+	a.mux.HandleFunc("POST /interests/mute/guess", a.setMuteGuess)
+	a.mux.HandleFunc("GET "+hiddenPath, a.hiddenPage)
+	a.mux.HandleFunc("POST "+hiddenPath+"/{id}/show", a.changeHidden(true))
+	a.mux.HandleFunc("POST "+hiddenPath+"/{id}/hide", a.changeHidden(false))
 	a.mux.HandleFunc("POST /admin/interest-provider/check", a.checkInterestProvider)
 	a.mux.HandleFunc("POST /sources/search/follow", a.followInterest)
 	a.mux.HandleFunc("POST /sources/collection", a.followStarter)
@@ -905,7 +915,7 @@ func backToReading(r *http.Request, did string) string {
 	return u.String()
 }
 func notice(r *http.Request) string {
-	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved.", "front-pages": "Your choice about front pages was saved.", "look-undone": "That choice is undone.", "interest-meaning": "Your interest was saved.", "site-hidden": "Tidings will not suggest that site again.", "site-shown": "Tidings can suggest that site again."}[r.URL.Query().Get("notice")]
+	return map[string]string{"layout": "Page width saved.", "keyboard": "Your reading preferences were saved.", "images": "Feed image settings saved.", "suggestions": "Suggested categories saved. Existing subscriptions were kept.", "restored": "Your reading data was merged. Existing choices were kept.", "subscribed": "Source added.", "feeds-followed": "Selected feeds followed.", "trial-started": "Trial started. These sources unfollow themselves in two weeks unless you keep them.", "kept": "You now follow this source for good.", "removed": "Source removed. Your saved stories are kept.", "imported": "Your subscriptions were imported.", "read": "These stories are marked as read.", "joined": "Your account is ready. You can sign in now.", "password": "Password changed. Please sign in again.", "palette": "Site colors saved.", "sharing": "Your sharing choice was saved.", "moved": "The source now uses its new address.", "edition": "Your morning edition settings were saved.", "muted": "Stories with that word or phrase are now hidden.", "unmuted": "That word or phrase is no longer muted.", "link-revoked": linkRevokedNotice, "outside-sharing": "Your sharing by link choice was saved.", "ask-to-join": "Your choice about requests to join was saved.", "reading-dashboard": "Your choice about reading history was saved.", "discovery-profiles": "Your choice about directory profiles was saved.", "front-pages": "Your choice about front pages was saved.", "look-undone": "That choice is undone.", "interest-meaning": "Your interest was saved.", "mute-guess": "Tidings is looking through your stories for this topic. It can take a minute.", "mute-named": "Only stories that name this topic are hidden now.", "hidden-shown": "That story is back, and it will stay.", "hidden-again": "That story is hidden again.", "site-hidden": "Tidings will not suggest that site again.", "site-shown": "Tidings can suggest that site again."}[r.URL.Query().Get("notice")]
 }
 func scope(r *http.Request) bool { return r.FormValue("scope") == "household" }
 
@@ -1909,6 +1919,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 	a.deleteDroppedPages(ctx, time.Now())
 	a.guessOldTopics(ctx)
 	a.keepSenses(ctx, time.Now())
+	a.StartMuteWork()
 	a.StartRefresh(0, true)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -1927,6 +1938,7 @@ func (a *App) Poll(ctx context.Context, interval time.Duration) {
 			a.StartRefresh(0, true)
 			a.StartProfileRefresh(now)
 			a.StartFrontPages(now)
+			a.StartMuteWork()
 			a.expireJoinRequests(ctx)
 		}
 	}

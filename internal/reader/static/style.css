@@ -839,5 +839,9 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 #saved-interests + #muted-topics { margin-top: 14px; }
 .look-choices li { display: flex; gap: 6px 16px; justify-content: space-between; align-items: start; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .look-choices div { min-width: 0; overflow-wrap: anywhere; }
-.look-choices form { margin: 0; }
+.look-choices form { margin: 0; flex-shrink: 0; }
+.look-choices .field-help { margin: 4px 0 0; }
+.muted-topics small { color: var(--muted); }
+.muted-guess { margin: 2px 0 12px; }
+.muted-guess p { margin: 0 0 4px; }
 .interest-about { margin: 2px 0 10px; font-size: 14px; }

@@ -27,6 +27,9 @@ type readingInterest struct {
 	Penalty  int
 	Learned  bool
 	Weight   int
+	// Also are the short or full forms of the topic, as the member's own
+	// sources spell them out.
+	Also []otherForm `json:",omitempty"`
 }
 
 func interestWords(text string) string {
@@ -72,36 +75,70 @@ func (i readingInterest) matches(text string) bool {
 }
 
 type interestMatch struct {
-	Score    int             `json:"score"`
-	Field    string          `json:"field"`
-	Near     bool            `json:"near,omitempty"`
+	Score int    `json:"score"`
+	Field string `json:"field"`
+	Near  bool   `json:"near,omitempty"`
+	// Via is the other form of the interest that the story has, and Short says
+	// it is the abbreviation.
+	Via      string          `json:"via,omitempty"`
+	Short    bool            `json:"short,omitempty"`
 	Interest readingInterest `json:"interest"`
+}
+
+// via names the form a story has, next to the interest it stands for.
+func (m interestMatch) via(interest string) string {
+	if m.Short {
+		return "“" + m.Via + "”, short for " + interest + ","
+	}
+	return "“" + m.Via + "”, the full name of " + interest + ","
 }
 
 type topicField struct {
 	name, text string
-	weight     int
-	positions  map[string][]int
+	// raw has the capitals text lost.
+	raw       string
+	weight    int
+	positions map[string][]int
 }
 
 func storyFields(title string, topics []string, summary, article string) []topicField {
 	fields := make([]topicField, 0, len(topics)+3)
 	for _, label := range topics {
-		fields = append(fields, topicField{name: "publisher topics", text: " " + interestWords(label) + " ", weight: 9})
+		fields = append(fields, topicField{name: "publisher topics", text: " " + interestWords(label) + " ", raw: label, weight: 9})
 	}
-	fields = append(fields, topicField{name: "headline", text: " " + interestWords(title) + " ", weight: 8})
+	fields = append(fields, topicField{name: "headline", text: " " + interestWords(title) + " ", raw: title, weight: 8})
 	if summary != "" {
-		fields = append(fields, topicField{name: "feed text", text: " " + interestWords(summary) + " ", weight: 4})
+		fields = append(fields, topicField{name: "feed text", text: " " + interestWords(summary) + " ", raw: summary, weight: 4})
 	}
 	if article != "" {
-		fields = append(fields, topicField{name: "full story", text: " " + interestWords(article) + " ", weight: 4})
+		fields = append(fields, topicField{name: "full story", text: " " + interestWords(article) + " ", raw: article, weight: 4})
 	}
 	return fields
+}
+
+// shortPlural folds the plural of a word of two or three letters, such as "EVs",
+// "PCs", "GPUs" and "cars".
+func shortPlural(word string) (string, bool) {
+	switch word {
+	case "cpus", "gpus":
+		return word[:3], true
+	// Here the s is part of the word, or folding makes a different one.
+	case "aids", "aws", "cms", "dns", "gas", "gps", "has", "ios", "its", "lens", "mars", "nas", "news", "ops", "sms", "was", "yes":
+		return word, false
+	}
+	if len(word) != 3 && len(word) != 4 || strings.ContainsFunc(word, func(r rune) bool { return r < 'a' || r > 'z' }) ||
+		!strings.HasSuffix(word, "s") || strings.HasSuffix(word, "ss") || strings.HasSuffix(word, "us") || strings.HasSuffix(word, "is") {
+		return word, false
+	}
+	return word[:len(word)-1], true
 }
 
 // Fold common English plurals for weaker matches. Keep technical terms and
 // other scripts intact. Exact matches retain their higher weight.
 func topicWord(word string) string {
+	if short, ok := shortPlural(word); ok {
+		return short
+	}
 	if len(word) < 5 || strings.ContainsFunc(word, func(r rune) bool { return r < 'a' || r > 'z' }) {
 		return word
 	}
@@ -164,6 +201,21 @@ func (f *topicField) match(interest readingInterest) (score int, near bool) {
 	return 0, false
 }
 
+// matchForm looks for the short and full forms of an interest. They count like
+// other words for it, a little less than the interest itself.
+func (f *topicField) matchForm(forms []otherForm) (int, otherForm) {
+	for _, form := range forms {
+		if form.Words == "" {
+			if inCapitals(f.raw, form.Shown) {
+				return f.weight - 2, form
+			}
+		} else if score, _ := f.match(readingInterest{Words: form.Words}); score > 0 {
+			return f.weight - 2, form
+		}
+	}
+	return 0, otherForm{}
+}
+
 func (f *topicField) hasTerms(words []string, start, end int) bool {
 	for _, word := range words {
 		positions := f.positions[word]
@@ -180,6 +232,10 @@ func bestTopicMatch(interests []readingInterest, fields []topicField) interestMa
 	for _, interest := range interests {
 		for i := range fields {
 			grade, near := fields[i].match(interest)
+			var form otherForm
+			if grade == 0 && len(interest.Also) > 0 {
+				grade, form = fields[i].matchForm(interest.Also)
+			}
 			if grade == 0 {
 				continue
 			}
@@ -191,7 +247,7 @@ func bestTopicMatch(interests []readingInterest, fields []topicField) interestMa
 			if grade > best.Score || grade == best.Score &&
 				(!interest.Learned && best.Interest.Learned ||
 					interest.Learned == best.Interest.Learned && len(interest.Words) > len(best.Interest.Words)) {
-				best = interestMatch{Score: grade, Field: fields[i].name, Near: near, Interest: interest}
+				best = interestMatch{Score: grade, Field: fields[i].name, Near: near, Via: form.Shown, Short: form.Shown != "" && form.Words == "", Interest: interest}
 			}
 		}
 	}
@@ -302,6 +358,13 @@ func (s *Store) interestProfile(ctx context.Context, uid int64, now time.Time, p
 			interests = append(interests, i)
 		}
 	}
+	known, err := knownAbbreviations(ctx, s.DB, uid)
+	if err != nil {
+		return nil, err
+	}
+	for i := range interests {
+		interests[i].Also = otherForms(known, interests[i].Words)
+	}
 	if len(interests) > 0 {
 		if err := s.skipFeedback(ctx, uid, interests, now); err != nil {
 			return nil, err
@@ -392,6 +455,8 @@ LIMIT ?`
 		switch {
 		case matched.Interest.Learned:
 			e.RecommendationReason = "Similar to stories you read about " + phrase
+		case matched.Via != "":
+			e.RecommendationReason = "Matches " + matched.via(phrase) + " in the " + matched.Field
 		case matched.Near:
 			e.RecommendationReason = "Related to " + phrase + " in the " + matched.Field
 		default:
