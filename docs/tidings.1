@@ -76,6 +76,10 @@ Front pages offers a few stories a day from Hacker News, Lobsters, Tildes, Bear 
 See who a site reads looks on one website, when you ask, for the list of sites its writer reads: an OPML blogroll the site announces or a page such as Blogroll or Sites I read. It shows the sites you do not follow, makes at most six requests and stores nothing about the lookup. A source's page has the same button, Sites they read. See today's headlines on a card fetches that one feed.
 .PP
 Try for two weeks follows the selected sources as a trial. Sources shows when each trial ends, and the reading view reminds you during its last three days; choose Keep to follow it for good. Otherwise Tidings unfollows it when the time is up, keeps your saved stories, and lists it under Trials that ended for two more weeks.
+.SH "UPGRADES"
+When a new version has to change the database, it first makes a verified backup in the backups directory inside the data directory, under a name that starts with tidings\-before\-. If that backup cannot be made, Tidings changes nothing, stops and says why.
+To upgrade without a backup, stop the service and run tidings upgrade\-database \-\-without\-backup once.
+Without the option, the command makes the backup, upgrades and exits.
 .SH "RESTORE REHEARSAL"
 Run tidings rehearse\-restore \-\-archive BACKUP.
 Tidings verifies the archive, applies migrations to a temporary copy, checks the database, and removes the copy.

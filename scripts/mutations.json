@@ -8534,5 +8534,61 @@
     "after": "if err := file.Err(); err != nil {",
     "package": "./internal/names",
     "run": "^TestReadRefusesDamagedFiles$"
+  },
+  {
+    "name": "an instance is upgraded without a backup",
+    "file": "internal/reader/store.go",
+    "before": "return u.Run(ctx, func(context.Context) error { return s.migrate() })",
+    "after": "return s.migrate()",
+    "package": "./internal/reader",
+    "run": "^TestUpgradeBackupRestoresTheOlderDatabase$"
+  },
+  {
+    "name": "an instance never set up cannot be upgraded",
+    "file": "internal/reader/store.go",
+    "before": "err != nil || users == 0 {",
+    "after": "err != nil {",
+    "package": "./internal/reader",
+    "run": "^TestInstancesWithNothingToLoseMakeNoUpgradeBackup$"
+  },
+  {
+    "name": "a current database is backed up at every start",
+    "file": "internal/reader/store.go",
+    "before": "if version >= currentSchema {",
+    "after": "if version > currentSchema {",
+    "package": "./internal/reader",
+    "run": "^TestInstancesWithNothingToLoseMakeNoUpgradeBackup$"
+  },
+  {
+    "name": "serve upgrades without a backup",
+    "file": "cmd/tidings/main.go",
+    "before": "s, err := openInstance(ctx, dir, false)",
+    "after": "s, err := openInstance(ctx, dir, true)",
+    "package": "./cmd/tidings",
+    "run": "^TestEveryCommandBacksUpAnOlderDatabase$"
+  },
+  {
+    "name": "account commands upgrade without a backup",
+    "file": "cmd/tidings/setup.go",
+    "before": "openInstance(context.Background(), *data, false)",
+    "after": "openInstance(context.Background(), *data, true)",
+    "package": "./cmd/tidings",
+    "run": "^TestEveryCommandBacksUpAnOlderDatabase$"
+  },
+  {
+    "name": "without-backup is ignored",
+    "file": "cmd/tidings/upgrade.go",
+    "before": "openInstance(ctx, dir, *withoutBackup)",
+    "after": "openInstance(ctx, dir, *withoutBackup && false)",
+    "package": "./cmd/tidings",
+    "run": "^TestUpgradeDatabaseCommand$"
+  },
+  {
+    "name": "a running server's database is upgraded",
+    "file": "cmd/tidings/upgrade.go",
+    "before": "err != nil || !locked {",
+    "after": "err != nil || locked && !locked {",
+    "package": "./cmd/tidings",
+    "run": "^TestUpgradeDatabaseCommand$"
   }
 ]

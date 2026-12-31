@@ -24,7 +24,7 @@ ENV TIDINGS_DATA_DIR=/data TIDINGS_ADDR=0.0.0.0:8080 TMPDIR=/tmp
 USER 10001:10001
 VOLUME ["/data"]
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15m --retries=3 \
     CMD port="${TIDINGS_ADDR##*:}"; wget -q -T 4 -O /dev/null "http://127.0.0.1:${port:-8080}/healthz" || exit 1
 ENTRYPOINT ["/usr/local/bin/tidings"]
 CMD ["serve"]

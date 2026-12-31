@@ -29,7 +29,7 @@ import (
 
 var version = "0.35.0"
 
-var instanceCommands = map[string]bool{"setup": true, "create-owner": true, "set-password": true, "backup": true, "restore": true}
+var instanceCommands = map[string]bool{"setup": true, "create-owner": true, "set-password": true, "backup": true, "restore": true, "upgrade-database": true}
 var serviceSettings = []string{
 	"TIDINGS_SSH_ADDR", "TIDINGS_SSH_KEYS_FILE", "TIDINGS_SSH_HOST_KEY",
 	"TIDINGS_BASE_URL", "TIDINGS_ADDR", "TIDINGS_SECURE_COOKIES", "TIDINGS_TRUSTED_PROXIES", "TIDINGS_HOME_HTTP",
@@ -62,6 +62,7 @@ Usage:
   tidings backup --destination PRIVATE_DIRECTORY
   tidings restore --archive BACKUP_DIRECTORY --destination NEW_DATA_DIRECTORY
   tidings rehearse-restore --archive BACKUP_DIRECTORY [--scratch-dir DIRECTORY] [--max-bytes BYTES]
+  tidings upgrade-database [--without-backup]
   tidings proxy-config caddy|nginx|apache --domain YOUR_DOMAIN
   tidings --version
 
@@ -86,6 +87,8 @@ Settings:
 
 Password commands prompt twice with echo off, or read a private file.
 Restore into a new directory, then point the service at it.
+Starting a new version backs up an older database, then upgrades it. If that
+backup cannot be made, upgrade-database --without-backup goes ahead once.
 `
 
 func run() error {
@@ -112,7 +115,7 @@ func run() error {
 		return proxyconfig.Run(proxyconfig.Spec{App: "tidings", ExampleDomain: "tidings.example.org", DefaultUpstream: "127.0.0.1:8085", ProxyEnvironment: "TIDINGS_TRUSTED_PROXIES=127.0.0.1/32,::1/128", Examples: deploy.Examples}, os.Args[2:], os.Stdout)
 	}
 	if len(os.Args) > 2 && privdrop.HasHelpFlag(os.Args[2:]) {
-		fmt.Println("Run tidings --help for commands and settings. backup needs --destination; restore needs --archive and --destination.")
+		fmt.Println("Run tidings --help for commands and settings. backup needs --destination; restore needs --archive and --destination; upgrade-database accepts --without-backup.")
 		return nil
 	}
 	paths := svcconfig.Detect("tidings", "/var/lib/tidings")
@@ -129,7 +132,7 @@ func run() error {
 	if len(os.Args) > 1 {
 		command = os.Args[1]
 	}
-	if command != "serve" && command != "create-owner" && command != "set-password" && command != "backup" && command != "restore" {
+	if command != "serve" && command != "create-owner" && command != "set-password" && command != "backup" && command != "restore" && command != "upgrade-database" {
 		return fmt.Errorf("unknown command %q; use tidings --help", command)
 	}
 	if instanceCommands[command] && !privdrop.HasHelpFlag(os.Args[2:]) {
@@ -157,7 +160,14 @@ func run() error {
 		}
 		return reader.RestoreInstance(context.Background(), *archive, dest, backupConfig.CopyMaxBytes)
 	}
-	s, err := reader.OpenStore(dir)
+	// Taken before the database opens: its backup and upgrade can take minutes,
+	// and as process 1 in a container a signal nobody handles is ignored.
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if command == "upgrade-database" {
+		return upgradeDatabase(ctx, dir, os.Args[2:], os.Stdout)
+	}
+	s, err := openInstance(ctx, dir, false)
 	if err != nil {
 		return err
 	}
@@ -189,7 +199,7 @@ func run() error {
 		defer lock.Close()
 		backupConfig.Directory = dest
 		backupConfig.Keep = 30
-		path, err := s.ManualBackup(context.Background(), backupConfig)
+		path, err := s.ManualBackup(ctx, backupConfig)
 		if err == nil {
 			fmt.Println("Verified backup: " + path)
 		}
@@ -221,8 +231,6 @@ func run() error {
 		return errors.New("listening beyond loopback requires TIDINGS_BASE_URL and secure cookies; put Tidings behind an HTTPS reverse proxy, or set TIDINGS_HOME_HTTP=true to use it unencrypted on your home network")
 	}
 
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
 	serverLock := flock.New(filepath.Join(dir, ".server.lock"), flock.SetPermissions(0600))
 	locked, err := serverLock.TryLock()
 	if err != nil {

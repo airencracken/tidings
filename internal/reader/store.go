@@ -9,11 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"github.com/airencracken/comfylib/analytics"
+	"github.com/airencracken/comfylib/autobackup"
 	"github.com/airencracken/comfylib/displaytime"
 	"github.com/airencracken/comfylib/twofactor"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -320,7 +322,43 @@ type Filter struct {
 	Muted bool
 }
 
-func OpenStore(dir string) (store *Store, failure error) {
+// OpenStore opens the instance in dir, creating or upgrading its database. It
+// makes no backup first, so it is for new, disposable and test instances.
+func OpenStore(dir string) (*Store, error) {
+	return openStore(dir, func(s *Store) error { return s.migrate() })
+}
+
+// OpenInstance opens an instance people use. An older database is backed up
+// before anything in it changes; u says which version runs, how to go ahead
+// without a backup and where to log.
+func OpenInstance(ctx context.Context, dir string, u autobackup.Upgrade) (*Store, error) {
+	return openStore(dir, func(s *Store) error {
+		u.App, u.Directory = "tidings", filepath.Join(dir, "backups")
+		u.Pending, u.Snapshot = s.pendingUpgrade, s.Snapshot
+		return u.Run(ctx, func(context.Context) error { return s.migrate() })
+	})
+}
+
+// pendingUpgrade names the schema of an older database. One without accounts
+// has nothing in it to lose, and a restore would refuse it.
+func (s *Store) pendingUpgrade(ctx context.Context) (string, error) {
+	var version, tables, users int
+	if err := s.DB.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return "", err
+	}
+	if version >= currentSchema {
+		return "", nil
+	}
+	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='users'").Scan(&tables); err != nil || tables == 0 {
+		return "", err
+	}
+	if err := s.DB.QueryRowContext(ctx, "SELECT count(*) FROM users").Scan(&users); err != nil || users == 0 {
+		return "", err
+	}
+	return strconv.Itoa(version), nil
+}
+
+func openStore(dir string, migrate func(*Store) error) (store *Store, failure error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
@@ -361,26 +399,32 @@ func OpenStore(dir string) (store *Store, failure error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
+	store = &Store{DB: db, lock: lock, Directory: dir}
+	if err := migrate(store); err != nil {
+		return nil, errors.Join(err, db.Close())
+	}
+	return store, nil
+}
+
+// migrate brings the database to the current schema in one transaction.
+func (s *Store) migrate() error {
+	db := s.DB
 	tx, err := db.Begin()
 	if err != nil {
-		db.Close()
-		return nil, err
+		return err
 	}
 	defer tx.Rollback()
 	var version int
 	if err = tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
-		db.Close()
-		return nil, err
+		return err
 	}
 	if version > currentSchema {
-		db.Close()
-		return nil, errors.New("database schema is newer than this application")
+		return errors.New("database schema is newer than this application")
 	}
 	var fresh bool
 	if version == 0 {
 		if err = tx.QueryRow("SELECT NOT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='users')").Scan(&fresh); err != nil {
-			db.Close()
-			return nil, err
+			return err
 		}
 	}
 	if _, err = tx.Exec(schema); err == nil && version < 2 {
@@ -581,17 +625,12 @@ END;`)
 		err = tx.Commit()
 	}
 	if err != nil {
-		db.Close()
-		return nil, err
+		return err
 	}
 	if err := displaytime.Initialize(context.Background(), db); err != nil {
-		return nil, errors.Join(err, db.Close())
+		return err
 	}
-	if err := analytics.Initialize(context.Background(), db, time.Now()); err != nil {
-		db.Close()
-		return nil, err
-	}
-	return &Store{DB: db, lock: lock, Directory: dir}, nil
+	return analytics.Initialize(context.Background(), db, time.Now())
 }
 
 // Subscriptions, including an entire OPML import, are committed together.
