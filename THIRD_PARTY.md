@@ -17,6 +17,9 @@ runtime dependencies are:
 | [CrossNER](https://github.com/zliucr/CrossNER) | The same | MIT |
 | [WNUT 2017](https://github.com/leondz/emerging_entities_17) | The same | CC BY 4.0 |
 | [FiNERweb](https://huggingface.co/datasets/whoisjones/fiNERweb) | The same | MIT |
+| [Common Pile news](https://huggingface.co/datasets/common-pile/news_filtered) | Stories that trained `internal/meaning/net.bin` | CC BY and CC BY-SA |
+| [Wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia) | Openings of English articles, the same | CC BY-SA and GFDL |
+| [Granite Embedding English R2](https://huggingface.co/ibm-granite/granite-embedding-english-r2) | The model that placed those texts for training; it is not part of Tidings | Apache-2.0 |
 
 Playwright (Apache-2.0) is a development dependency for browser checks, pinned
 in `scripts/browser/package-lock.json`. Nothing from it is served to readers.
