@@ -612,13 +612,12 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .wander-door { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 28px; padding: 20px; }
 .wander-door > div { flex: 1 1 18rem; }
 .wander-door :is(h2,p) { margin: 0; }
-.wander-stop { padding: 24px; max-width: 46rem; overflow-wrap: anywhere; }
+.wander-stop { scroll-margin-top: 20px; padding: 24px; max-width: 46rem; overflow-wrap: anywhere; }
 .wander-stop h2 { font-size: 26px; margin: 6px 0 10px; }
 .wander-stop p { margin: 0 0 10px; }
 .wander-why, .wander-site { color: var(--muted); }
 .wander-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
 .wander-actions form { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
-.wander-stop { scroll-margin-top: 20px; }
 .wander-fork { margin: 0 0 0 24px; padding: 4px 0 24px 24px; border-left: 2px solid var(--line); }
 .wander-fork > summary { cursor: pointer; color: var(--green); padding: 14px 0; }
 .wander-neighbors { margin-top: 20px; }
