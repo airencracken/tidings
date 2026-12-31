@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: airencracken/comfylib/.github/workflows/containers.yml@628f3561f4067d8615b91f076c514380bc3e0b47 # v0.22.1
+    uses: airencracken/comfylib/.github/workflows/containers.yml@f2bf926593b9401df6a10afeca599445ad817436 # v0.22.2
     with:
       source_ref: ${{ inputs.source_ref }}
       release_tag: ${{ inputs.release_tag }}

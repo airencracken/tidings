@@ -4,6 +4,30 @@ Each release lists what members and owners will notice, then notes for the
 person who runs the server. Back up the stopped data directory before any
 upgrade, and keep that copy if you might return to an older version.
 
+## 0.35.0
+
+Discover suggests sources from what you actually read, and the sites your
+sources cite are ones you might want to follow.
+
+**Better suggestions in Discover.** The small network that finds topics now also
+helps choose sources. It compares each one in the directory with the stories you
+opened, read or saved in the last month, with what you read from each of your
+sources, and with the sources you follow. The words those stories share still
+count, as before. If you only open the space stories on a general news site,
+you are shown space sources. Each suggestion says why, such as "Close to Krebs
+on Security", and the subjects are mixed so one does not fill the page.
+
+Household sources count if you joined them. A source you mostly skip no longer
+guides suggestions, and one you already follow at another address is left out.
+It all runs on your server, for you only.
+
+**Link radar** no longer suggests following YouTube, GitHub, Wikipedia and other
+places everyone links to, or large news outlets. Writers on Substack, Medium
+and similar hosts are listed one by one. A video or project that your sources
+mention still appears among the links.
+
+The database is unchanged. This release uses Comfylib 0.22.2.
+
 ## 0.34.0
 
 You can now follow a name, more reports of the same news are stacked together,
