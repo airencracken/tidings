@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -433,7 +434,7 @@ var errWanderAddress = errors.New("that address is not right")
 // either starts today's.
 func wanderStep(q url.Values, today string) (day string, step int, err error) {
 	for key, values := range q {
-		if key != "day" && key != "step" && key != "trail" || len(values) != 1 {
+		if !slices.Contains([]string{"day", "step", "site", "trail", "notice"}, key) || len(values) != 1 {
 			return "", 0, errWanderAddress
 		}
 	}
@@ -486,22 +487,44 @@ func (a *App) wander(w http.ResponseWriter, r *http.Request) {
 	}
 	var v wanderView
 	walk := web.path(uid, day, reader)
-	if step+1 < len(walk) {
-		v.Another = href(step + 1)
+	// The site shown stays when the member has just followed it, though that
+	// takes it off the walk and moves the next one up to its place.
+	at := web.bySite[q.Get("site")]
+	if q.Has("site") && at == nil {
+		a.bad(w, r, "That address is not right.")
+		return
 	}
+	if len(trail) > 0 {
+		at = trail[0]
+	}
+	next := step + 1
+	if at != nil && reader.follows[at.Feed] {
+		next = step
+	}
+	if next < len(walk) {
+		v.Another = href(next)
+	}
+	from := ""
 	if len(trail) > 0 {
 		// Following a site takes it off the walk, but not off this trail.
 		v.Legs = web.legs(trail, reader, func(n int, more string) string { return href(step, trailNames(trail[:n], more)...) })
 		v.Legs[0].Stop.Reason = web.near(v.Legs[0].Stop, reader)
-	} else if step < len(walk) {
-		stop := walk[step]
+	} else if at != nil || step < len(walk) {
+		var stop wanderStop
+		if at == nil {
+			stop = walk[step]
+		} else {
+			stop, _ = web.stop(at, reader, wanderHash(uid, day, at.Site)>>32)
+			stop.Reason = web.near(stop, reader)
+		}
+		from = wanderPath + "?" + url.Values{"day": {day}, "step": {strconv.Itoa(step)}, "site": {stop.Site}}.Encode()
 		v.Legs = []trailLeg{{Stop: stop, Number: 1}}
 		if stop.LedFrom != "" || len(stop.Recommends)+len(stop.Mentions) > 0 {
 			v.Trail = href(step, stop.Site)
 		}
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	a.render(w, r, page{Title: "Wander", Kind: "wander", Wander: v}, http.StatusOK)
+	a.render(w, r, page{Title: "Wander", Kind: "wander", Wander: v, From: from}, http.StatusOK)
 }
 
 func trailNames(trail []*webSite, more string) []string {
@@ -519,7 +542,7 @@ func trailNames(trail []*webSite, more string) []string {
 // walk around it.
 func (a *App) trail(w http.ResponseWriter, r *http.Request) {
 	q, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil || len(q) > 1 || len(q) == 1 && !q.Has("trail") {
+	if err != nil || slices.ContainsFunc(slices.Collect(maps.Keys(q)), func(key string) bool { return key != "trail" && key != "notice" }) {
 		a.bad(w, r, "That address is not right.")
 		return
 	}

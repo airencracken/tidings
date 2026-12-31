@@ -52,6 +52,7 @@
 {{define "interest-form-context"}}
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 {{if .GroupScope}}<input type="hidden" name="scope" value="household">{{end}}
+{{with .From}}<input type="hidden" name="from" value="{{.}}">{{end}}
 {{end}}
 
 {{define "interest-provider"}}

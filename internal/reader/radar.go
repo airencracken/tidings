@@ -39,7 +39,7 @@ type citation struct {
 func (a *App) radar(w http.ResponseWriter, r *http.Request) {
 	q, err := url.ParseQuery(r.URL.RawQuery)
 	for k, v := range q {
-		if len(v) != 1 || !slices.Contains([]string{"days", "q", "view", "saved"}, k) {
+		if len(v) != 1 || !slices.Contains([]string{"days", "q", "view", "saved", "notice"}, k) {
 			a.bad(w, r, "Choose each filter once.")
 			return
 		}

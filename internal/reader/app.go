@@ -112,24 +112,27 @@ type requestContext struct {
 }
 type contextKey struct{}
 type page struct {
-	Reading          *readingDashboard
-	ReadingHistory   bool
-	ProfileStatus    profileStatus
-	Finder           finderView
-	Blogroll         blogrollView
-	EndedTrials      []Feed
-	EndingTrials     []Feed
-	SourceSite       string
-	SavePage         savePageView
-	Radar            radarView
-	Names            namesView
-	StoryNames       []newsName
-	FrontPages       frontPagesView
-	Look             lookView
-	FrontPagesOn     bool
-	FrontStatus      frontStatus
-	Recurring        recurringView
-	Wander           wanderView
+	Reading        *readingDashboard
+	ReadingHistory bool
+	ProfileStatus  profileStatus
+	Finder         finderView
+	Blogroll       blogrollView
+	EndedTrials    []Feed
+	EndingTrials   []Feed
+	SourceSite     string
+	SavePage       savePageView
+	Radar          radarView
+	Names          namesView
+	StoryNames     []newsName
+	FrontPages     frontPagesView
+	Look           lookView
+	FrontPagesOn   bool
+	FrontStatus    frontStatus
+	Recurring      recurringView
+	Wander         wanderView
+	// From is the discovery page a member is on, so following a source
+	// brings them back to it.
+	From             string
 	FollowingNew     int64
 	StoryFollowing   int64
 	Following        []followedStory
@@ -700,6 +703,12 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, p page, status int)
 
 // withPageData fills the parts of a page every view shares.
 func (a *App) withPageData(r *http.Request, p page) page {
+	if p.From == "" {
+		p.From = discoveryPage(r)
+	}
+	if p.From != "" && p.Notice == "" {
+		p.Notice = notice(r)
+	}
 	p.FactorEnabled = a.factor.Enabled()
 	p.Demo = a.config.Demo
 	palette, err := a.Store.SitePalette(r.Context())
@@ -838,6 +847,49 @@ func back(r *http.Request) string {
 		return shelf.String()
 	}
 	return u.RequestURI()
+}
+
+// discoveryPage is the page to come back to after following something: the one
+// being shown, or the one a comparison or search was started from. It is ""
+// for any other page.
+func discoveryPage(r *http.Request) string {
+	address := r.URL
+	if r.Method == http.MethodPost {
+		from := r.PostForm["from"]
+		if len(from) != 1 || len(from[0]) > 2048 {
+			return ""
+		}
+		var err error
+		if address, err = url.Parse(from[0]); err != nil {
+			return ""
+		}
+	}
+	if address.IsAbs() || address.Host != "" || address.User != nil {
+		return ""
+	}
+	site, below := strings.CutPrefix(address.Path, wanderPath+"/")
+	if !slices.Contains([]string{"/discover", "/discover/recurring", "/radar", wanderPath}, address.Path) && (!below || site == "" || strings.Contains(site, "/")) {
+		return ""
+	}
+	q, err := url.ParseQuery(address.RawQuery)
+	if err != nil {
+		return ""
+	}
+	q.Del("notice")
+	return (&url.URL{Path: address.Path, RawQuery: q.Encode()}).String()
+}
+
+// afterFollowing is where following sources leads: back to the page they were
+// found on, or to the member's sources.
+func afterFollowing(r *http.Request, did string) string {
+	from := discoveryPage(r)
+	if from == "" {
+		return "/sources?notice=" + did + "#your-sources"
+	}
+	if strings.Contains(from, "?") {
+		return from + "&notice=" + did
+	}
+	return from + "?notice=" + did
 }
 
 // backToReading is where a choice made in the reading view returns, with a

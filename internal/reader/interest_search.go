@@ -315,6 +315,10 @@ func (a *App) followInterest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.StartRefresh(u.ID, false)
+	if !group && discoveryPage(r) != "" {
+		http.Redirect(w, r, afterFollowing(r, "feeds-followed"), http.StatusSeeOther)
+		return
+	}
 	values := url.Values{"notice": {"feeds-followed"}}
 	if group {
 		values.Set("scope", "household")

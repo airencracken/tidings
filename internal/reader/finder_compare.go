@@ -172,5 +172,5 @@ func (a *App) followFindings(w http.ResponseWriter, r *http.Request) {
 	if trial {
 		did = "trial-started"
 	}
-	http.Redirect(w, r, "/sources?notice="+did+"#your-sources", http.StatusSeeOther)
+	http.Redirect(w, r, afterFollowing(r, did), http.StatusSeeOther)
 }

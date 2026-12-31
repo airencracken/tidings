@@ -8686,5 +8686,45 @@
     "after": "if false && seen[s.Site] {",
     "package": "./internal/reader",
     "run": "^TestWanderRefusesBadAddresses$"
+  },
+  {
+    "name": "following can lead off the site",
+    "file": "internal/reader/app.go",
+    "before": "if address.IsAbs() || address.Host != \"\" || address.User != nil {\n\t\treturn \"\"",
+    "after": "if false {\n\t\treturn \"\"",
+    "package": "./internal/reader",
+    "run": "^TestFollowingNeverLeavesTidings$"
+  },
+  {
+    "name": "following can lead to any page",
+    "file": "internal/reader/app.go",
+    "before": "(!below || site == \"\" || strings.Contains(site, \"/\")) {",
+    "after": "(!below && site == \"\") {",
+    "package": "./internal/reader",
+    "run": "^TestFollowingNeverLeavesTidings$"
+  },
+  {
+    "name": "following forgets the page it was on",
+    "file": "internal/reader/finder_compare.go",
+    "before": "afterFollowing(r, did)",
+    "after": "\"/sources?notice=\"+did",
+    "package": "./internal/reader",
+    "run": "^TestFollowingComesBackToTheDiscoveryPage$"
+  },
+  {
+    "name": "an old notice comes back too",
+    "file": "internal/reader/app.go",
+    "before": "q.Del(\"notice\")\n\treturn (&url.URL{Path: address.Path",
+    "after": "return (&url.URL{Path: address.Path",
+    "package": "./internal/reader",
+    "run": "^TestFollowingComesBackToTheDiscoveryPage$"
+  },
+  {
+    "name": "Another skips a site after following",
+    "file": "internal/reader/wander.go",
+    "before": "\tif at != nil && reader.follows[at.Feed] {\n\t\tnext = step",
+    "after": "\tif false {\n\t\tnext = step",
+    "package": "./internal/reader",
+    "run": "^TestFollowingOnTheWalkStaysOnIt$"
   }
 ]

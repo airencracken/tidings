@@ -29,7 +29,7 @@
       <button class="button secondary" name="only" value="{{.Feed}}">See its latest <span class="sr-only">from {{.Title}}</span></button>
     </form>
     {{if .Following}}<span>You follow this</span>{{else}}
-    <form method="post" action="/discover/follow">
+    <form method="post" action="/discover/follow#leg-{{$leg.Number}}">
       {{template "interest-form-context" $}}
       <input type="hidden" name="website" value="1">
       <input type="hidden" name="pick" value="{{.Feed}}">
