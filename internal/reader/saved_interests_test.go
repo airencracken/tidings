@@ -19,7 +19,7 @@ func TestSavedInterestsArePrivateAndSearchOnlyOnSubmit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.app.interestSearch = search
+	h.app.interestSearch.Store(search)
 	requests := 0
 	search.providers[0].search = webSearchFunc(func(ctx context.Context, terms string) ([]string, error) {
 		requests++

@@ -123,7 +123,7 @@ func TestInterestDiscoveryFlow(t *testing.T) {
 		return []string{"https://news.example.org/cebu", "https://blog.example.org/duplicate",
 			"https://journal.example.net/recent", "https://broken.example.com/feed"}, nil
 	})
-	h.app.interestSearch = search
+	h.app.interestSearch.Store(search)
 	h.app.Fetcher.Client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		address := r.URL.String()
 		switch address {
@@ -214,7 +214,7 @@ func TestInterestSearchAuthorizationAndFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.app.interestSearch = search
+	h.app.interestSearch.Store(search)
 	var fail atomic.Bool
 	var requests atomic.Int32
 	fail.Store(true)
@@ -273,7 +273,7 @@ func TestInterestFollowIsAtomic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.app.interestSearch = search
+	h.app.interestSearch.Store(search)
 	const first = "https://one.example.org/feed"
 	const second = "https://two.example.org/feed"
 	for _, addresses := range [][]string{nil, {first, "file:///bad"}, make([]string, maxInterestSites+1)} {
@@ -356,7 +356,7 @@ func TestChooseConfiguredInterestSearchProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.app.interestSearch = set
+	h.app.interestSearch.Store(set)
 	got := make([]string, 0, len(set.providers))
 	for _, p := range set.providers {
 		p.search = webSearchFunc(func(ctx context.Context, terms string) ([]string, error) {
@@ -402,8 +402,7 @@ func TestChooseConfiguredInterestSearchProvider(t *testing.T) {
 		t.Fatal("search did not go only to the chosen provider", got)
 	}
 	admin := h.request(1, "GET", "/admin", nil)
-	if !strings.Contains(admin.Body.String(), "/etc/conf.d/tidings") ||
-		!strings.Contains(admin.Body.String(), "Kagi</strong> The provider failed") ||
+	if !strings.Contains(admin.Body.String(), "Kagi</strong> The provider failed") ||
 		!strings.Contains(admin.Body.String(), "Google via SearXNG</strong> The provider responded") || strings.Contains(admin.Body.String(), key) {
 		t.Fatal("admin did not show setup and distinct provider health")
 	}

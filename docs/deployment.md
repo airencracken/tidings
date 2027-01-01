@@ -98,7 +98,20 @@ Commands prompt twice for a password with echo off. For automation, use
 `--password-file` with a private file the service account can read. Never put a
 password on the command line.
 
-## Interest search providers
+## Web search
+
+Members can look for sources on the web by interest once you set up SearXNG,
+Brave Search or Kagi. Go to **Admin → Web search**, enter SearXNG's address or
+paste a key, and choose **Test and save**. Tidings runs one search and keeps the
+service only if it works. No restart is needed.
+
+- For SearXNG, include `json` under `search.formats` in its settings and restart
+  it. [SearXNG API](https://docs.searxng.org/dev/search_api.html)
+- A key is kept in Tidings' database, so its backups hold the key too. It is
+  never shown again.
+
+You can also use the server's configuration. It comes before what Admin saved,
+and Admin can't change it.
 
 On Gentoo with OpenRC, use `/etc/conf.d/tidings` and restart with
 `rc-service tidings restart`. For systemd, use `/etc/tidings/tidings.env` and
@@ -117,8 +130,7 @@ restart with `systemctl restart tidings`. Configure any of these options:
   service configuration. [Brave API](https://api-dashboard.search.brave.com/documentation/services/web-search),
   [Kagi API](https://help.kagi.com/kagi/api/search.html)
 
-After the restart, go to **Admin → Interest search providers** and test each
-enabled provider. Readers choose one under **Sources → Find feeds by interest**.
+After the restart, go to **Admin → Web search** and test each one. Readers choose one under **Sources → Find feeds by interest**.
 Search terms are sent when a reader submits the form. Saving interests and
 browsing the built-in directory work with an empty provider configuration.
 

@@ -124,7 +124,10 @@ var migrationV38 string
 //go:embed migration_v39.sql
 var migrationV39 string
 
-const currentSchema = 39
+//go:embed migration_v40.sql
+var migrationV40 string
+
+const currentSchema = 40
 
 type addedColumn struct{ name, definition string }
 
@@ -652,6 +655,10 @@ END;`)
 	}
 	if err == nil && version < 39 {
 		_, err = tx.Exec(migrationV39)
+	}
+	// Schema 40 keeps the web search services set up in Admin.
+	if err == nil && version < 40 {
+		_, err = tx.Exec(migrationV40)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

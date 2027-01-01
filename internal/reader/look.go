@@ -731,7 +731,7 @@ func (a *App) lookPage(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	p.InterestSearchEnabled = a.interestSearch != nil
+	p.InterestSearchEnabled = a.interestSearch.Load() != nil
 	w.Header().Set("Cache-Control", "private, no-store")
 	a.render(w, r, p, http.StatusOK)
 }

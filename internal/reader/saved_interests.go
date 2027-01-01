@@ -111,18 +111,19 @@ func (a *App) checkInterestProvider(w http.ResponseWriter, r *http.Request) {
 		a.problem(w, r, http.StatusForbidden, "", nil)
 		return
 	}
-	if a.interestSearch == nil {
+	search := a.interestSearch.Load()
+	if search == nil {
 		a.problem(w, r, http.StatusNotFound, "", nil)
 		return
 	}
-	provider := a.interestSearch.selectProvider(r.PostForm["provider"])
+	provider := search.selectProvider(r.PostForm["provider"])
 	if provider == nil {
 		a.bad(w, r, "Choose a configured search provider")
 		return
 	}
 	select {
-	case a.interestSearch.slots <- struct{}{}:
-		defer func() { <-a.interestSearch.slots }()
+	case search.slots <- struct{}{}:
+		defer func() { <-search.slots }()
 	default:
 		a.problem(w, r, http.StatusServiceUnavailable, "Search is busy. Try again in a moment.", nil)
 		return
