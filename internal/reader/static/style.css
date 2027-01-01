@@ -822,6 +822,7 @@ mark.highlight { background: color-mix(in srgb, #f2d15c 45%, transparent); color
 .news-name ul { margin: 0 0 10px; padding: 0; list-style: none; font-size: .92rem; }
 .news-name li { padding-block: 4px; }
 .news-name small { color: var(--muted); }
+.small-pages { margin: 12px 0 4px; font-weight: 600; font-size: .92rem; }
 .news-name-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 14px; }
 .name-bars { fill: var(--green); stroke: none; }
 .name-bars path { stroke: var(--line); }

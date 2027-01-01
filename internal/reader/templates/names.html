@@ -37,6 +37,7 @@
     <span class="news-name-why">{{.Why}}</span></summary>
   <p class="field-help">{{.Publishers}} sources, {{.Stories}} {{if eq .Stories 1}}story{{else}}stories{{end}}{{if not $p.Names.Short}}. Usually {{if .Usual}}about {{.Usual}}{{else}}none{{end}}{{end}}.{{if .With}} Comes up with {{range $i, $w := .With}}{{if $i}}, {{end}}<a href="/?view=search&amp;q={{$w}}">{{$w}}</a>{{end}}.{{end}}</p>
   <ul>{{range .Sources}}<li><a href="/story/{{.ID}}">{{.Story}}</a> <small>{{.Publisher}} · <time datetime="{{isoDate .Published}}">{{date .Published}}</time></small></li>{{end}}</ul>
+  {{with .Small}}{{template "small-pages" .}}{{end}}
   <div class="news-name-actions">{{if .Follow}}<a href="/following/names/{{.Follow}}">Following<span class="sr-only"> {{.Name}}</span></a>{{else}}<form method="post" action="/names/follow"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="name" value="{{.Name}}"><button class="text-button" aria-label="Follow {{.Name}}">Follow</button></form>{{end}}
   <a href="/?view=search&amp;q={{.Name}}">All stories<span class="sr-only"> with {{.Name}}</span></a>
   {{if .Interest}}<span class="field-help">In your interests</span>{{else}}<form method="post" action="/interests"><input type="hidden" name="csrf" value="{{$p.CSRF}}"><input type="hidden" name="return_to" value="{{$p.ReturnTo}}"><input type="hidden" name="interest" value="{{.Name}}"><button class="text-button" aria-label="Add {{.Name}} to your interests">Add to interests</button></form>{{end}}</div>

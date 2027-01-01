@@ -30,7 +30,9 @@ type followedName struct {
 	About, Mentions []nameStoryRow
 	// Unread is how many stories about it the member has not read.
 	Unread int
-	key    string
+	// Small are pages of small sites that name it.
+	Small []smallPage
+	key   string
 }
 
 type nameStoryRow struct {
@@ -221,6 +223,12 @@ func (a *App) followedNamePage(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
+	small, err := a.memberSmallPages(r.Context(), uid, time.Now())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	follows[0].Small = pagesNaming(small, follows[0].Name)
 	w.Header().Set("Cache-Control", "private, no-store")
 	a.render(w, r, page{Kind: "followed-name", Title: follows[0].Name, FollowedNames: follows}, http.StatusOK)
 }

@@ -95,6 +95,8 @@ type newsName struct {
 	stories, about map[int64]bool
 	// also are the keys of other names counted with this one.
 	also []string
+	// Small are pages of small sites that name it.
+	Small []smallPage
 	// Follow is the member's follow of the name, or 0.
 	Follow     int64
 	perDay     [nameBars]int
@@ -516,6 +518,16 @@ func (a *App) newsNames(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(*list) < maxNamesShown {
 			*list = append(*list, n)
+		}
+	}
+	small, err := a.memberSmallPages(r.Context(), uid, now)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	for _, list := range [][]newsName{v.People, v.Organizations, v.What} {
+		for i := range list {
+			list[i].Small = pagesNaming(small, list[i].Name)
 		}
 	}
 	v.meet()

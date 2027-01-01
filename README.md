@@ -439,6 +439,12 @@ come up more than usual come first, in columns for people, organizations, and
 things and places. Small bars show the last two weeks. Open a name for its
 stories and the names it comes up with, or to add it to your interests. Every story lists its own under **In this story**.
 
+Open a name to see its stories. **From small sites** shows up to three pages
+from the small sites in [Wander](#wander) with that name in their title, and
+**Follow the trail** leads on from each. Sites you follow or turned down stay
+out, and your muted topics apply. Tidings goes by the word alone, so "Amazon"
+can lead to the river.
+
 Tidings finds names with a small neural network and a few rules. Both are
 part of the program and run on your server, so no story is sent anywhere. They
 read English, and they make mistakes. Under **Correct names** you can say what
@@ -524,6 +530,12 @@ stored.
 recommends or links to in turn. Each site you pick opens below the last, so you
 can go back up and take another way. A recommendation is a site someone lists
 as reading. A link is only a link, and not always praise.
+
+**Send to someone** passes the page to others in your household, as
+[any story](#from-your-people). Tidings gets the page from the site once, so
+they can read it there. It doesn't go on your Saved shelf, and is deleted once
+the people you sent it to are done with it. If the site won't give Tidings the
+page, they get its link.
 
 **Hide this site** works at once, for you alone, and also keeps the site out of
 **Sites that keep coming up**. Bring it back under **Sites you turned down** at
