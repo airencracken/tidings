@@ -146,6 +146,9 @@ func (s shareLinkStore) Create(ctx context.Context, link sharelink.Link, limits 
 	if link.ID, err = result.LastInsertId(); err != nil {
 		return sharelink.Link{}, err
 	}
+	if err = makePlaces(ctx, tx, link); err != nil {
+		return sharelink.Link{}, err
+	}
 	return link, tx.Commit()
 }
 

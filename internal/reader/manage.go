@@ -18,11 +18,15 @@ type Invitation struct {
 	Token   string
 	Expires int64
 	Status  string
+	// Story is the title of the shared story whose link offers this place,
+	// or empty for an ordinary invitation.
+	Story string
 }
 
 func (s *Store) invitations(ctx context.Context, b invitation.Browse) ([]Invitation, error) {
 	now := time.Now().Unix()
-	rows, err := s.DB.QueryContext(ctx, `SELECT rowid,token,expires,CASE WHEN revoked=1 THEN 'Revoked' WHEN used=1 THEN 'Used' WHEN expires<>-1 AND expires<=? THEN 'Expired' ELSE 'Available' END FROM invites
+	rows, err := s.DB.QueryContext(ctx, `SELECT rowid,token,expires,CASE WHEN revoked=1 THEN 'Revoked' WHEN used=1 THEN 'Used' WHEN expires<>-1 AND expires<=? THEN 'Expired' ELSE 'Available' END,
+ coalesce((SELECT e.title FROM share_links l JOIN entries e ON e.id=l.entry_id WHERE l.id=invites.share_link_id),'') FROM invites
  WHERE rowid<=? AND (NOT ? OR (revoked=0 AND used=0 AND (expires=-1 OR expires>?)))
  ORDER BY rowid DESC LIMIT ?`, now, b.UpperID(), b.OnlyOpen, now, invitation.PageSize+1)
 	if err != nil {
@@ -32,7 +36,7 @@ func (s *Store) invitations(ctx context.Context, b invitation.Browse) ([]Invitat
 	out := []Invitation{}
 	for rows.Next() {
 		var v Invitation
-		if err = rows.Scan(&v.rowID, &v.Token, &v.Expires, &v.Status); err != nil {
+		if err = rows.Scan(&v.rowID, &v.Token, &v.Expires, &v.Status, &v.Story); err != nil {
 			return nil, err
 		}
 		out = append(out, v)

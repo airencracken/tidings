@@ -402,8 +402,8 @@
   {
     "name": "single-use invitations",
     "file": "internal/reader/auth.go",
-    "before": "WHERE token=? AND used=0 AND revoked=0 AND (expires=-1 OR expires>?)",
-    "after": "WHERE token=? AND revoked=0 AND (expires=-1 OR expires>?)",
+    "before": " AND used=0 AND revoked=0 AND (expires=-1 OR expires>?)",
+    "after": " AND revoked=0 AND (expires=-1 OR expires>?)",
     "package": "./internal/reader",
     "run": "^TestInvitationAtomicityAndRace$"
   },
@@ -2506,8 +2506,8 @@
   {
     "name": "share links include only the member's highlights on the story",
     "file": "internal/reader/share_links_web.go",
-    "before": "if hid, ok := highlightID(value); !ok || !mine[hid] {",
-    "after": "if hid, ok := highlightID(value); !ok && !mine[hid] {",
+    "before": "!sharelink.IsJoinInclude(value) && (!ok || !mine[hid])",
+    "after": "!sharelink.IsJoinInclude(value) && (!ok && !mine[hid])",
     "package": "./internal/reader",
     "run": "^TestShareLinkCreateRejectsAdversarialInput$"
   },
@@ -9320,10 +9320,26 @@
     "run": "^TestSearchKeyIsNeverShown$"
   },
   {
+    "name": "a link whose maker did not choose it counts as a source",
+    "file": "internal/reader/share_ask.go",
+    "before": "|| err == nil && !link.Asks() {",
+    "after": "|| err == nil && false {",
+    "package": "./internal/reader",
+    "run": "^TestOnlyAWorkingAskingLinkCounts$"
+  },
+  {
+    "name": "the export counts the ask choice as a highlight",
+    "file": "internal/reader/share_ask.go",
+    "before": "if _, ok := highlightID(value); ok {",
+    "after": "if _, ok := highlightID(value); ok || value != \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestExportCountsOnlyHighlights$"
+  },
+  {
     "name": "every share link offers to ask to join",
     "file": "internal/reader/share_ask.go",
-    "before": "\tif !link.Asks() {\n\t\treturn sharelink.Ask{}, nil",
-    "after": "\tif false {\n\t\treturn sharelink.Ask{}, nil",
+    "before": "\tcase link.Asks():\n",
+    "after": "\tcase link.Asks() || link.ID > 0:\n",
     "package": "./internal/reader",
     "run": "^TestSharedStoryOffersToAskOnlyWhenBothAgree$"
   },
@@ -9336,42 +9352,82 @@
     "run": "^TestSharedStoryOffersToAskOnlyWhenBothAgree$"
   },
   {
-    "name": "a link whose maker did not choose it counts as a source",
+    "name": "shared pages offer a place after the last is taken",
     "file": "internal/reader/share_ask.go",
-    "before": "|| err == nil && !link.Asks() {",
-    "after": "|| err == nil && false {",
+    "before": "if err != nil || left == 0 {",
+    "after": "if err != nil || left < 0 {",
     "package": "./internal/reader",
-    "run": "^TestOnlyAWorkingAskingLinkCounts$"
+    "run": "^TestAShareLinkLetsTheFirstPeopleJoin$"
   },
   {
     "name": "the owners queue loses which link a request came from",
     "file": "internal/reader/share_ask.go",
-    "before": "\t\tlabels[join.LinkVia(id)] = summary.from()",
-    "after": "\t\t_, _ = id, summary.from()",
+    "before": "\t\t\tlabels[r.Via] = from",
+    "after": "\t\t\t_ = from",
     "package": "./internal/reader",
     "run": "^TestARequestFromAShareLinkNamesItToTheOwner$"
   },
   {
-    "name": "the export counts the ask choice as a highlight",
-    "file": "internal/reader/share_ask.go",
-    "before": "if _, ok := highlightID(value); ok {",
-    "after": "if _, ok := highlightID(value); ok || value != \"\" {",
-    "package": "./internal/reader",
-    "run": "^TestExportCountsOnlyHighlights$"
-  },
-  {
     "name": "the share form offers to ask while requests are off",
-    "file": "internal/reader/share_links_web.go",
-    "before": "\tif form.Ask, err = a.requests.Open(ctx); err != nil {",
-    "after": "\tif _, err = a.requests.Open(ctx); err != nil || !func() bool { form.Ask = true; return true }() {",
+    "file": "internal/reader/share_ask.go",
+    "before": "JoinChoice{Ask: open, Invite: u.Owner}",
+    "after": "JoinChoice{Ask: open || !open, Invite: u.Owner}",
     "package": "./internal/reader",
     "run": "^TestShareFormOffersTheChoiceWhileRequestsAreOn$"
   },
   {
-    "name": "a refused share form loses the ask choice",
+    "name": "the share form offers places to every member",
+    "file": "internal/reader/share_ask.go",
+    "before": "JoinChoice{Ask: open, Invite: u.Owner}",
+    "after": "JoinChoice{Ask: open, Invite: true}",
+    "package": "./internal/reader",
+    "run": "^TestOnlyAnOwnerCanOfferPlaces$"
+  },
+  {
+    "name": "a member who is not an owner can offer places",
+    "file": "internal/reader/share_ask.go",
+    "before": "\tif !owner {\n\t\treturn errShareLinkInvite",
+    "after": "\tif false {\n\t\treturn errShareLinkInvite",
+    "package": "./internal/reader",
+    "run": "^TestOnlyAnOwnerCanOfferPlaces$"
+  },
+  {
+    "name": "a link makes one place however many it offers",
+    "file": "internal/reader/share_ask.go",
+    "before": "\tfor range places {",
+    "after": "\tfor range min(places, 1) {",
+    "package": "./internal/reader",
+    "run": "^TestAShareLinkLetsTheFirstPeopleJoin$"
+  },
+  {
+    "name": "places outlast the maker being an owner",
+    "file": "internal/reader/share_ask.go",
+    "before": "l.revoked_at IS NULL AND u.owner=1 AND",
+    "after": "l.revoked_at IS NULL AND",
+    "package": "./internal/reader",
+    "run": "^TestPlacesEndWithTheirLink$"
+  },
+  {
+    "name": "places made by a link are not tied to it",
+    "file": "internal/reader/share_ask.go",
+    "before": "digest, link.Expires.Unix(), link.ID)",
+    "after": "digest, link.Expires.Unix(), nil)",
+    "package": "./internal/reader",
+    "run": "^TestAShareLinkLetsTheFirstPeopleJoin$"
+  },
+  {
+    "name": "revoking a link leaves its places open",
+    "file": "internal/reader/migration_v41.sql",
+    "before": "UPDATE invites SET revoked=1 WHERE",
+    "after": "UPDATE invites SET revoked=0 WHERE",
+    "package": "./internal/reader",
+    "run": "^TestPlacesEndWithTheirLink$"
+  },
+  {
+    "name": "a refused share form loses the join choice",
     "file": "internal/reader/share_links_web.go",
-    "before": "form.AskChecked = slices.Contains(in.Include, sharelink.IncludeAsk)",
-    "after": "form.AskChecked = slices.Contains(in.Include, \"\")",
+    "before": "form.Join.Chosen = in.Include[i]",
+    "after": "form.Join.Chosen = in.Include[i][:0]",
     "package": "./internal/reader",
     "run": "^TestShareFormOffersTheChoiceWhileRequestsAreOn$"
   }

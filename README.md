@@ -784,11 +784,19 @@ a chat and it previews with the title, source, summary and picture, but never
 your note or name. The page sends no
 referrer, asks search engines not to index it, and runs no script.
 
-If an owner has turned on **Let people ask to join**, you can also tick **Let
-people who open this link ask to join**. It starts off on every link. The page
-then ends with one line, "Want to read here too? Ask to join", which opens the
-usual request form. The owners see whose link it was and which story, and
-nobody gets in until an owner approves them, however far the link travels.
+A link can also let people join, if you choose so when you make it. Every link
+starts on **No, it only shows what you shared**.
+
+- **They can ask, and an owner decides** is there while an owner has turned on
+  **Let people ask to join**. The page ends with "Want to read here too? Ask to
+  join", which opens the usual request form. The owners see whose link it was
+  and which story, and nobody gets in until one of them says yes.
+- **They can join straight away, without approval** is there for owners. You
+  choose how many people, from 1 to 25. Places go to whoever uses the link
+  first, even if it was passed on to them, and then the link goes back to only
+  showing the story. Each place is an ordinary invitation, listed under
+  **Invitations** with the story's title. Revoking the link ends the places
+  nobody has taken; the people who joined stay.
 
 To preview a link in a terminal, run this command.
 

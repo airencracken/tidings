@@ -1759,7 +1759,7 @@ func (a *App) join(w http.ResponseWriter, r *http.Request) {
 		a.render(w, r, page{Title: "Join Tidings", Kind: "join", Invite: code, Error: tooManyAttempts}, http.StatusTooManyRequests)
 		return
 	}
-	err := a.Store.Join(r.Context(), code, r.PostFormValue("username"), r.PostFormValue("password"))
+	err := a.joinWithCode(r.Context(), code, r.PostFormValue("username"), r.PostFormValue("password"))
 	if err != nil {
 		if errors.Is(err, ErrInvitation) {
 			a.recordSecurity(r, analytics.RecordRejectedToken)

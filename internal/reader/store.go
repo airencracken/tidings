@@ -127,9 +127,18 @@ var migrationV39 string
 //go:embed migration_v40.sql
 var migrationV40 string
 
-const currentSchema = 40
+//go:embed migration_v41.sql
+var migrationV41 string
+
+const currentSchema = 41
 
 type addedColumn struct{ name, definition string }
+
+// inviteLinkColumns tie an invitation to the share link that offers it
+// (schema 41). An ordinary invitation has none.
+var inviteLinkColumns = []addedColumn{
+	{"share_link_id", "INTEGER REFERENCES share_links(id) ON DELETE CASCADE"},
+}
 
 // episodeColumns are the entries columns schema 21 adds for podcast episodes.
 var episodeColumns = []addedColumn{
@@ -659,6 +668,13 @@ END;`)
 	// Schema 40 keeps the web search services set up in Admin.
 	if err == nil && version < 40 {
 		_, err = tx.Exec(migrationV40)
+	}
+	// Schema 41 lets a share link's visitors join.
+	if err == nil && version < 41 {
+		err = addMissingColumns(tx, "invites", inviteLinkColumns)
+	}
+	if err == nil && version < 41 {
+		_, err = tx.Exec(migrationV41)
 	}
 	if err == nil && fresh {
 		err = seedCatalogCategories(context.Background(), tx)

@@ -201,6 +201,17 @@ func (s *Store) inviteFor(ctx context.Context, days int) (string, error) {
 }
 
 func (s *Store) Join(ctx context.Context, code, username, password string) error {
+	return s.joinInvited(ctx, "?", []any{token.Hash(code)}, username, password)
+}
+
+// joinByLink makes an account in one of the places a share link offers.
+func (s *Store) joinByLink(ctx context.Context, link int64, username, password string) error {
+	return s.joinInvited(ctx, "("+openPlace+" LIMIT 1)", []any{link, time.Now().Unix()}, username, password)
+}
+
+// joinInvited uses up the invitation that which, a constant SQL expression
+// over args, names, and makes the account, in one transaction.
+func (s *Store) joinInvited(ctx context.Context, which string, args []any, username, password string) error {
 	if err := ValidateCredentials(username, password); err != nil {
 		return err
 	}
@@ -213,7 +224,7 @@ func (s *Store) Join(ctx context.Context, code, username, password string) error
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, "UPDATE invites SET used=1 WHERE token=? AND used=0 AND revoked=0 AND (expires=-1 OR expires>?)", token.Hash(code), time.Now().Unix())
+	res, err := tx.ExecContext(ctx, "UPDATE invites SET used=1 WHERE token="+which+" AND used=0 AND revoked=0 AND (expires=-1 OR expires>?)", append(args, time.Now().Unix())...)
 	if err != nil {
 		return err
 	}

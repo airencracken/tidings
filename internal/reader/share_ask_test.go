@@ -3,11 +3,14 @@
 package reader
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/airencracken/comfylib/join"
@@ -56,7 +59,7 @@ func requestVia(t *testing.T, h *harness, username string) string {
 func TestSharedStoryOffersToAskOnlyWhenBothAgree(t *testing.T) {
 	t.Parallel()
 	f := askFixture(t)
-	asking := f.makeLink(t, 2, url.Values{"include": {"ask", fmt.Sprint("h:", f.highlight)}})
+	asking := f.makeLink(t, 2, url.Values{"join": {"ask"}, "include": {fmt.Sprint("h:", f.highlight)}})
 	plain := f.makeLink(t, 2, url.Values{"include": {fmt.Sprint("h:", f.highlight)}})
 	body := visit(f.h, http.MethodGet, asking).Body.String()
 	if !strings.Contains(body, shareAskLine+` <a href="/ask?link=`+asking+`">Ask to join</a>`) || !strings.Contains(body, shareQuote) {
@@ -77,7 +80,7 @@ func TestShareFormOffersTheChoiceWhileRequestsAreOn(t *testing.T) {
 	t.Parallel()
 	f := newShareFixture(t)
 	path := fmt.Sprintf("/story/%d", f.story)
-	const box = `name="include" value="ask"`
+	const box = `name="join" value="ask"`
 	if strings.Contains(f.h.request(2, "GET", path, nil).Body.String(), box) {
 		t.Fatal("the choice shows while requests are off")
 	}
@@ -86,7 +89,7 @@ func TestShareFormOffersTheChoiceWhileRequestsAreOn(t *testing.T) {
 	if !strings.Contains(page, box) || strings.Contains(page, box+" checked") {
 		t.Fatal("the choice must show, unticked, while requests are on")
 	}
-	w := f.h.request(2, "POST", path+"/share-link", url.Values{"include": {"ask"}, "note": {strings.Repeat("x", 501)}})
+	w := f.h.request(2, "POST", path+"/share-link", url.Values{"join": {"ask"}, "note": {strings.Repeat("x", 501)}})
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), box+" checked") {
 		t.Fatalf("a refused form = %d and must keep the choice", w.Code)
 	}
@@ -95,7 +98,7 @@ func TestShareFormOffersTheChoiceWhileRequestsAreOn(t *testing.T) {
 func TestARequestFromAShareLinkNamesItToTheOwner(t *testing.T) {
 	t.Parallel()
 	f := askFixture(t)
-	tok := f.makeLink(t, 2, url.Values{"include": {"ask"}})
+	tok := f.makeLink(t, 2, url.Values{"join": {"ask"}})
 	form := get(f.h, "/ask?link="+tok, nil).Body.String()
 	const from = "alice’s link to “" + shareStoryTitle + "”"
 	if !strings.Contains(form, from) {
@@ -104,9 +107,9 @@ func TestARequestFromAShareLinkNamesItToTheOwner(t *testing.T) {
 	if w := askThrough(t, f.h, "newcomer", tok); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/ask/waiting" {
 		t.Fatalf("POST /ask = %d: %s", w.Code, w.Body)
 	}
-	id, ok := join.ParseLinkVia(requestVia(t, f.h, "newcomer"))
-	if !ok || shareLinkCount(t, f.h.store, "id=? AND user_id=2", id) != 1 {
-		t.Fatalf("the request names link %d", id)
+	prefix, ok := join.ParseLinkVia(requestVia(t, f.h, "newcomer"))
+	if !ok || prefix != strings.Split(tok, "_")[1] {
+		t.Fatalf("the request names link %q", prefix)
 	}
 	if w := askThrough(t, f.h, "stranger", ""); w.Code != http.StatusSeeOther {
 		t.Fatal(w.Code)
@@ -116,9 +119,11 @@ func TestARequestFromAShareLinkNamesItToTheOwner(t *testing.T) {
 		t.Fatal("the owners' queue does not say where each request came from")
 	}
 	// The story or its link can go before an owner answers.
-	if _, err := f.h.store.DB.Exec("DELETE FROM share_links WHERE id=?", id); err != nil {
+	if _, err := f.h.store.DB.Exec("DELETE FROM share_links WHERE prefix=?", prefix); err != nil {
 		t.Fatal(err)
 	}
+	// The next link may get the deleted one's row id, never its name.
+	f.makeLink(t, 2, url.Values{"join": {"ask"}})
 	admin = ownerRequest(f.h, "GET", "/admin", nil).Body.String()
 	if !strings.Contains(admin, "newcomer") || !strings.Contains(admin, "Share link") || strings.Contains(admin, from) {
 		t.Fatal("a request whose link is gone must still be answerable")
@@ -130,9 +135,9 @@ func TestARequestFromAShareLinkNamesItToTheOwner(t *testing.T) {
 func TestOnlyAWorkingAskingLinkCounts(t *testing.T) {
 	t.Parallel()
 	f := askFixture(t)
-	asking := f.makeLink(t, 2, url.Values{"include": {"ask"}})
+	asking := f.makeLink(t, 2, url.Values{"join": {"ask"}})
 	plain := f.makeLink(t, 2, nil)
-	revoked := f.makeLink(t, 2, url.Values{"include": {"ask"}})
+	revoked := f.makeLink(t, 2, url.Values{"join": {"ask"}})
 	if _, err := f.h.store.DB.Exec("UPDATE share_links SET revoked_at=created_at WHERE prefix=?", strings.Split(revoked, "_")[1]); err != nil {
 		t.Fatal(err)
 	}
@@ -164,9 +169,167 @@ func TestOnlyAWorkingAskingLinkCounts(t *testing.T) {
 func TestExportCountsOnlyHighlights(t *testing.T) {
 	t.Parallel()
 	f := askFixture(t)
-	f.makeLink(t, 2, url.Values{"include": {fmt.Sprint("h:", f.highlight), "ask"}})
+	f.makeLink(t, 2, url.Values{"include": {fmt.Sprint("h:", f.highlight)}, "join": {"ask"}})
 	data, err := f.h.store.Export(t.Context(), User{ID: 2, Username: "alice"})
 	if err != nil || len(data.ShareLinks) != 1 || data.ShareLinks[0].Highlights != 1 {
 		t.Fatalf("export = %+v, %v", data.ShareLinks, err)
+	}
+}
+
+// placesFixture is the share fixture with the host (1), an owner, following
+// the story's source so the host can share it.
+func placesFixture(t *testing.T) shareFixture {
+	t.Helper()
+	f := newShareFixture(t)
+	if _, err := f.h.store.DB.Exec("INSERT OR IGNORE INTO subscriptions(user_id,feed_id) VALUES(1,?)", f.feed); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func (f shareFixture) joinBy(username, code string) *httptest.ResponseRecorder {
+	return f.h.request(0, "POST", "/join", url.Values{"code": {code}, "username": {username}, "password": {testPassword}})
+}
+
+func inviteCount(t *testing.T, s *Store, where string) int {
+	t.Helper()
+	var n int
+	if err := s.DB.QueryRow("SELECT count(*) FROM invites WHERE " + where).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestAShareLinkLetsTheFirstPeopleJoin(t *testing.T) {
+	t.Parallel()
+	f := placesFixture(t)
+	tok := f.makeLink(t, 1, url.Values{"join": {"invite"}, "places": {"2"}})
+	page := func() string { return visit(f.h, http.MethodGet, tok).Body.String() }
+	if !strings.Contains(page(), shareAskLine+` <a href="/join?code=`+tok+`">Join</a>`) {
+		t.Fatalf("the shared page does not offer to join:\n%s", page())
+	}
+	if body := f.h.request(0, "GET", "/join?code="+tok, nil).Body.String(); !strings.Contains(body, `name="code" value="`+tok+`"`) {
+		t.Fatal("the join form does not carry the link")
+	}
+	if list := ownerRequest(f.h, "GET", "/account/invitations", nil).Body.String(); strings.Count(list, "From your share link to") != 2 || !strings.Contains(list, shareStoryTitle) {
+		t.Fatal("the places are not listed under Invitations")
+	}
+	// A taken name or a short password costs no place.
+	if w := f.joinBy("alice", tok); w.Code != http.StatusBadRequest {
+		t.Fatalf("a taken username = %d", w.Code)
+	}
+	if w := f.h.request(0, "POST", "/join", url.Values{"code": {tok}, "username": {"short"}, "password": {"short"}}); w.Code != http.StatusBadRequest {
+		t.Fatalf("a short password = %d", w.Code)
+	}
+	for _, name := range []string{"first", "second"} {
+		if w := f.joinBy(name, tok); w.Code != http.StatusSeeOther {
+			t.Fatalf("%s: POST /join = %d: %s", name, w.Code, w.Body)
+		}
+	}
+	if w := f.joinBy("third", tok); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), ErrInvitation.Error()) {
+		t.Fatalf("a third person = %d", w.Code)
+	}
+	if body := page(); strings.Contains(body, shareAskLine) || !strings.Contains(body, shareStoryTitle) {
+		t.Fatal("a full link must show the story and offer no place")
+	}
+	var members, owners int
+	if err := f.h.store.DB.QueryRow("SELECT count(*),sum(owner) FROM users WHERE username IN ('first','second','third') AND join_nonce IS NULL").Scan(&members, &owners); err != nil || members != 2 || owners != 0 {
+		t.Fatalf("%d members, %d owners, %v", members, owners, err)
+	}
+}
+
+func TestOnlyAnOwnerCanOfferPlaces(t *testing.T) {
+	t.Parallel()
+	f := placesFixture(t)
+	openRequests(t, f.h)
+	path := fmt.Sprintf("/story/%d", f.story)
+	const box = `name="join" value="invite"`
+	if strings.Contains(f.h.request(2, "GET", path, nil).Body.String(), box) || !strings.Contains(f.h.request(1, "GET", path, nil).Body.String(), box) {
+		t.Fatal("only an owner may see the choice")
+	}
+	before := shareLinkCount(t, f.h.store, "1=1")
+	w := f.h.request(2, "POST", path+"/share-link", url.Values{"join": {"invite"}, "places": {"3"}})
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "Only an owner can let people join by link.") {
+		t.Fatalf("a member offered places: %d", w.Code)
+	}
+	for name, form := range map[string]url.Values{"none": {"join": {"invite"}, "places": {"0"}}, "too many": {"join": {"invite"}, "places": {"26"}}, "smuggled": {"include": {"invite:5"}}, "twice": {"join": {"invite", "ask"}}} {
+		if w := f.h.request(1, "POST", path+"/share-link", form); w.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d", name, w.Code)
+		}
+	}
+	if shareLinkCount(t, f.h.store, "1=1") != before || inviteCount(t, f.h.store, "share_link_id IS NOT NULL") != 0 {
+		t.Fatal("a refused form left a link or a place behind")
+	}
+}
+
+func TestPlacesEndWithTheirLink(t *testing.T) {
+	t.Parallel()
+	for name, end := range map[string]string{
+		"revoked":   "UPDATE share_links SET revoked_at=created_at",
+		"suspended": "INSERT INTO users(username,password,owner) VALUES('other','x',1); UPDATE users SET suspended=1 WHERE id=1",
+		"demoted":   "UPDATE users SET owner=0 WHERE id=1",
+		"expired":   "UPDATE share_links SET created_at=1,expires_at=2; UPDATE invites SET expires=2",
+		"deleted":   "DELETE FROM share_links",
+		"off":       "UPDATE instance_options SET outside_sharing=0",
+		"place":     "UPDATE invites SET revoked=1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := placesFixture(t)
+			tok := f.makeLink(t, 1, url.Values{"join": {"invite"}})
+			if _, err := f.h.store.DB.Exec(end); err != nil {
+				t.Fatal(err)
+			}
+			if w := f.joinBy("late", tok); w.Code != http.StatusBadRequest {
+				t.Errorf("joining = %d", w.Code)
+			}
+			if strings.Contains(visit(f.h, http.MethodGet, tok).Body.String(), shareAskLine) {
+				t.Error("the page still offers a place")
+			}
+			if open := inviteCount(t, f.h.store, "used=0 AND revoked=0 AND expires>unixepoch()"); open != 0 && name != "off" && name != "demoted" {
+				t.Errorf("%d places are still open", open)
+			}
+		})
+	}
+}
+
+// Links that only show a story, or only let people ask, are not invitations.
+func TestOtherLinksAdmitNobody(t *testing.T) {
+	t.Parallel()
+	f := placesFixture(t)
+	openRequests(t, f.h)
+	plain, asking := f.makeLink(t, 1, nil), f.makeLink(t, 1, url.Values{"join": {"ask"}})
+	for _, code := range []string{plain, asking, asking[:20], "tdl_", "", "' OR 1=1 --"} {
+		if w := f.joinBy("sneaky", code); w.Code != http.StatusBadRequest {
+			t.Errorf("code %q = %d", code, w.Code)
+		}
+	}
+	if code, err := f.h.store.Invite(t.Context()); err != nil {
+		t.Fatal(err)
+	} else if w := f.joinBy("invited", code); w.Code != http.StatusSeeOther {
+		t.Fatalf("an ordinary invitation = %d", w.Code)
+	}
+}
+
+func TestPlacesHoldUnderARace(t *testing.T) {
+	t.Parallel()
+	f := placesFixture(t)
+	tok := f.makeLink(t, 1, url.Values{"join": {"invite"}, "places": {"3"}})
+	link, err := f.h.app.links.Resolve(t.Context(), tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	var admitted atomic.Int32
+	for i := range 12 {
+		wg.Go(func() {
+			if f.h.store.joinByLink(context.WithoutCancel(t.Context()), link.ID, fmt.Sprintf("racer%d", i), testPassword) == nil {
+				admitted.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if admitted.Load() != 3 || inviteCount(t, f.h.store, "used=1") != 3 {
+		t.Fatalf("%d people got in on 3 places", admitted.Load())
 	}
 }
