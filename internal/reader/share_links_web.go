@@ -211,6 +211,8 @@ func shareLinkError(err error) string {
 		return fmt.Sprintf("Choose how many people can join straight away: 1 to %d.", sharelink.MaxPlaces)
 	case errors.Is(err, errShareLinkInvite):
 		return "Only an owner can let people join by link."
+	case errors.Is(err, errLinkPlacesOff):
+		return "Links that let people join straight away are turned off in the admin settings."
 	case errors.Is(err, errShareLinkBase):
 		return "Sharing by link needs this instance's public HTTPS address. Ask your host to set TIDINGS_BASE_URL."
 	case errors.Is(err, sharelink.ErrInclude), errors.Is(err, errShareLinkHighlight):
@@ -453,26 +455,41 @@ func (a *App) ownerShareLinks(r *http.Request, p *page) error {
 	if err != nil {
 		return err
 	}
+	places, err := a.Store.LinkPlacesEnabled(r.Context())
+	if err != nil {
+		return err
+	}
 	p.ShareLinks = &shareLinkView{
 		Enabled: enabled,
-		Form:    sharelink.Switch{Action: "/admin/share-links", CSRFField: "csrf", CSRF: current(r).CSRF, Enabled: enabled}.HTML(),
-		List:    a.shareLinkList(r, rows, "No working share links."),
+		Form: sharelink.Switch{Action: "/admin/share-links", CSRFField: "csrf", CSRF: current(r).CSRF, Enabled: enabled}.HTML() +
+			sharelink.Switch{Action: "/admin/share-links/joining", CSRFField: "csrf", CSRF: current(r).CSRF, Enabled: places, Joining: true}.HTML(),
+		List: a.shareLinkList(r, rows, "No working share links."),
 	}
 	return nil
 }
 
-// saveOutsideSharing stores the owner's switch.
+// saveOutsideSharing stores the owner's switch for share links.
 func (a *App) saveOutsideSharing(w http.ResponseWriter, r *http.Request) {
+	a.saveShareSwitch(w, r, "Choose whether members may share stories by link", "outside-sharing", a.Store.SetOutsideSharing)
+}
+
+// saveLinkPlaces stores the owner's switch for links that let people join
+// straight away.
+func (a *App) saveLinkPlaces(w http.ResponseWriter, r *http.Request) {
+	a.saveShareSwitch(w, r, "Choose whether share links may admit people without approval", "link-places", a.Store.SetLinkPlaces)
+}
+
+func (a *App) saveShareSwitch(w http.ResponseWriter, r *http.Request, unclear, notice string, set func(context.Context, int64, bool) error) {
 	if !current(r).User.Owner {
 		a.problem(w, r, http.StatusForbidden, "", nil)
 		return
 	}
 	values := r.PostForm[sharelink.FieldEnabled]
 	if len(values) > 1 || len(values) == 1 && values[0] != "1" {
-		a.bad(w, r, "Choose whether members may share stories by link")
+		a.bad(w, r, unclear)
 		return
 	}
-	err := a.Store.SetOutsideSharing(r.Context(), current(r).User.ID, sharelink.ParseSwitch(r.PostForm))
+	err := set(r.Context(), current(r).User.ID, sharelink.ParseSwitch(r.PostForm))
 	if errors.Is(err, sql.ErrNoRows) {
 		a.problem(w, r, http.StatusForbidden, "", nil)
 		return
@@ -481,7 +498,7 @@ func (a *App) saveOutsideSharing(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/admin?notice=outside-sharing#share-links", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin?notice="+notice+"#share-links", http.StatusSeeOther)
 }
 
 // revokeShareLink stops a link working: a member's own, or any for the

@@ -791,7 +791,10 @@ starts on **No, it only shows what you shared**.
   **Let people ask to join**. The page ends with "Want to read here too? Ask to
   join", which opens the usual request form. The owners see whose link it was
   and which story, and nobody gets in until one of them says yes.
-- **They can join straight away, without approval** is there for owners. You
+- **They can join straight away, without approval** is there for owners once
+  one turns on **Let share links admit people without approval**, which is off
+  at first, under **Admin**, **Sharing by link**. Turning it off again stops
+  links already out there letting people in, and they still show the story. You
   choose how many people, from 1 to 25. Places go to whoever uses the link
   first, even if it was passed on to them, and then the link goes back to only
   showing the story. Each place is an ordinary invitation, listed under

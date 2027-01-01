@@ -25,7 +25,8 @@ type Invitation struct {
 
 func (s *Store) invitations(ctx context.Context, b invitation.Browse) ([]Invitation, error) {
 	now := time.Now().Unix()
-	rows, err := s.DB.QueryContext(ctx, `SELECT rowid,token,expires,CASE WHEN revoked=1 THEN 'Revoked' WHEN used=1 THEN 'Used' WHEN expires<>-1 AND expires<=? THEN 'Expired' ELSE 'Available' END,
+	rows, err := s.DB.QueryContext(ctx, `SELECT rowid,token,expires,CASE WHEN revoked=1 THEN 'Revoked' WHEN used=1 THEN 'Used' WHEN expires<>-1 AND expires<=? THEN 'Expired'
+ WHEN share_link_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM instance_options WHERE id=1 AND link_places=1) THEN 'Paused' ELSE 'Available' END,
  coalesce((SELECT e.title FROM share_links l JOIN entries e ON e.id=l.entry_id WHERE l.id=invites.share_link_id),'') FROM invites
  WHERE rowid<=? AND (NOT ? OR (revoked=0 AND used=0 AND (expires=-1 OR expires>?)))
  ORDER BY rowid DESC LIMIT ?`, now, b.UpperID(), b.OnlyOpen, now, invitation.PageSize+1)

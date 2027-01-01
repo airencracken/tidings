@@ -4,10 +4,13 @@ package reader
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -184,6 +187,9 @@ func placesFixture(t *testing.T) shareFixture {
 	if _, err := f.h.store.DB.Exec("INSERT OR IGNORE INTO subscriptions(user_id,feed_id) VALUES(1,?)", f.feed); err != nil {
 		t.Fatal(err)
 	}
+	if err := f.h.store.SetLinkPlaces(t.Context(), 1, true); err != nil {
+		t.Fatal(err)
+	}
 	return f
 }
 
@@ -271,6 +277,7 @@ func TestPlacesEndWithTheirLink(t *testing.T) {
 		"expired":   "UPDATE share_links SET created_at=1,expires_at=2; UPDATE invites SET expires=2",
 		"deleted":   "DELETE FROM share_links",
 		"off":       "UPDATE instance_options SET outside_sharing=0",
+		"switch":    "UPDATE instance_options SET link_places=0",
 		"place":     "UPDATE invites SET revoked=1",
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -286,7 +293,7 @@ func TestPlacesEndWithTheirLink(t *testing.T) {
 			if strings.Contains(visit(f.h, http.MethodGet, tok).Body.String(), shareAskLine) {
 				t.Error("the page still offers a place")
 			}
-			if open := inviteCount(t, f.h.store, "used=0 AND revoked=0 AND expires>unixepoch()"); open != 0 && name != "off" && name != "demoted" {
+			if open := inviteCount(t, f.h.store, "used=0 AND revoked=0 AND expires>unixepoch()"); open != 0 && name != "off" && name != "demoted" && name != "switch" {
 				t.Errorf("%d places are still open", open)
 			}
 		})
@@ -331,5 +338,97 @@ func TestPlacesHoldUnderARace(t *testing.T) {
 	wg.Wait()
 	if admitted.Load() != 3 || inviteCount(t, f.h.store, "used=1") != 3 {
 		t.Fatalf("%d people got in on 3 places", admitted.Load())
+	}
+}
+
+func TestLinkPlacesSwitch(t *testing.T) {
+	t.Parallel()
+	f := newShareFixture(t)
+	if _, err := f.h.store.DB.Exec("INSERT OR IGNORE INTO subscriptions(user_id,feed_id) VALUES(1,?)", f.feed); err != nil {
+		t.Fatal(err)
+	}
+	const route, box = "/admin/share-links/joining", `name="join" value="invite"`
+	story := fmt.Sprintf("/story/%d", f.story)
+	offer := func() *httptest.ResponseRecorder {
+		return f.h.request(1, "POST", story+"/share-link", url.Values{"join": {"invite"}})
+	}
+	// Off on a new site: not offered, and refused if asked for anyway.
+	if on, err := f.h.store.LinkPlacesEnabled(t.Context()); on || err != nil {
+		t.Fatalf("a new site starts with the switch %v, %v", on, err)
+	}
+	if strings.Contains(f.h.request(1, "GET", story, nil).Body.String(), box) {
+		t.Fatal("the choice shows while it is off")
+	}
+	if w := offer(); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "turned off in the admin settings") || inviteCount(t, f.h.store, "share_link_id IS NOT NULL") != 0 {
+		t.Fatalf("offered places while off: %d", w.Code)
+	}
+	if w := f.h.request(2, "POST", route, url.Values{"enabled": {"1"}}); w.Code != http.StatusForbidden {
+		t.Fatalf("a member turned it on: %d", w.Code)
+	}
+	if err := f.h.store.SetLinkPlaces(t.Context(), 2, true); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("a member changed it in the store: %v", err)
+	}
+	for _, bad := range []url.Values{{"enabled": {"true"}}, {"enabled": {"1", "1"}}} {
+		if w := f.h.request(1, "POST", route, bad); w.Code != http.StatusBadRequest {
+			t.Fatalf("the switch accepted %v: %d", bad, w.Code)
+		}
+	}
+	flip := func(form url.Values) {
+		t.Helper()
+		if w := f.h.request(1, "POST", route, form); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/admin?notice=link-places#share-links" {
+			t.Fatalf("saving the switch = %d %q", w.Code, w.Header().Get("Location"))
+		}
+	}
+	flip(url.Values{"enabled": {"1"}})
+	if on, err := f.h.store.OutsideSharingEnabled(t.Context()); !on || err != nil {
+		t.Fatal("the sharing switch changed too")
+	}
+	tok := f.makeLink(t, 1, url.Values{"join": {"invite"}})
+	// Off again: the story stays, the place waits, and it still can be revoked.
+	flip(nil)
+	if body := visit(f.h, http.MethodGet, tok).Body.String(); !strings.Contains(body, shareStoryTitle) || strings.Contains(body, shareAskLine) {
+		t.Fatal("the link must show the story and offer no place")
+	}
+	if w := f.joinBy("early", tok); w.Code != http.StatusBadRequest {
+		t.Fatalf("joined while off: %d", w.Code)
+	}
+	if list := ownerRequest(f.h, "GET", "/account/invitations", nil).Body.String(); !strings.Contains(list, ">Paused<") || !strings.Contains(list, "Revoke invitation") {
+		t.Fatal("the place is not listed as paused")
+	}
+	flip(url.Values{"enabled": {"1"}})
+	if w := f.joinBy("later", tok); w.Code != http.StatusSeeOther {
+		t.Fatalf("joining after it came back = %d", w.Code)
+	}
+}
+
+// An upgrade keeps the invitations a site has and leaves joining by link off.
+func TestShareLinkPlacesMigration(t *testing.T) {
+	t.Parallel()
+	s := testStore(t)
+	want := schemaDump(t, s.DB)
+	code, err := s.Invite(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.Exec(`DROP TRIGGER share_link_places_end; DROP INDEX invites_share_link; ALTER TABLE invites DROP COLUMN share_link_id;
+ ALTER TABLE instance_options DROP COLUMN link_places; PRAGMA user_version=40`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	upgraded, err := OpenStore(s.Directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = upgraded.Close() })
+	if got := schemaDump(t, upgraded.DB); !slices.Equal(got, want) {
+		t.Errorf("upgraded schema differs:\n got %q\nwant %q", got, want)
+	}
+	if on, err := upgraded.LinkPlacesEnabled(t.Context()); on || err != nil {
+		t.Errorf("after the upgrade the switch is %v, %v", on, err)
+	}
+	if err := upgraded.Join(t.Context(), code, "invited", testPassword); err != nil {
+		t.Errorf("an invitation from before the upgrade: %v", err)
 	}
 }

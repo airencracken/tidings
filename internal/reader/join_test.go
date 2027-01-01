@@ -430,7 +430,7 @@ func v24(t *testing.T, db *sql.DB) {
 		create, "INSERT INTO users_v24(" + strings.Join(keep, ",") + ") SELECT " + strings.Join(keep, ",") + " FROM users",
 		"DROP TABLE users", "ALTER TABLE users_v24 RENAME TO users"}
 	statements = append(statements, triggers...)
-	statements = append(statements, "ALTER TABLE instance_options DROP COLUMN ask_to_join", "ALTER TABLE instance_options DROP COLUMN join_waiting_limit",
+	statements = append(statements, "ALTER TABLE instance_options DROP COLUMN link_places", "ALTER TABLE instance_options DROP COLUMN ask_to_join", "ALTER TABLE instance_options DROP COLUMN join_waiting_limit",
 		"ALTER TABLE instance_options DROP COLUMN join_hourly_limit",
 		// Schema 26's reading history came later still.
 		"DROP TABLE reading_events", "ALTER TABLE instance_options DROP COLUMN reading_dashboard",

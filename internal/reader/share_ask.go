@@ -28,7 +28,27 @@ import (
 // so the places show under Invitations, each admits one person, and they end
 // when the link does. The link itself is the code.
 
-var errShareLinkInvite = errors.New("only an owner can let people join by link")
+// An owner also has to allow it for the whole site, which starts off. Turning
+// it off stops links already out there letting people in.
+
+var (
+	errShareLinkInvite = errors.New("only an owner can let people join by link")
+	errLinkPlacesOff   = errors.New("links that let people join straight away are turned off")
+)
+
+// LinkPlacesEnabled reports the owners' switch for links that let people join
+// straight away.
+func (s *Store) LinkPlacesEnabled(ctx context.Context) (bool, error) {
+	var on bool
+	err := s.DB.QueryRowContext(ctx, "SELECT link_places FROM instance_options WHERE id=1").Scan(&on)
+	return on, err
+}
+
+// SetLinkPlaces changes the switch; only an active owner may.
+func (s *Store) SetLinkPlaces(ctx context.Context, actor int64, on bool) error {
+	return changedOne(s.DB.ExecContext(ctx, `UPDATE instance_options SET link_places=? WHERE id=1
+ AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0 AND join_nonce IS NULL)`, on, actor))
+}
 
 // shareJoin is the line at the foot of a shared story, or nothing when the
 // link's maker chose neither or it would not work now.
@@ -54,7 +74,11 @@ func (a *App) shareJoin(ctx context.Context, link sharelink.Link, presented stri
 // joinChoice is what the member may offer on a share link right now.
 func (a *App) joinChoice(ctx context.Context, u User) (sharelink.JoinChoice, error) {
 	open, err := a.requests.Open(ctx)
-	return sharelink.JoinChoice{Ask: open, Invite: u.Owner}, err
+	if err != nil || !u.Owner {
+		return sharelink.JoinChoice{Ask: open}, err
+	}
+	places, err := a.Store.LinkPlacesEnabled(ctx)
+	return sharelink.JoinChoice{Ask: open, Invite: places}, err
 }
 
 // makePlaces makes one invitation for each place a new link offers, in the
@@ -65,12 +89,16 @@ func makePlaces(ctx context.Context, tx *sql.Tx, link sharelink.Link) error {
 	if places == 0 {
 		return nil
 	}
-	var owner bool
-	if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0)", link.Member).Scan(&owner); err != nil {
+	var owner, on bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1 AND suspended=0),
+ EXISTS(SELECT 1 FROM instance_options WHERE id=1 AND link_places=1)`, link.Member).Scan(&owner, &on); err != nil {
 		return err
 	}
 	if !owner {
 		return errShareLinkInvite
+	}
+	if !on {
+		return errLinkPlacesOff
 	}
 	for range places {
 		_, digest := token.New()
@@ -82,9 +110,10 @@ func makePlaces(ctx context.Context, tx *sql.Tx, link sharelink.Link) error {
 }
 
 // openPlace selects the invitations a working link still offers. It needs
-// the link's id and the time. The maker must still be an owner.
+// the link's id and the time. The maker must still be an owner, and the switch on.
 const openPlace = `SELECT i.token FROM invites i JOIN share_links l ON l.id=i.share_link_id JOIN users u ON u.id=l.user_id
- WHERE l.id=? AND l.revoked_at IS NULL AND u.owner=1 AND u.suspended=0 AND i.used=0 AND i.revoked=0 AND i.expires>?`
+ WHERE l.id=? AND l.revoked_at IS NULL AND u.owner=1 AND u.suspended=0 AND i.used=0 AND i.revoked=0 AND i.expires>?
+ AND EXISTS(SELECT 1 FROM instance_options WHERE id=1 AND link_places=1)`
 
 func (s *Store) placesLeft(ctx context.Context, link int64) (int, error) {
 	var n int

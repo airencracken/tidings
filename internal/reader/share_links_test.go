@@ -717,6 +717,7 @@ func checkShareLinkSchema(t *testing.T, s *Store, entry int64) {
 		"unknown story":     strings.Replace(valid, fmt.Sprintf("VALUES(%d,", entry), "VALUES(99999,", 1),
 		"oversized note":    strings.Replace(strings.Replace(valid, "digest,created_at", "digest,note,created_at", 1), "',10,20)", "','"+strings.Repeat("n", 501)+"',10,20)", 1),
 		"switch not a flag": "UPDATE instance_options SET outside_sharing=2",
+		"places not a flag": "UPDATE instance_options SET link_places=2",
 	} {
 		if _, err := s.DB.Exec(bad); err == nil {
 			t.Errorf("schema accepted %s", name)

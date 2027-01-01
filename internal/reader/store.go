@@ -140,6 +140,12 @@ var inviteLinkColumns = []addedColumn{
 	{"share_link_id", "INTEGER REFERENCES share_links(id) ON DELETE CASCADE"},
 }
 
+// linkPlacesColumns hold the owner's switch for share links that let people
+// join straight away (schema 41). It is off until an owner turns it on.
+var linkPlacesColumns = []addedColumn{
+	{"link_places", "INTEGER NOT NULL DEFAULT 0 CHECK(link_places IN(0,1))"},
+}
+
 // episodeColumns are the entries columns schema 21 adds for podcast episodes.
 var episodeColumns = []addedColumn{
 	{"audio_url", "TEXT NOT NULL DEFAULT '' CHECK(length(audio_url)<=2048)"},
@@ -672,6 +678,9 @@ END;`)
 	// Schema 41 lets a share link's visitors join.
 	if err == nil && version < 41 {
 		err = addMissingColumns(tx, "invites", inviteLinkColumns)
+	}
+	if err == nil && version < 41 {
+		err = addMissingColumns(tx, "instance_options", linkPlacesColumns)
 	}
 	if err == nil && version < 41 {
 		_, err = tx.Exec(migrationV41)

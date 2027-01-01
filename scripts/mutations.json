@@ -9370,16 +9370,16 @@
   {
     "name": "the share form offers to ask while requests are off",
     "file": "internal/reader/share_ask.go",
-    "before": "JoinChoice{Ask: open, Invite: u.Owner}",
-    "after": "JoinChoice{Ask: open || !open, Invite: u.Owner}",
+    "before": "JoinChoice{Ask: open}, err",
+    "after": "JoinChoice{Ask: open || !open}, err",
     "package": "./internal/reader",
     "run": "^TestShareFormOffersTheChoiceWhileRequestsAreOn$"
   },
   {
     "name": "the share form offers places to every member",
     "file": "internal/reader/share_ask.go",
-    "before": "JoinChoice{Ask: open, Invite: u.Owner}",
-    "after": "JoinChoice{Ask: open, Invite: true}",
+    "before": "if err != nil || !u.Owner {",
+    "after": "if err != nil {",
     "package": "./internal/reader",
     "run": "^TestOnlyAnOwnerCanOfferPlaces$"
   },
@@ -9430,5 +9430,37 @@
     "after": "form.Join.Chosen = in.Include[i][:0]",
     "package": "./internal/reader",
     "run": "^TestShareFormOffersTheChoiceWhileRequestsAreOn$"
+  },
+  {
+    "name": "links made while joining is off offer places",
+    "file": "internal/reader/share_ask.go",
+    "before": "\tif !on {\n\t\treturn errLinkPlacesOff",
+    "after": "\tif !on && !owner {\n\t\treturn errLinkPlacesOff",
+    "package": "./internal/reader",
+    "run": "^TestLinkPlacesSwitch$"
+  },
+  {
+    "name": "links let people in after the owner turns joining off",
+    "file": "internal/reader/share_ask.go",
+    "before": "AND EXISTS(SELECT 1 FROM instance_options WHERE id=1 AND link_places=1)`",
+    "after": "AND EXISTS(SELECT 1 FROM instance_options WHERE id=1)`",
+    "package": "./internal/reader",
+    "run": "^TestLinkPlacesSwitch$"
+  },
+  {
+    "name": "joining by link starts on",
+    "file": "internal/reader/store.go",
+    "before": "\"INTEGER NOT NULL DEFAULT 0 CHECK(link_places",
+    "after": "\"INTEGER NOT NULL DEFAULT 1 CHECK(link_places",
+    "package": "./internal/reader",
+    "run": "^TestLinkPlacesSwitch$"
+  },
+  {
+    "name": "a member can turn joining by link on",
+    "file": "internal/reader/share_ask.go",
+    "before": "UPDATE instance_options SET link_places=? WHERE id=1\n AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner=1",
+    "after": "UPDATE instance_options SET link_places=? WHERE id=1\n AND EXISTS(SELECT 1 FROM users WHERE id=? AND owner>=0",
+    "package": "./internal/reader",
+    "run": "^TestLinkPlacesSwitch$"
   }
 ]
