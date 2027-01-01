@@ -5,6 +5,46 @@ person who runs the server. Versions after 0.35.0 back up an older
 database before changing it. Going to 0.35.0 or earlier, back up the stopped data
 directory yourself. Either way, keep a recent copy on another machine.
 
+## 0.38.0
+
+Share links can bring people in, you can send someone a page you found in
+Wander, and owners can set up web search without editing a file.
+
+**A share link can let people join.** Every link still starts out only showing
+the story. When you make one, you can choose more:
+
+- **They can ask, and an owner decides.** The page ends with "Want to read here
+  too? Ask to join". The owners see whose link it was and which story.
+- **They can join straight away, without approval.** Owners can choose this
+  once one turns it on. You pick how many people, from 1 to 25, and the first to
+  use the link get the places. Revoking the link ends any that are left.
+
+**Send to someone** in Wander passes a page to others in your household. If the
+site allows it, they can read it in Tidings.
+
+**From small sites** is new on a name's page, such as a person or a company. It
+shows up to three pages from small sites with that name in their title, and you
+can follow the trail from each. It goes by the word alone, so "Amazon" can lead
+to the river.
+
+**Requests to join are easier to answer.** "Decline" is readable in every color
+theme, and a waiting request no longer makes pages scroll sideways on a phone.
+
+### If you run the server
+
+- **Let share links admit people without approval**, under **Admin**, **Sharing
+  by link**, is new and off. Turning it off again also stops links already out
+  there letting people in. Letting people ask follows your setting for requests
+  to join.
+- **Web search** can be set up under **Admin**, with SearXNG, Brave Search or
+  Kagi. Tidings tries a search before it saves. Your environment settings keep
+  working and come first. A key saved there is kept in the database, so backups
+  hold it too.
+- The database needs an upgrade, which happens when the new version starts.
+  Tidings makes a verified backup first. An older version can't open the
+  upgraded database.
+- This release uses Comfylib 0.24.0.
+
 ## 0.37.0
 
 **Wander** shows you small, personal sites, one page at a time, and muting a
