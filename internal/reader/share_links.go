@@ -348,7 +348,7 @@ func exportShareLinks(ctx context.Context, tx *sql.Tx, uid int64) ([]shareLinkEx
 			return nil, err
 		}
 		item.URL = CleanArticleURL(item.URL)
-		item.Highlights = len(strings.Fields(include))
+		item.Highlights = includedHighlights(include)
 		out = append(out, item)
 	}
 	return out, rows.Err()

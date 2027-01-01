@@ -264,7 +264,7 @@ func (a *App) newJoin() error {
 	}
 	a.joinPages, err = a.requests.Pages(join.PagesConfig{
 		Prefix: joinPrefix, SignIn: "/login", Cookie: "tidings", Secure: a.config.SecureCookies,
-		RateKey: a.clientKey, Site: "Tidings", UsernameHint: joinUsernameHint, Layout: a.joinLayout,
+		RateKey: a.clientKey, Site: "Tidings", UsernameHint: joinUsernameHint, Layout: a.joinLayout, From: a.shareLinkSource,
 	})
 	return err
 }
@@ -311,6 +311,10 @@ func (a *App) fillJoinPanel(r *http.Request, p *page, limitsError string) error 
 	if err != nil {
 		return err
 	}
+	labels, err := a.Store.requestLabels(ctx, list)
+	if err != nil {
+		return err
+	}
 	limits, err := a.requests.Limits(ctx)
 	if err != nil {
 		return err
@@ -330,7 +334,7 @@ func (a *App) fillJoinPanel(r *http.Request, p *page, limitsError string) error 
 	p.JoinPanel = &joinPanel{
 		Enabled: on, LimitsOpen: limitsError != "" || limitsNotice != "",
 		Queue: join.Queue{Requests: list, Action: "/admin/requests", CSRFField: "csrf", CSRF: current(r).CSRF,
-			Labels: map[string]string{"form": "Ask to join page"}, Now: a.now(), Times: times, Notice: notice, Paused: paused && on}.HTML(),
+			Labels: labels, Now: a.now(), Times: times, Notice: notice, Paused: paused && on}.HTML(),
 		Limits: join.LimitsForm{Action: "/admin/requests/limits", CSRFField: "csrf", CSRF: current(r).CSRF, Limits: limits,
 			Error: limitsError, Notice: limitsNotice}.HTML(),
 	}

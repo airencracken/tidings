@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -150,6 +151,9 @@ func (a *App) shareCard(ctx context.Context, link sharelink.Link, token string, 
 		}
 		return card, nil
 	}
+	if card.Ask, err = a.shareAsk(ctx, link, token); err != nil {
+		return sharelink.Card{}, err
+	}
 	images, err := a.shareImagesFor(ctx, token)
 	if err != nil {
 		return sharelink.Card{}, err
@@ -252,7 +256,7 @@ func (a *App) createShareLink(w http.ResponseWriter, r *http.Request) {
 			mine[h.ID] = true
 		}
 		for _, value := range in.Include {
-			if hid, ok := highlightID(value); !ok || !mine[hid] {
+			if hid, ok := highlightID(value); value != sharelink.IncludeAsk && (!ok || !mine[hid]) {
 				err = errShareLinkHighlight
 				break
 			}
@@ -280,6 +284,7 @@ func (a *App) createShareLink(w http.ResponseWriter, r *http.Request) {
 		}
 		a.renderStory(w, r, e, http.StatusBadRequest, func(form *sharelink.Form, _ *shareLinkView) {
 			form.Error, form.Note, form.Lifetime = message, in.Note, in.Lifetime.Days
+			form.AskChecked = slices.Contains(in.Include, sharelink.IncludeAsk)
 			for i := range form.Options {
 				for _, value := range in.Include {
 					form.Options[i].Checked = form.Options[i].Checked || form.Options[i].Value == value
@@ -303,6 +308,9 @@ func (a *App) shareLinkPanel(ctx context.Context, r *http.Request, e Entry, high
 	view := &shareLinkView{Enabled: enabled, Summary: !wholeStory(e), LinkOnly: e.SavedPage && e.Body == ""}
 	form := sharelink.Form{Action: fmt.Sprintf("/story/%d/share-link", e.ID), CSRFField: "csrf", CSRF: current(r).CSRF,
 		OptionsLegend: "Highlights to include", Submit: "Make a link"}
+	if form.Ask, err = a.requests.Open(ctx); err != nil {
+		return nil, err
+	}
 	for _, h := range highlights {
 		form.Options = append(form.Options, sharelink.Option{Value: highlightInclude + strconv.FormatInt(h.ID, 10), Label: "“" + h.Quote + "”"})
 	}

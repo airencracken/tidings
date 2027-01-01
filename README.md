@@ -784,6 +784,12 @@ a chat and it previews with the title, source, summary and picture, but never
 your note or name. The page sends no
 referrer, asks search engines not to index it, and runs no script.
 
+If an owner has turned on **Let people ask to join**, you can also tick **Let
+people who open this link ask to join**. It starts off on every link. The page
+then ends with one line, "Want to read here too? Ask to join", which opens the
+usual request form. The owners see whose link it was and which story, and
+nobody gets in until an owner approves them, however far the link travels.
+
 To preview a link in a terminal, run this command.
 
 ```sh

@@ -9206,5 +9206,61 @@
     "after": "\tif true {\n",
     "package": "./internal/reader",
     "run": "^TestASiteCannotClaimAnothersFeed$"
+  },
+  {
+    "name": "every share link offers to ask to join",
+    "file": "internal/reader/share_ask.go",
+    "before": "\tif !link.Asks() {\n\t\treturn sharelink.Ask{}, nil",
+    "after": "\tif false {\n\t\treturn sharelink.Ask{}, nil",
+    "package": "./internal/reader",
+    "run": "^TestSharedStoryOffersToAskOnlyWhenBothAgree$"
+  },
+  {
+    "name": "shared pages offer to ask while the owner takes no requests",
+    "file": "internal/reader/share_ask.go",
+    "before": "if err != nil || !open {",
+    "after": "if err != nil || !open && false {",
+    "package": "./internal/reader",
+    "run": "^TestSharedStoryOffersToAskOnlyWhenBothAgree$"
+  },
+  {
+    "name": "a link whose maker did not choose it counts as a source",
+    "file": "internal/reader/share_ask.go",
+    "before": "|| err == nil && !link.Asks() {",
+    "after": "|| err == nil && false {",
+    "package": "./internal/reader",
+    "run": "^TestOnlyAWorkingAskingLinkCounts$"
+  },
+  {
+    "name": "the owners queue loses which link a request came from",
+    "file": "internal/reader/share_ask.go",
+    "before": "\t\tlabels[join.LinkVia(id)] = summary.from()",
+    "after": "\t\t_, _ = id, summary.from()",
+    "package": "./internal/reader",
+    "run": "^TestARequestFromAShareLinkNamesItToTheOwner$"
+  },
+  {
+    "name": "the export counts the ask choice as a highlight",
+    "file": "internal/reader/share_ask.go",
+    "before": "if _, ok := highlightID(value); ok {",
+    "after": "if _, ok := highlightID(value); ok || value != \"\" {",
+    "package": "./internal/reader",
+    "run": "^TestExportCountsOnlyHighlights$"
+  },
+  {
+    "name": "the share form offers to ask while requests are off",
+    "file": "internal/reader/share_links_web.go",
+    "before": "\tif form.Ask, err = a.requests.Open(ctx); err != nil {",
+    "after": "\tif _, err = a.requests.Open(ctx); err != nil || !func() bool { form.Ask = true; return true }() {",
+    "package": "./internal/reader",
+    "run": "^TestShareFormOffersTheChoiceWhileRequestsAreOn$"
+  },
+  {
+    "name": "a refused share form loses the ask choice",
+    "file": "internal/reader/share_links_web.go",
+    "before": "form.AskChecked = slices.Contains(in.Include, sharelink.IncludeAsk)",
+    "after": "form.AskChecked = slices.Contains(in.Include, \"\")",
+    "package": "./internal/reader",
+    "run": "^TestShareFormOffersTheChoiceWhileRequestsAreOn$"
   }
 ]
