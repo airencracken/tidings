@@ -439,6 +439,12 @@ come up more than usual come first, in columns for people, organizations, and
 things and places. Small bars show the last two weeks. Open a name for its
 stories and the names it comes up with, or to add it to your interests. Every story lists its own under **In this story**.
 
+Open a name to see its stories. **From small sites** shows up to three pages
+from the small sites in [Wander](#wander) with that name in their title, and
+**Follow the trail** leads on from each. Sites you follow or turned down stay
+out, and your muted topics apply. Tidings goes by the word alone, so "Amazon"
+can lead to the river.
+
 Tidings finds names with a small neural network and a few rules. Both are
 part of the program and run on your server, so no story is sent anywhere. They
 read English, and they make mistakes. Under **Correct names** you can say what

@@ -9270,5 +9270,61 @@
     "after": "\thttp.Redirect(w, r, wanderPath+\"?notice=\"+did, http.StatusSeeOther)",
     "package": "./internal/reader",
     "run": "^TestSendAPageFromWander$"
+  },
+  {
+    "name": "names lead to sites a member follows",
+    "file": "internal/reader/wander_names.go",
+    "before": "!r.follows[s.Feed] && ",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestNamesLeadToSmallSites$"
+  },
+  {
+    "name": "names lead to sites a member turned down",
+    "file": "internal/reader/wander_names.go",
+    "before": " && !r.turnedDown(s)",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestNamesLeadToSmallSites$"
+  },
+  {
+    "name": "names lead to big sites",
+    "file": "internal/reader/wander_names.go",
+    "before": "if s.Small && ",
+    "after": "if ",
+    "package": "./internal/reader",
+    "run": "^TestNamesLeadToSmallSites$"
+  },
+  {
+    "name": "names lead to muted pages",
+    "file": "internal/reader/wander_names.go",
+    "before": "if !r.muted(lookStory{Entry: Entry{Title: story.Title, URL: story.URL}}) {",
+    "after": "if r.muted != nil {",
+    "package": "./internal/reader",
+    "run": "^TestNamesLeadToSmallSites$"
+  },
+  {
+    "name": "names match parts of words",
+    "file": "internal/reader/wander_names.go",
+    "before": "names.Locate(p.Title, name) < 0",
+    "after": "names.Locate(p.Title+\" \"+name, name) < 0",
+    "package": "./internal/reader",
+    "run": "^TestNamesLeadToSmallSites$"
+  },
+  {
+    "name": "a name shows one site twice",
+    "file": "internal/reader/wander_names.go",
+    "before": "len(found) > 0 && found[len(found)-1].Site == p.Site || ",
+    "after": "",
+    "package": "./internal/reader",
+    "run": "^TestNamesLeadToSmallSites$"
+  },
+  {
+    "name": "the same small sites come first every day",
+    "file": "internal/reader/wander_names.go",
+    "before": "wanderHash(uid, day, a.Site), wanderHash(uid, day, b.Site)",
+    "after": "wanderHash(uid, \"\", a.Site), wanderHash(uid, \"\", b.Site)",
+    "package": "./internal/reader",
+    "run": "^TestSmallPagesTakeTurns$"
   }
 ]

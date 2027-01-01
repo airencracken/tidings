@@ -67,6 +67,9 @@
 {{end}}
 {{end}}
 
+{{define "small-pages"}}<p class="small-pages">From small sites</p>
+  <ul>{{range .}}<li><a href="{{cleanLink .URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a> <small>{{.Site.Title}} · <a href="/wander/{{.Site.Site}}">Follow the trail<span class="sr-only"> from {{.Site.Title}}</span></a></small></li>{{end}}</ul>{{end}}
+
 {{define "wander-group"}}
 <section class="wander-neighbors" aria-labelledby="{{.ID}}">
   <h3 id="{{.ID}}">{{.Name}}</h3>

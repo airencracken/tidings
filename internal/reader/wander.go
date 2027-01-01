@@ -106,14 +106,27 @@ type webReader struct {
 	fresh  bool
 }
 
-func (a *App) webReader(ctx context.Context, uid int64, now time.Time) (webReader, error) {
-	r := webReader{follows: map[string]bool{}, comesUp: map[string]string{}, cited: map[string]int{}}
-	feeds, err := a.Store.Feeds(ctx, uid, false)
-	if err != nil {
-		return r, err
+// webChoices is what a member follows, muted and turned down, and nothing
+// about what they like.
+func (s *Store) webChoices(ctx context.Context, uid int64) (r webReader, feeds []Feed, err error) {
+	r = webReader{follows: map[string]bool{}, comesUp: map[string]string{}, cited: map[string]int{}}
+	if feeds, err = s.Feeds(ctx, uid, false); err != nil {
+		return r, nil, err
 	}
 	for _, f := range feeds {
 		r.follows[f.URL] = true
+	}
+	if r.muted, err = s.lookMutes(ctx, uid); err != nil {
+		return r, nil, err
+	}
+	r.hidden, err = s.hiddenSites(ctx, uid)
+	return r, feeds, err
+}
+
+func (a *App) webReader(ctx context.Context, uid int64, now time.Time) (webReader, error) {
+	r, feeds, err := a.Store.webChoices(ctx, uid)
+	if err != nil {
+		return r, err
 	}
 	phrases, err := a.Store.savedInterests(ctx, uid)
 	if err != nil {
@@ -126,18 +139,12 @@ func (a *App) webReader(ctx context.Context, uid int64, now time.Time) (webReade
 		tags := interestTags(feeds)
 		r.topics = readingInterests(tags[:min(24, len(tags))])
 	}
-	if r.muted, err = a.Store.lookMutes(ctx, uid); err != nil {
-		return r, err
-	}
 	recurring, err := a.siteSuggestions(ctx, uid, now)
 	if err != nil {
 		return r, err
 	}
 	for _, s := range recurring {
 		r.comesUp[strings.TrimPrefix(s.Site, "www.")] = s.Evidence
-	}
-	if r.hidden, err = a.Store.hiddenSites(ctx, uid); err != nil {
-		return r, err
 	}
 	if r.fresh, err = a.Store.WanderRefreshEnabled(ctx); err != nil {
 		return r, err

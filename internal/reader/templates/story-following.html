@@ -31,6 +31,7 @@
 {{else}}<p class="paper empty-state">{{if .Mentions}}No recent story is mainly about {{.Name}}.{{else}}No stories yet. New ones from your sources will show up here.{{end}}</p>{{end}}
 {{if .Mentions}}<details class="paper name-mentions"{{if not .About}} open{{end}}><summary>Mentioned in {{len .Mentions}} other {{if eq (len .Mentions) 1}}story{{else}}stories{{end}}</summary>
 <ul>{{range .Mentions}}<li><a href="{{storyLocation .ID "" $return}}">{{.Story}}</a> <small>{{.Publisher}} · {{date .Published}}</small></li>{{end}}</ul></details>{{end}}
+{{with .Small}}<section class="paper name-mentions">{{template "small-pages" .}}</section>{{end}}
 {{end}}{{end}}
 
 {{define "following-detail"}}
